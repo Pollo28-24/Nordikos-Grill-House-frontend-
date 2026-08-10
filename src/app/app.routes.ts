@@ -88,6 +88,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/landing/landing').then((m) => m.LandingPage),
   },
   {
+    path: 'menu-pdf',
+    loadComponent: () => import('./pages/menu-pdf/menu-pdf').then((m) => m.MenuPdfPage),
+  },
+  {
     path: '',
     redirectTo: 'home',
     pathMatch: 'full',

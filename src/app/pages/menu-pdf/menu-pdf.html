@@ -1,0 +1,270 @@
+<div class="min-h-screen bg-[#0B0B0B] text-white font-sans pb-24 relative bg-noise">
+  
+  <!-- BARRA DE CONTROLES SUPERIOR (EFECTO CRISTAL) -->
+  <header class="sticky top-0 left-0 w-full z-50 py-4 px-6 border-b border-zinc-800 bg-[#0B0B0B]/80 backdrop-blur-md">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-4">
+      
+      <!-- Volver -->
+      <a routerLink="/menu" class="flex items-center gap-2 text-zinc-400 hover:text-white transition cursor-pointer">
+        <lucide-icon name="arrow-left" class="h-4 w-4"></lucide-icon>
+        <span class="text-xs uppercase tracking-wider font-semibold">Volver al Menú</span>
+      </a>
+
+      <!-- Título de la Sección -->
+      <div class="hidden sm:block text-center">
+        <h1 class="font-serif text-sm font-bold text-[#FBBF24] tracking-widest text-glow-gold">PREVISUALIZACIÓN DE CARTA</h1>
+        <p class="text-[10px] text-zinc-500 uppercase tracking-widest">Formato A4 Vectorial</p>
+      </div>
+
+      <!-- Botón de Descarga / Progreso -->
+      <div class="flex items-center gap-3">
+        <!-- Selector de Tema (Claro / Oscuro) -->
+        <div class="flex items-center gap-1 bg-zinc-950 border border-zinc-800 rounded-xl p-1">
+          <button 
+            (click)="setTheme('dark')"
+            [ngClass]="selectedTheme === 'dark' ? 'bg-orange-600 text-white' : 'text-zinc-400 hover:text-zinc-200'"
+            class="px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold rounded-lg transition cursor-pointer"
+          >
+            Oscuro
+          </button>
+          <button 
+            (click)="setTheme('light')"
+            [ngClass]="selectedTheme === 'light' ? 'bg-orange-600 text-white' : 'text-zinc-400 hover:text-zinc-200'"
+            class="px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold rounded-lg transition cursor-pointer"
+          >
+            Claro
+          </button>
+        </div>
+
+        @if (exportService.isGenerating()) {
+          <!-- Barra de Progreso Activa -->
+          <div class="flex flex-col items-end gap-1.5 min-w-[150px] sm:min-w-[180px]">
+            <span class="text-[10px] font-bold text-[#FBBF24] uppercase tracking-widest animate-pulse">
+              Generando Carta... {{ exportService.progressPercentage() }}%
+            </span>
+            <div class="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
+              <div 
+                class="bg-gradient-to-r from-orange-500 to-[#FBBF24] h-full transition-all duration-300 rounded-full"
+                [style.width.%]="exportService.progressPercentage()"
+              ></div>
+            </div>
+          </div>
+        } @else {
+          <!-- Botón de Descarga Activo -->
+          <button 
+            (click)="downloadMenu()" 
+            [disabled]="facade.loading() || facade.error()"
+            class="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg active:scale-95 transition flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <lucide-icon name="file-down" class="h-4 w-4"></lucide-icon>
+            Descargar PDF
+          </button>
+        }
+      </div>
+
+    </div>
+  </header>
+
+  <!-- CONTENEDOR CENTRAL -->
+  <main class="max-w-3xl mx-auto px-5 mt-10">
+
+    @if (facade.loading()) {
+      <!-- SKELETON PREVIEW -->
+      <div class="space-y-8 animate-pulse">
+        <div class="text-center space-y-4">
+          <div class="h-4 bg-zinc-800 rounded w-1/4 mx-auto"></div>
+          <div class="h-8 bg-zinc-800 rounded w-3/4 mx-auto"></div>
+          <div class="h-3 bg-zinc-800 rounded w-1/2 mx-auto"></div>
+        </div>
+        <div class="border border-zinc-800 rounded-3xl p-6 bg-zinc-900/50 space-y-6">
+          @for (i of [1,2,3]; track i) {
+            <div class="space-y-3">
+              <div class="h-5 bg-zinc-800 rounded w-1/3"></div>
+              <div class="h-0.5 bg-zinc-800 w-full"></div>
+              <div class="flex justify-between">
+                <div class="h-4 bg-zinc-800 rounded w-1/2"></div>
+                <div class="h-4 bg-zinc-800 rounded w-12"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    } 
+    @else if (facade.error()) {
+      <!-- ESTADO DE ERROR -->
+      <div class="text-center py-16 border border-red-500/20 bg-red-950/20 rounded-3xl p-8 max-w-md mx-auto">
+        <lucide-icon name="alert-circle" class="h-12 w-12 text-red-500 mx-auto mb-4"></lucide-icon>
+        <h3 class="text-base font-bold text-red-400">Error al cargar datos de la carta</h3>
+        <p class="text-zinc-400 text-xs mt-2">{{ facade.error() }}</p>
+        <button (click)="facade.reload()" class="mt-6 px-5 py-2 bg-zinc-900 border border-zinc-700 text-xs font-bold rounded-xl hover:bg-zinc-800 active:scale-95 transition cursor-pointer">
+          Reintentar Carga
+        </button>
+      </div>
+    } 
+    @else {
+
+      <!-- VISTA PREVIA IMPRIMIBLE DE LA CARTA (ESTILO ORO & CARBÓN / CLARO) -->
+      <div 
+        id="printable-menu-preview" 
+        [ngClass]="{
+          'bg-zinc-900/20 border-zinc-800 text-white': selectedTheme === 'dark',
+          'bg-[#FAFAFA] border-zinc-200 text-zinc-900': selectedTheme === 'light'
+        }"
+        class="border rounded-3xl bg-zinc-900/20 shadow-2xl p-6 sm:p-12 relative overflow-hidden transition-all duration-300"
+      >
+        
+        <!-- DETALLES DE BRANDING DE PORTADA (SECCIÓN SUPERIOR DE LA VISTA PREVIA) -->
+        <div class="text-center pb-12 border-b" [ngClass]="selectedTheme === 'dark' ? 'border-zinc-800/80' : 'border-zinc-200'">
+          @if (brandingConfig.heroQuote) {
+            <span class="text-xs font-bold tracking-widest uppercase" [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24]' : 'text-amber-800'">
+              {{ brandingConfig.heroQuote }}
+            </span>
+          }
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold tracking-wider mt-3 mb-1" [ngClass]="selectedTheme === 'dark' ? 'text-white' : 'text-zinc-900'">
+            NÓRDICOS
+          </h2>
+          <span class="text-[10px] tracking-[0.25em] uppercase" [ngClass]="selectedTheme === 'dark' ? 'text-zinc-500' : 'text-zinc-400'">
+            Grill House & Smoke
+          </span>
+          <div class="w-24 h-0.5 bg-orange-600 mx-auto mt-4 mb-4"></div>
+          <p class="text-xs font-light max-w-xs mx-auto" [ngClass]="selectedTheme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'">
+            Sabor premium que te transporta directo al norte.
+          </p>
+        </div>
+
+        <!-- 🔥 RECOMENDADOS DEL CHEF (SECCIÓN DESTACADA) -->
+        @if (getChefRecommendations().length > 0) {
+          <div class="my-10">
+            <h3 class="font-serif text-lg font-bold text-orange-500 mb-6 tracking-wide flex items-center gap-2">
+              <span>🔥</span> RECOMENDADOS DEL CHEF
+            </h3>
+            
+            <div class="grid gap-6 sm:grid-cols-2">
+              @for (product of getChefRecommendations(); track product.id) {
+                <div 
+                  [ngClass]="selectedTheme === 'dark' ? 'bg-zinc-900/60 border-zinc-800/50' : 'bg-white border-zinc-200'"
+                  class="flex gap-4 p-4 rounded-2xl border hover:border-[#FBBF24]/30 transition duration-300"
+                >
+                  @if (product.imagenUrl) {
+                    <img [src]="product.imagenUrl" class="w-14 h-14 rounded-lg object-cover bg-zinc-800 flex-shrink-0">
+                  } @else {
+                    <div class="w-14 h-14 rounded-lg bg-zinc-950/80 border border-zinc-800 flex-shrink-0 flex items-center justify-center text-[10px] text-zinc-600 font-bold font-serif select-none">
+                      Nórdicos
+                    </div>
+                  }
+                  <div class="flex-grow min-w-0">
+                    <div class="flex justify-between items-start gap-2">
+                      <h4 class="font-serif text-sm font-semibold truncate" [ngClass]="selectedTheme === 'dark' ? 'text-white' : 'text-zinc-900'">
+                        {{ product.nombre }}
+                      </h4>
+                      <span class="text-xs font-bold flex-shrink-0" [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24]' : 'text-amber-800'">
+                        {{ product.precio | currencyMxn }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] font-light line-clamp-2 mt-1 leading-normal italic" [ngClass]="selectedTheme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'">
+                      {{ product.descripcion || 'Sin descripción' }}
+                    </p>
+                    
+                    @if (product.variants && product.variants.length > 0) {
+                      <div class="mt-2 space-y-1 pl-2 border-l" [ngClass]="selectedTheme === 'dark' ? 'border-zinc-800' : 'border-zinc-200'">
+                        @for (variant of product.variants; track variant.id) {
+                          <div class="flex justify-between text-[10px]">
+                            <span class="text-zinc-500">• {{ variant.nombre }}</span>
+                            <span class="font-semibold" [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24]' : 'text-amber-800'">
+                              {{ variant.precio | currencyMxn }}
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="w-full border-b border-dashed my-8" [ngClass]="selectedTheme === 'dark' ? 'border-zinc-800/80' : 'border-zinc-200'"></div>
+        }
+
+        <!-- CATEGORÍAS REGULARES DE LA CARTA -->
+        @for (category of facade.categories(); track category.id) {
+          @let categoryProducts = getProductsByCategory(category.id);
+          @if (categoryProducts.length > 0) {
+            <div class="mb-10">
+              
+              <!-- TÍTULO DE CATEGORÍA -->
+              <h3 
+                [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24] border-zinc-800/60' : 'text-amber-800 border-zinc-200'"
+                class="font-serif text-base font-bold tracking-widest border-b pb-2 mb-6 uppercase"
+              >
+                {{ category.nombre }}
+              </h3>
+
+              <!-- LISTADO DE PLATILLOS -->
+              <div class="space-y-6">
+                @for (product of categoryProducts; track product.id) {
+                  <div class="flex justify-between gap-4">
+                    
+                    <!-- Información del Plato -->
+                    <div class="flex-grow min-w-0">
+                      <div class="flex items-center gap-3">
+                        @if (product.imagenUrl) {
+                          <img [src]="product.imagenUrl" class="w-8 h-8 rounded object-cover bg-zinc-800 flex-shrink-0">
+                        } @else {
+                          <div class="w-8 h-8 rounded bg-zinc-950/80 border border-zinc-800 flex-shrink-0 flex items-center justify-center text-[7px] text-zinc-600 font-bold font-serif select-none">
+                            N
+                          </div>
+                        }
+                        <h4 class="font-serif text-sm font-semibold" [ngClass]="selectedTheme === 'dark' ? 'text-white' : 'text-zinc-900'">
+                          {{ product.nombre }}
+                        </h4>
+                      </div>
+                      <p class="text-[11px] font-light mt-1 pl-0 sm:pl-11" [ngClass]="selectedTheme === 'dark' ? 'text-zinc-400' : 'text-zinc-600'">
+                        {{ product.descripcion || 'Sin descripción' }}
+                      </p>
+
+                      @if (product.variants && product.variants.length > 0) {
+                        <div class="mt-2 space-y-1 pl-11">
+                          @for (variant of product.variants; track variant.id) {
+                            <div class="flex justify-between text-[10px] max-w-xs">
+                              <span class="text-zinc-500">- {{ variant.nombre }}</span>
+                              <span class="font-medium" [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24]' : 'text-amber-800'">
+                                {{ variant.precio | currencyMxn }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    <!-- Precio Alineado a la Derecha con Línea Punteada -->
+                    <div class="flex-shrink-0 text-right">
+                      <span class="text-xs font-bold" [ngClass]="selectedTheme === 'dark' ? 'text-[#FBBF24]' : 'text-amber-800'">
+                        {{ product.precio | currencyMxn }}
+                      </span>
+                    </div>
+
+                  </div>
+                  
+                  <!-- Separador sutil -->
+                  <div class="w-full border-b my-4 last:hidden" [ngClass]="selectedTheme === 'dark' ? 'border-zinc-800/30' : 'border-zinc-200/50'"></div>
+                }
+              </div>
+
+            </div>
+          }
+        }
+
+        <!-- PIE DE PREVISUALIZACIÓN -->
+        <div class="text-center pt-8 border-t mt-12 space-y-2" [ngClass]="selectedTheme === 'dark' ? 'border-zinc-800/80 text-zinc-500' : 'border-zinc-200 text-zinc-500'">
+          <p class="text-[10px] uppercase tracking-widest">{{ brandingConfig.footerText }}</p>
+          <p class="text-[9px] text-zinc-400">Nórdicos Grill House © 2026. Todos los derechos reservados.</p>
+        </div>
+
+      </div>
+
+    }
+
+  </main>
+
+</div>

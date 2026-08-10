@@ -63,12 +63,18 @@
     </nav>
 
     <!-- Desktop CTA -->
-    <div class="hidden md:block">
+    <div class="hidden md:flex items-center gap-3">
       <a 
         routerLink="/menu"
         class="px-5 py-2.5 bg-nord-ember hover:bg-nord-ember/90 text-nord-cream font-sans font-semibold text-xs rounded-md shadow-md hover:shadow-nord-ember/20 transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer"
       >
         🍽️ Ver Menú
+      </a>
+      <a 
+        routerLink="/menu-pdf"
+        class="px-4 py-2.5 border border-nord-gold/40 hover:border-nord-gold hover:bg-nord-gold/5 text-nord-gold font-sans font-semibold text-xs rounded-md shadow-sm transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer"
+      >
+        📥 Carta PDF
       </a>
     </div>
 
@@ -141,6 +147,12 @@
           class="px-8 py-3 bg-nord-ember hover:bg-nord-ember/90 text-nord-cream font-sans font-bold text-sm rounded-lg shadow-lg hover:shadow-nord-ember/25 transition-all duration-300 w-2/3 text-center cursor-pointer"
         >
           🍽️ Ver Menú
+        </a>
+        <a 
+          routerLink="/menu-pdf"
+          class="px-8 py-2.5 border border-nord-gold/50 hover:bg-nord-gold/5 text-nord-gold font-sans font-bold text-xs rounded-lg transition-all duration-300 w-2/3 text-center cursor-pointer"
+        >
+          📥 Descargar PDF
         </a>
       </div>
     </div>
@@ -258,6 +270,9 @@
         </li>
         <li>
           <a routerLink="/menu" class="hover:text-nord-gold transition-colors duration-300">Carta Completa</a>
+        </li>
+        <li>
+          <a routerLink="/menu-pdf" class="hover:text-nord-gold transition-colors duration-300">Descargar Carta PDF</a>
         </li>
         <li>
           <a routerLink="/auth/log-in" class="hover:text-nord-gold transition-colors duration-300">Acceso POS</a>
