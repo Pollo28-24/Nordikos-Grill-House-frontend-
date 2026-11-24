@@ -46,3 +46,12 @@ Thumbs.db
 .env.local
 .env.*
 !.env.example
+
+# Supabase local state & database backups / dumps (never commit PII or dumps)
+supabase/.branches
+supabase/.temp
+supabase/backups/
+backups/
+*.dump
+*.sql.gz
+*.bak
