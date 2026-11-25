@@ -23,10 +23,13 @@ BEGIN;
 -- --------------------------------------------------------------------------------------
 DO $$
 DECLARE
+  v_total_order_items int;
   v_orphan_productos_updated int;
   v_orphan_variantes_count int;
   v_orphan_modificadores_count int;
 BEGIN
+  SELECT count(*) INTO v_total_order_items FROM public.order_items;
+
   UPDATE public.order_items oi
   SET producto_id = NULL
   WHERE oi.producto_id IS NOT NULL
@@ -36,7 +39,8 @@ BEGIN
 
   GET DIAGNOSTICS v_orphan_productos_updated = ROW_COUNT;
 
-  IF v_orphan_productos_updated <> 43 THEN
+  -- En base poblada (producción o post-seed) deben ser exactamente 43; en shadow DB / db reset vacía (0 filas previas) es 0
+  IF v_total_order_items > 0 AND v_orphan_productos_updated <> 43 THEN
     RAISE EXCEPTION 'M1 abortada: se esperaban exactamente 43 order_items con producto_id huérfano, pero se encontraron %.', v_orphan_productos_updated;
   END IF;
 

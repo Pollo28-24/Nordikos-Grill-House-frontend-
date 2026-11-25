@@ -323,4 +323,32 @@ INSERT INTO public.tickets (order_id, tipo, impreso)
 SELECT i, CASE WHEN i % 2 = 0 THEN 'ticket_llevar' ELSE 'ticket_cocina' END, false
 FROM generate_series(1, 20) AS s(i);
 
+-- Si la migración M1b (20261125003656) ya fue aplicada durante supabase db reset (que corre
+-- migraciones antes de seed.sql), aplicar la misma normalización sobre las 29 órdenes sembradas
+-- para que el estado post-reset refleje todas las migraciones activas.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM supabase_migrations.schema_migrations
+    WHERE version = '20261125003656'
+  ) THEN
+    UPDATE public.orders o
+    SET
+      nota_general = CASE
+        WHEN o.nota_general IS NULL OR btrim(o.nota_general) = '' THEN
+          btrim(o.motivo_cancelacion)
+        WHEN btrim(o.nota_general) = btrim(o.motivo_cancelacion)
+          OR position(btrim(o.motivo_cancelacion) IN o.nota_general) > 0 THEN
+          o.nota_general
+        ELSE
+          btrim(o.nota_general) || ' | [Motivo cancelación previo]: ' || btrim(o.motivo_cancelacion)
+      END,
+      motivo_cancelacion = NULL
+    WHERE o.motivo_cancelacion IS NOT NULL
+      AND btrim(o.motivo_cancelacion) <> ''
+      AND o.estado_pedido <> 'cancelado';
+  END IF;
+END $$;
+
 COMMIT;

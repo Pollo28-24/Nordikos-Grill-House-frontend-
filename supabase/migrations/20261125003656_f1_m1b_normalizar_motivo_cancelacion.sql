@@ -17,9 +17,12 @@ BEGIN;
 
 DO $$
 DECLARE
+  v_total_orders int;
   v_inconsistent_updated int;
   v_remaining_inconsistent int;
 BEGIN
+  SELECT count(*) INTO v_total_orders FROM public.orders;
+
   UPDATE public.orders o
   SET
     nota_general = CASE
@@ -38,7 +41,8 @@ BEGIN
 
   GET DIAGNOSTICS v_inconsistent_updated = ROW_COUNT;
 
-  IF v_inconsistent_updated <> 29 THEN
+  -- En base poblada (producción o post-seed) deben ser exactamente 29; en shadow DB / db reset vacía (0 filas previas) es 0
+  IF v_total_orders > 0 AND v_inconsistent_updated <> 29 THEN
     RAISE EXCEPTION 'M1b abortada: se esperaban exactamente 29 órdenes con motivo_cancelacion inconsistente, pero se actualizaron %.', v_inconsistent_updated;
   END IF;
 
