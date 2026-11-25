@@ -108,3 +108,53 @@ Comparación entre la línea base de Fase 0 (`2026-11-24T15:45:16Z–15:45:19Z` 
 | 9 | `20261125003807` | `f1_m2_funciones_y_rpcs_pos` | Tramo 1.A — `M2` | Aplicada |
 | 10 | `20261125055504` | `f1_m3_rpc_public_order_request` | Tramo 1.A — `M3` | Aplicada |
 | 11 | `20261125060253` | `f1_m4_realtime_modificadores_anon_y_storage` | Tramo 1.A — `M4` | Aplicada |
+
+
+---
+
+## 7. Snapshot `T0` de `pg_stat_statements` (Línea Base Pre-Frontend / Gate `M5`)
+
+- **Fecha y hora de captura (`T0`):** `2026-11-25 08:45:49.499279` (`America/Mexico_City`, UTC-6) / `2026-11-25 14:45:49.499279 UTC`
+- **Conteos agregados en tablas afectadas (`T0`, sin PII):**
+  - `public.order_requests`: `87`
+  - `public.order_request_items`: `229`
+  - `public.order_request_item_modificadores`: `32`
+  - `public.clientes`: `51`
+
+### 7.1 Resumen por Origen en `pg_stat_statements` (`T0`)
+
+| Categoría PostgREST (`WITH pgrst_source`) | Llamadas `anon` | Llamadas `authenticated` | Total `T0` |
+| --- | :---: | :---: | :---: |
+| `RPC_create_public_order_request_v1` | `0` | `0` | **`0`** |
+| `DIRECT_INSERT_order_requests` | `68` | `19` | **`87`** |
+| `DIRECT_INSERT_order_request_items` | `68` | `18` | **`86`** |
+| `DIRECT_INSERT_order_request_item_modificadores` | `0` | `5` | **`5`** |
+| `DIRECT_INSERT_clientes` | `49` | `2` | **`51`** |
+| `DIRECT_UPDATE_clientes` *(consulta complementaria `anon`)* | `3` | `—` | **`3`** |
+
+*(Nota: Las llamadas históricas registradas con `db_role = authenticated` corresponden a sesiones en el mismo navegador con sesión POS iniciada al usar `/menu` antes del cambio al RPC).*
+
+### 7.2 Detalle por `queryid` y Rol en `T0`
+
+| Categoría | `queryid` | Rol DB | `total_calls` | `total_rows` |
+| --- | --- | --- | :---: | :---: |
+| `DIRECT_INSERT_order_requests` | `-7996463414351277437` | `anon` | `40` | `40` |
+| `DIRECT_INSERT_order_requests` | `-7996463414351277437` | `authenticated` | `15` | `15` |
+| `DIRECT_INSERT_order_requests` | `8499346665752975215` | `anon` | `15` | `15` |
+| `DIRECT_INSERT_order_requests` | `-6558685618070453996` | `anon` | `12` | `12` |
+| `DIRECT_INSERT_order_requests` | `-6558685618070453996` | `authenticated` | `3` | `3` |
+| `DIRECT_INSERT_order_requests` | `806874606402369439` | `anon` | `1` | `1` |
+| `DIRECT_INSERT_order_requests` | `-2518731952512641119` | `authenticated` | `1` | `1` |
+| `DIRECT_INSERT_order_request_items` | `-9203594395007219570` | `anon` | `67` | `67` |
+| `DIRECT_INSERT_order_request_items` | `-9203594395007219570` | `authenticated` | `18` | `18` |
+| `DIRECT_INSERT_order_request_items` | `-704602061682931132` | `anon` | `1` | `1` |
+| `DIRECT_INSERT_order_request_item_modificadores` | `6299093558847693368` | `authenticated` | `5` | `5` |
+| `DIRECT_INSERT_clientes` | `4376680461484868091` | `anon` | `25` | `25` |
+| `DIRECT_INSERT_clientes` | `-2688719225155895262` | `anon` | `15` | `15` |
+| `DIRECT_INSERT_clientes` | `-2688719225155895262` | `authenticated` | `1` | `1` |
+| `DIRECT_INSERT_clientes` | `-3754017473109917498` | `anon` | `5` | `5` |
+| `DIRECT_INSERT_clientes` | `-3754017473109917498` | `authenticated` | `1` | `1` |
+| `DIRECT_INSERT_clientes` | `-817732142758929690` | `anon` | `4` | `4` |
+| `DIRECT_UPDATE_clientes` | `7665759755339600560` | `anon` | `2` | `2` |
+| `DIRECT_UPDATE_clientes` | `-4583406461768632476` | `anon` | `1` | `1` |
+| `RPC_create_public_order_request_v1` | `—` | `anon` / `authenticated` | `0` | `0` |
