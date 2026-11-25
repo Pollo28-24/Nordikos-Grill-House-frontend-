@@ -158,3 +158,54 @@ Comparación entre la línea base de Fase 0 (`2026-11-24T15:45:16Z–15:45:19Z` 
 | `DIRECT_UPDATE_clientes` | `7665759755339600560` | `anon` | `2` | `2` |
 | `DIRECT_UPDATE_clientes` | `-4583406461768632476` | `anon` | `1` | `1` |
 | `RPC_create_public_order_request_v1` | `—` | `anon` / `authenticated` | `0` | `0` |
+
+
+---
+
+## 8. Prueba en Preview, Merge de PR #1 y Snapshot `T0_prod` (Post-Deploy `main`)
+
+### 8.1 Evidencia de Prueba en Vivo sobre Vercel Preview (sin PII)
+
+- **Fecha de ejecución:** `2026-11-25` (`~11:41–11:42` `America/Mexico_City`, UTC-6) sobre el despliegue Preview de `release/f1-frontend` (`51d1175`).
+- **Registros marcados generados en producción (`dbltmjhhukhjrhyvurlo`):**
+  - Solicitud pública: `request_id = 97` (`REQ-20261125-001`), `cliente_id = 52`, `estado = 'accepted'`, `total = 215` (creada a las `2026-11-25T11:41:17.438779` MX).
+  - Líneas de solicitud (`order_request_items`): `id = 231` (`producto_id = 44`, `Ham. Extra Tocino`, `$90`) e `id = 232` (`producto_id = 39`, `Con Piña Asada`, `$125`).
+  - Modificadores de solicitud (`order_request_item_modificadores`, sobre `request_item_id = 232`): `id = 34` (`modificador_id = 3`, `Carne extra`, `$20`) e `id = 35` (`modificador_id = 7`, `Tocino`, `$15`).
+  - Comanda convertida vía POS (`accept_order_request`) y cancelada: `order_id = 1214` (`numero_orden = 1`), `estado_pedido = 'cancelado'`, `estado_pago = 'pendiente'`, `total = 215`, `order_items` (`id = 3938, 3939`), `order_item_modificadores` (`id = 95, 96`), `tickets` asociados: `0`.
+- **Confirmación de ruta RPC en `pg_stat_statements`:**
+  - `RPC_create_public_order_request_v1` (`queryid = 3368432741707992540`, `db_role = authenticated`): pasó de **`0`** (`T0`) a **`1`** llamada.
+  - Inserts directos REST (`DIRECT_INSERT_order_requests = 87`, `DIRECT_INSERT_order_request_items = 86`, `DIRECT_INSERT_order_request_item_modificadores = 5`, `DIRECT_INSERT_clientes = 51`): **`Δ = 0`** tras la prueba.
+
+### 8.2 Pull Request #1 y Despliegue a Producción (`main`)
+
+- **Pull Request:** [`#1`](https://github.com/Pollo28-24/Nordikos-Grill-House-frontend-/pull/1) (`release/f1-frontend` `51d1175` → `main`), estado `MERGED`.
+- **Checks de PR previos al merge:** `Vercel` (`pass`), `Vercel Preview Comments` (`pass`).
+- **Fecha/hora de merge en GitHub:** `2026-11-25T17:50:15Z` (`2026-11-25 11:50:15 America/Mexico_City`, UTC-6).
+- **Commit de merge en `origin/main`:** `4b0ce1744dfe501b4f482b8a797a68f53d1d524b` (`4b0ce17`), preservando los 10 commits atómicos de `release/f1-frontend` (`b4e1262..51d1175`).
+- **Despliegue de producción en Vercel (`main`):** `success` (`Deployment has completed`) a las `2026-11-25T17:51:05Z` (`2026-11-25 11:51:05 America/Mexico_City`) — [deployment `9w8TrXdfpmrsPYmGNZenVjuJkZX1`](https://vercel.com/maelu080-2709s-projects/nordikos-grill-house-frontend/9w8TrXdfpmrsPYmGNZenVjuJkZX1).
+
+### 8.3 Snapshot `T0_prod` y Gate Obligatorio Previo a `M5`
+
+- **Captura `T0_prod` (post-deploy `main`):** `2026-11-25 11:52:23.433737` (`America/Mexico_City`, UTC-6) / `2026-11-25 17:52:23.433737 UTC`.
+- **Conteos agregados en `T0_prod` (sin PII):**
+  - `public.order_requests`: `88` *(incluye `request_id = 97`)*
+  - `public.order_request_items`: `231` *(incluye `id = 231, 232`)*
+  - `public.order_request_item_modificadores`: `34` *(incluye `id = 34, 35`)*
+  - `public.clientes`: `52` *(incluye `cliente_id = 52`)*
+  - `public.orders`: `1199` *(incluye `order_id = 1214` cancelada)*
+  - `public.order_items`: `3936` *(incluye `id = 3938, 3939`)*
+
+| Categoría PostgREST (`WITH pgrst_source`) | `anon` | `authenticated` | Total `T0_prod` |
+| --- | :---: | :---: | :---: |
+| `RPC_create_public_order_request_v1` | `0` | `1` | **`1`** |
+| `DIRECT_INSERT_order_requests` | `68` | `19` | **`87`** |
+| `DIRECT_INSERT_order_request_items` | `68` | `18` | **`86`** |
+| `DIRECT_INSERT_order_request_item_modificadores` | `0` | `5` | **`5`** |
+| `DIRECT_INSERT_clientes` | `49` | `2` | **`51`** |
+| `DIRECT_UPDATE_clientes` | `3` | `8` | **`11`** |
+
+- **Condiciones pendientes antes de autorizar `M5` (Tramo 1.C — aún NO aplicada):**
+  1. **Capacitor Android:** actualizar `main` local (`git checkout main && git pull`), ejecutar `npm run build && npx cap sync android`, generar e instalar la nueva APK en los dispositivos/tablets de caja.
+  2. **Ventana mínima de observación (24–48 h):** contar desde `2026-11-25 11:51 MX` (mínimo `2026-11-26 11:51 MX` / recomendado `2026-11-27 11:51 MX`) y verificar un nuevo snapshot `T1` contra `T0_prod` con **`Δ = 0`** en los `DIRECT_INSERT_*` (`anon` y `authenticated`).
+  3. **Aprobación explícita del propietario:** autorizar (si se desea) la limpieza controlada de los registros de prueba (`request_id = 97`, `order_id = 1214`, `cliente_id = 52`) y aprobar el push de `M5` en ventana de mantenimiento.
+
