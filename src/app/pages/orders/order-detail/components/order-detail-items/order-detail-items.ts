@@ -86,7 +86,7 @@ import { SyncStatus } from '@core/domain/order/order.types';
                   <div class="ml-9 sm:ml-10 mt-2 flex flex-wrap gap-1.5">
                     @for (m of item.modificadores; track m.id) {
                       <span 
-                        class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border"
+                        class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border inline-flex items-center gap-1"
                         [class.text-emerald-400]="item.estado !== 'cancelado'"
                         [class.bg-emerald-500/10]="item.estado !== 'cancelado'"
                         [class.border-emerald-500/20]="item.estado !== 'cancelado'"
@@ -94,7 +94,10 @@ import { SyncStatus } from '@core/domain/order/order.types';
                         [class.border-zinc-800]="item.estado === 'cancelado'"
                         [class.line-through]="item.estado === 'cancelado'"
                       >
-                        + {{ m.nombre_modificador }}
+                        <span>+ {{ m.nombre_modificador }}</span>
+                        @if (m.precio_unitario > 0) {
+                          <span class="opacity-80 font-mono text-[9px]">(+\${{ (m.precio_unitario * (m.cantidad || 1)) | number:'1.2-2' }})</span>
+                        }
                       </span>
                     }
                   </div>
@@ -110,9 +113,9 @@ import { SyncStatus } from '@core/domain/order/order.types';
                     [class.text-zinc-500]="item.estado === 'cancelado'"
                     [class.line-through]="item.estado === 'cancelado'"
                   >
-                    \${{ (item.precio_unitario * item.cantidad) | number:'1.2-2' }}
+                    \${{ (item.total ?? (item.precio_unitario * item.cantidad)) | number:'1.2-2' }}
                   </span>
-                  <p class="text-[10px] sm:text-xs text-zinc-400 mt-0.5 font-medium tabular-nums">\${{ item.precio_unitario }} c/u</p>
+                  <p class="text-[10px] sm:text-xs text-zinc-400 mt-0.5 font-medium tabular-nums">\${{ item.precio_unitario | number:'1.2-2' }} c/u</p>
                 </div>
 
                 @if (canAdjustItem(item)) {
