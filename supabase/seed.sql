@@ -41,6 +41,26 @@ SELECT
 FROM generate_series(1, 10) AS s(i)
 ON CONFLICT (id) DO NOTHING;
 
+-- Si existe public.perfiles (Fase 2), asignar roles sinteticos para pruebas RBAC
+DO $$
+BEGIN
+  IF to_regclass('public.perfiles') IS NOT NULL THEN
+    UPDATE public.perfiles SET rol = 'admin', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000001';
+    UPDATE public.perfiles SET rol = 'gerente', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000002';
+    UPDATE public.perfiles SET rol = 'cajero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000003';
+    UPDATE public.perfiles SET rol = 'mesero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000004';
+    UPDATE public.perfiles SET rol = 'cocinero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000005';
+    UPDATE public.perfiles SET rol = 'pendiente', activo = false
+    WHERE usuario_id IN (
+      '00000000-0000-4000-a000-000000000006',
+      '00000000-0000-4000-a000-000000000007',
+      '00000000-0000-4000-a000-000000000008',
+      '00000000-0000-4000-a000-000000000009',
+      '00000000-0000-4000-a000-000000000010'
+    );
+  END IF;
+END $$;
+
 -- --------------------------------------------------------------------------------------
 -- 2. CATÁLOGOS BASE (tipos_servicio, metodos_pago, turnos, categorias)
 -- --------------------------------------------------------------------------------------

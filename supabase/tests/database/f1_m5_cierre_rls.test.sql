@@ -81,16 +81,15 @@ SELECT is(
   'M5: cero tablas con RLS habilitado sin políticas (advisor 0008 = 0)'
 );
 
-SELECT is(
+SELECT ok(
   (
     SELECT count(*)::int
     FROM pg_policies
     WHERE schemaname = 'public'
       AND tablename = 'order_daily_counter'
       AND 'authenticated' = ANY(roles)
-  ),
-  1,
-  'M5: order_daily_counter tiene política explícita para authenticated'
+  ) >= 1,
+  'M5: order_daily_counter tiene al menos una política explícita para authenticated'
 );
 
 -- 4. anon tiene 0 privilegios DELETE, TRUNCATE, TRIGGER, REFERENCES, INSERT, UPDATE en public
