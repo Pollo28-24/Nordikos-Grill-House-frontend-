@@ -8,7 +8,8 @@
     "postbuild": "node -e \"const fs=require('fs'),p=require('path');const b=p.join('dist','Nordikos_Grill_House','browser'),src=p.join(b,'index.csr.html'),dst=p.join(b,'index.html');if(fs.existsSync(src)&&!fs.existsSync(dst))fs.copyFileSync(src,dst);\"",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "serve:ssr:Nordikos_Grill_House": "node dist/Nordikos_Grill_House/server/server.mjs"
+    "serve:ssr:Nordikos_Grill_House": "node dist/Nordikos_Grill_House/server/server.mjs",
+    "supabase:types": "supabase gen types typescript --local > src/app/core/models/database.types.ts"
   },
   "private": true,
   "allowScripts": {
@@ -65,6 +66,7 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "supabase": "^3.4.0",
     "typescript": "~5.8.2"
   }
 }
