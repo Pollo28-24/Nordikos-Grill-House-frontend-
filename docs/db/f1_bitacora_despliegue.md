@@ -209,3 +209,54 @@ Comparación entre la línea base de Fase 0 (`2026-11-24T15:45:16Z–15:45:19Z` 
   2. **Ventana mínima de observación (24–48 h):** contar desde `2026-11-25 11:51 MX` (mínimo `2026-11-26 11:51 MX` / recomendado `2026-11-27 11:51 MX`) y verificar un nuevo snapshot `T1` contra `T0_prod` con **`Δ = 0`** en los `DIRECT_INSERT_*` (`anon` y `authenticated`).
   3. **Aprobación explícita del propietario:** autorizar (si se desea) la limpieza controlada de los registros de prueba (`request_id = 97`, `order_id = 1214`, `cliente_id = 52`) y aprobar el push de `M5` en ventana de mantenimiento.
 
+
+---
+
+## 9. Snapshot `T1` (7 Días Post-Deploy `main`), Advisors Vigentes y Recompilación APK
+
+### 9.1 Comparativa `T1` vs `T0_prod` (Gate Técnico `M5`: **APROBADO**)
+
+- **Captura `T1`:** `2026-12-02 22:18:48.183999` (`America/Mexico_City`, UTC-6) / `2026-12-03 04:18:48.183999 UTC` (**~7 días y 10 horas** tras el deploy de `main` en Vercel).
+- **Orden de prueba marcada (`order_id = 1214` / `request_id = 97`):** confirmada como `estado_pedido = 'cancelado'` (`motivo_cancelacion = 'Sin motivo especificado'`, `tickets = 0`); el propietario decidió mantenerla cancelada sin borrado físico.
+- **Turnos abiertos al momento del chequeo:** `0` (`public.turnos WHERE hora_fin IS NULL`).
+- **Conteos agregados en `T1` (sin PII):**
+  - `public.order_requests`: `92` (`+4` desde `T0_prod`; último pedido recibido `2026-12-01 19:58:13` MX)
+  - `public.order_request_items`: `241` (`+10` desde `T0_prod`)
+  - `public.order_request_item_modificadores`: `52` (`+18` desde `T0_prod`)
+  - `public.clientes`: `55` (`+3` desde `T0_prod`)
+  - `public.orders`: `1273` (`+74` órdenes posteriores a `1214`)
+  - `public.order_items`: `4163` (`+227` desde `T0_prod`)
+
+| Categoría PostgREST (`WITH pgrst_source`) | `anon` (`T1`) | `authenticated` (`T1`) | Total `T1` | Delta `Δ = T1 - T0_prod` | Resultado |
+| --- | :---: | :---: | :---: | :---: | --- |
+| `RPC_create_public_order_request_v1` | `4` *(antes `0`)* | `1` *(antes `1`)* | **`5`** | **`+4`** | **100% de pedidos nuevos (`4/4`) por RPC** |
+| `DIRECT_INSERT_order_requests` | `68` | `19` | **`87`** | **`0`** | Cero inserts directos |
+| `DIRECT_INSERT_order_request_items` | `68` | `18` | **`86`** | **`0`** | Cero inserts directos |
+| `DIRECT_INSERT_order_request_item_modificadores` | `0` | `5` | **`5`** | **`0`** | Cero inserts directos |
+| `DIRECT_INSERT_clientes` | `49` | `2` | **`51`** | **`0`** | Cero inserts directos |
+| `DIRECT_UPDATE_clientes` | `3` | `8` | **`11`** | **`0`** | Cero updates directos |
+
+- **Verificación complementaria en `edge_logs` (últimas 24 h):** `direct_rest_writes_24h = 0` (`POST/PATCH/PUT/DELETE` a `/rest/v1/order_requests*` o `/rest/v1/clientes`).
+
+### 9.2 Advisors Oficiales Vigentes en Producción (Previo a `M5`)
+
+- **Security (`get_advisors`):**
+  - `0011_function_search_path_mutable`: `0`
+  - `0008_rls_enabled_no_policy`: `1` (`public.order_daily_counter` — se resuelve en `M5`)
+  - `0028_anon_security_definer_function_executable`: `1` (`create_public_order_request_v1` — intencional)
+  - `0029_authenticated_security_definer_function_executable`: `3` (`accept_order_request`, `orders_create_v1`, `create_public_order_request_v1` — intencional POS/web)
+  - `auth_leaked_password_protection`: `1` *(pendiente de activar en Dashboard GoTrue)*
+- **Performance (`get_advisors`):**
+  - `0001_unindexed_foreign_keys`: `0` | `0004_no_primary_key`: `0`
+  - `0006_multiple_permissive_policies`: `20` *(se eliminan con `M5`)*
+  - `0005_unused_index`: `12` *(bajó de `22` a `12` tras 7 días de tráfico real)*
+
+### 9.3 Recompilación de APK Android y Requisitos Pendientes para `M5`
+
+- **APK compilada en `main` (`4b0ce17`):** `android/app/build/outputs/apk/debug/app-debug.apk` (`12,408,629` bytes, `2026-12-02 22:23:03` MX), verificada internamente por SHA-256 (`assets/public/index.html = 21ADA3D5...`, `assets/public/chunk-TJOLOOYA.js = 5EF41FD5...`, coincidente 100% con `dist/Nordikos_Grill_House/browser`).
+- **Pendiente inmediato antes de ejecutar `M5` en producción (`dbltmjhhukhjrhyvurlo`):**
+  1. Instalar el nuevo `app-debug.apk` en los dispositivos/tablets Android del restaurante.
+  2. Generar un dump fresco de producción previo al mantenimiento (el backup vigente `20261125_HHMM_prod_full_data.sql` tiene `1,198` órdenes frente a `1,273` actuales).
+  3. Confirmación explícita del propietario para ejecutar `supabase db push --remote` (`M5`), verificar advisors/smoke test y cerrar Fase 1 con PR `feat/bd-f1-blindaje` → `main`.
+
+
