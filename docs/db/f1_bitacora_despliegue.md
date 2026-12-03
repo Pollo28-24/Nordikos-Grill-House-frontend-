@@ -284,4 +284,58 @@ Registradas **antes** de eliminar cada rama, para poder restaurarlas con `git br
 - **Mitigación recomendada:** fijar `"supabase": "3.4.0"` (versión exacta sin `^`) o, si se desea evitar descargar `@supabase/cli-linux-x64` en Vercel, retirarlo de `devDependencies` y ejecutar `npx supabase@3.4.0` bajo demanda en local.
 
 
+---
+
+## 11. Despliegue de `M5` (Tramo 1.C) en Producción y Cierre Técnico
+
+### 11.1 Ventana, Respaldo y Ejecución del Push (`2026-12-02`)
+
+- **Proyecto destino:** `dbltmjhhukhjrhyvurlo` (`Nordikos_Grill_House`, producción; integración GitHub desconectada en Supabase Dashboard).
+- **Backup previo utilizado:** `backups/20261202_2239_prod_full_data.sql` (`1,019,299` bytes, `0` coincidencias de `nordikos-synthetic`, `orders >= 1,273`, `order_items = 4,163`, `clientes = 55`).
+- **Precondiciones verificadas (`2026-12-02 22:51:42` MX):** `open_turnos_count = 0`, `orders = 1,273`, `order_items = 4,163`, `clientes = 55`, `order_requests = 92`, gate `pg_stat_statements` con `Δ = 0` en todos los inserts directos (`RPC_create_public_order_request_v1 = 5`: `4` `anon` + `1` `authenticated`).
+- **Validación `--dry-run`:** `db push --remote --dry-run --skip-vault` listó únicamente `20261125144926_f1_m5_cierre_rls_y_privilegios.sql` (`DRY_RUN_EXIT=0`).
+- **Salida del push (`2026-12-02 ~22:52:57` MX / `2026-12-03 04:52:57 UTC`):**
+  ```text
+  Applying migration 20261125144926_f1_m5_cierre_rls_y_privilegios.sql...
+  {"upToDate":false,"dryRun":false,"migrations":["20261125144926_f1_m5_cierre_rls_y_privilegios.sql"],"seeds":[],"roles":[],"message":"Finished supabase db push.","target":{"kind":"linked","project_ref":"dbltmjhhukhjrhyvurlo","project_name":"Nordikos_Grill_House","environment":"production"}}
+  PUSH_EXIT=0
+  ```
+- **Comando de rollback verificado (sin ejecutar):**
+  ```powershell
+  npx supabase db query --remote --file supabase/rollbacks/rollback_f1_m5_cierre_rls_y_privilegios.sql --yes
+  npx supabase migration repair --remote --status reverted 20261125144926 --yes
+  ```
+
+### 11.2 Advisors Oficiales (`get_advisors`) — Antes vs Después de `M5`
+
+| Categoría | Advisor | Pre-`M5` (`T1`) | Post-`M5` (`2026-12-02 22:53` MX) |
+| :--- | :--- | :---: | :---: |
+| Security | `0008_rls_enabled_no_policy` | `1` | **`0`** |
+| Security | `0011_function_search_path_mutable` | `0` | **`0`** |
+| Security | `0028_anon_security_definer_function_executable` | `1` | **`1`** *(intencional: `create_public_order_request_v1`)* |
+| Security | `0029_authenticated_security_definer_function_executable` | `3` | **`3`** *(intencional: RPCs POS y público)* |
+| Security | `auth_leaked_password_protection` | `1` | **`1`** *(Dashboard GoTrue, plan Free)* |
+| Performance | `0006_multiple_permissive_policies` | `20` | **`0`** |
+| Performance | `0001_unindexed_foreign_keys` | `0` | **`0`** |
+| Performance | `0004_no_primary_key` | `0` | **`0`** |
+| Performance | `0005_unused_index` | `12` | **`12`** *(INFO)* |
+
+### 11.3 Smoke Test Post-`M5` (Solo Lectura, `2026-12-02 22:53:08` MX)
+
+- **Migraciones aplicadas:** `12` (`20261125144926` registrada como aplicada).
+- **Políticas `*_todo_public` remanentes:** `0`.
+- **Privilegios directos de `anon` en tablas sensibles (`clientes`, `order_requests*`, `orders*`, `tickets`, `turnos`, `order_daily_counter`):** `0`.
+- **Privilegios prohibidos de `anon` en todo `public` (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `TRIGGER`, `REFERENCES`):** `0`.
+- **Tablas con `SELECT` permitido a `anon`:** únicamente las `9` del catálogo público (`categorias`, `metodos_pago`, `modificador_categorias`, `modificadores`, `producto_fotos`, `producto_modificadores`, `producto_variantes`, `productos`, `tipos_servicio`).
+- **`EXECUTE` en funciones:** `anon` conserva `create_public_order_request_v1 = true`, y tiene `false` en `orders_create_v1`, `accept_order_request` y `get_next_order_number`; `authenticated` mantiene `true` en `orders_create_v1` y `accept_order_request`.
+- **Políticas `authenticated` verificadas:** `dev_all_orders`, `dev_all_clientes`, `authenticated_all_order_requests`, `authenticated_all_order_request_items`, `authenticated_all_order_request_item_modificadores`, `authenticated_all_order_daily_counter`.
+- **Conteos sin disminución:** `orders = 1,273`, `order_items = 4,163`, `clientes = 55`, `order_requests = 92`.
+
+### 11.4 Prueba Funcional Post-`M5` (`PRUEBA-F1`) — Estado de Registro
+
+- **Verificación en producción a las `2026-12-02 22:56:30` MX:** `new_requests_post_m5 = []`, `new_orders_post_m5 = []`, `RPC_create_public_order_request_v1` sin llamadas nuevas (`anon = 4`, `authenticated = 1`).
+- **Estado:** **PENDIENTE DE EJECUCIÓN / REGISTRO DE IDs.** Al recibirse el marcador sin rellenar (`[pega aquí los IDs]`) y confirmarse en BD que aún no se creó ninguna solicitud ni orden posterior a `22:53` MX, no se asientan IDs inexistentes. Actualizar esta subsección con los IDs reales de `PRUEBA-F1` (solicitud, orden y cancelación) en cuanto se ejecute la prueba en `/menu` anónimo y POS autenticado.
+
+
+
 
