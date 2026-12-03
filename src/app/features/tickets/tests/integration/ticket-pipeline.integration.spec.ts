@@ -272,7 +272,7 @@ describe('Ticket Pipeline Integration (End-to-End Document Flow)', () => {
       expect(fragment).toContain('<h1 class="brand">Nórdicos</h1>');
       expect(fragment).toContain('<p class="tagline">Grill House</p>');
       expect(fragment).toContain('<h2 class="order-id">ORDEN #24</h2>');
-      expect(fragment).toContain('<div class="item-line"><span class="item-qty">1x</span><span class="item-name">Hamburguesa Nórdika Doble</span><span class="item-total">$190.00</span></div>');
+      expect(fragment).toContain('<div class="item-line"><span class="item-qty">1x</span><span class="item-name">Hamburguesa Nórdika Doble</span><span class="item-total">$150.00</span></div>');
       expect(fragment).toContain('<div class="total-line grand-total"><span>TOTAL:</span><span>$215.00</span></div>');
     });
   });

@@ -13,6 +13,7 @@ import {
   TotalEntry 
 } from '../models/ticket-document.model';
 import { TicketPolicy, CustomerAccountPolicy, KitchenOrderPolicy } from '../policies/ticket.policy';
+import { calculateItemPriceBreakdown } from '../utils/item-price-breakdown.utils';
 
 export interface TicketBuildOptions {
   policy?: TicketPolicy;
@@ -56,21 +57,35 @@ export class TicketDocumentBuilder {
     }
 
     // 3. Sección de Productos (gobernada por la política)
-    const products: ProductItem[] = order.items.map(item => ({
-      id: item.id,
-      name: item.nombreProducto,
-      quantity: item.cantidad,
-      unitPrice: item.precioUnitario,
-      total: item.total,
-      note: item.nota,
-      variant: item.variante,
-      modifiers: item.modificadores.map(mod => ({
-        name: mod.nombre,
-        quantity: mod.cantidad,
-        unitPrice: mod.precioUnitario,
-        total: mod.cantidad * mod.precioUnitario
-      }))
-    }));
+    const products: ProductItem[] = order.items.map(item => {
+      const breakdown = calculateItemPriceBreakdown(
+        item.cantidad,
+        item.precioUnitario,
+        item.total,
+        item.modificadores
+      );
+
+      const itemModifiers = item.modificadores.map((mod, idx) => {
+        const modBreakdown = breakdown.modifiers[idx];
+        return Object.freeze({
+          name: mod.nombre,
+          quantity: modBreakdown.totalQuantity,
+          unitPrice: modBreakdown.unitPrice,
+          total: modBreakdown.total
+        });
+      });
+
+      return Object.freeze({
+        id: item.id,
+        name: item.nombreProducto,
+        quantity: breakdown.itemQuantity,
+        unitPrice: breakdown.baseUnitPrice,
+        total: breakdown.baseProductTotal,
+        note: item.nota,
+        variant: item.variante,
+        modifiers: Object.freeze(itemModifiers)
+      });
+    });
 
     const itemsSection: ItemsSection = {
       id: 'section-items',
@@ -83,7 +98,10 @@ export class TicketDocumentBuilder {
     // 4. Sección de Totales (gobernada por la política)
     if (policy.includeTotals) {
       const entries: TotalEntry[] = [];
-      const subtotalCalculado = products.reduce((acc, p) => acc + p.total, 0);
+      const subtotalCalculado = products.reduce((acc, p) => {
+        const modsSum = p.modifiers.reduce((mAcc, m) => mAcc + m.total, 0);
+        return acc + p.total + modsSum;
+      }, 0);
 
       if (order.propina > 0 || subtotalCalculado !== order.total) {
         entries.push({

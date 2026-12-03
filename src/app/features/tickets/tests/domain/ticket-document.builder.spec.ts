@@ -118,5 +118,78 @@ describe('TicketDocumentBuilder (Domain Model Assembly)', () => {
       expect(Object.isFrozen(doc)).toBeTrue();
       expect(Object.isFrozen(doc.sections)).toBeTrue();
     });
+
+    it('should separate base product price from modifier cost without double counting subtotal', () => {
+      const doc = TicketDocumentBuilder.build(MOCK_HAMBURGER_ORDER, { policy: CustomerAccountPolicy });
+      const itemsSec = doc.sections.find(s => s.type === 'items') as ItemsSection;
+      const totalsSec = doc.sections.find(s => s.type === 'totals') as TotalsSection;
+
+      expect(itemsSec.items[0].total).toBe(150);
+      expect(itemsSec.items[0].unitPrice).toBe(150);
+      expect(itemsSec.items[0].modifiers[0].total).toBe(40);
+      expect(totalsSec.entries.find(e => e.key === 'subtotal')?.amount).toBe(190);
+      expect(totalsSec.entries.find(e => e.key === 'tip')?.amount).toBe(25);
+      expect(totalsSec.entries.find(e => e.key === 'total')?.amount).toBe(215);
+    });
+
+    it('should multiply modifier cost by item quantity and keep subtotal + tip invariant for qty > 1', () => {
+      const multiQtyOrder = {
+        ...MOCK_HAMBURGER_ORDER,
+        total: 325,
+        propina: 25,
+        items: [
+          {
+            ...MOCK_HAMBURGER_ORDER.items[0],
+            cantidad: 2,
+            precioUnitario: 150, // base 100 + Carne extra (20*1) + Tocino (15*2) = 150
+            total: 300,
+            modificadores: [
+              { nombre: 'Carne extra', cantidad: 1, precioUnitario: 20 },
+              { nombre: 'Tocino', cantidad: 2, precioUnitario: 15 }
+            ]
+          }
+        ]
+      };
+
+      const doc = TicketDocumentBuilder.build(multiQtyOrder, { policy: CustomerAccountPolicy });
+      const itemsSec = doc.sections.find(s => s.type === 'items') as ItemsSection;
+      const totalsSec = doc.sections.find(s => s.type === 'totals') as TotalsSection;
+
+      // Base: 2 * 100 = 200; Mod 1: 2 * 1 * 20 = 40; Mod 2: 2 * 2 * 15 = 60 -> Subtotal = 300
+      expect(itemsSec.items[0].total).toBe(200);
+      expect(itemsSec.items[0].unitPrice).toBe(100);
+      expect(itemsSec.items[0].modifiers[0].quantity).toBe(2);
+      expect(itemsSec.items[0].modifiers[0].total).toBe(40);
+      expect(itemsSec.items[0].modifiers[1].quantity).toBe(4);
+      expect(itemsSec.items[0].modifiers[1].total).toBe(60);
+
+      const subtotal = totalsSec.entries.find(e => e.key === 'subtotal')?.amount ?? 0;
+      const tip = totalsSec.entries.find(e => e.key === 'tip')?.amount ?? 0;
+      const total = totalsSec.entries.find(e => e.key === 'total')?.amount ?? 0;
+      expect(subtotal).toBe(300);
+      expect(subtotal + tip).toBe(total);
+    });
+
+    it('should clamp baseProductTotal to 0 when discounts make lineTotal smaller than modifiers cost', () => {
+      const discountedOrder = {
+        ...MOCK_HAMBURGER_ORDER,
+        total: 30,
+        propina: 0,
+        items: [
+          {
+            ...MOCK_HAMBURGER_ORDER.items[0],
+            cantidad: 1,
+            precioUnitario: 30,
+            total: 30,
+            modificadores: [{ nombre: 'Extra', cantidad: 1, precioUnitario: 40 }]
+          }
+        ]
+      };
+
+      const doc = TicketDocumentBuilder.build(discountedOrder, { policy: CustomerAccountPolicy });
+      const itemsSec = doc.sections.find(s => s.type === 'items') as ItemsSection;
+      expect(itemsSec.items[0].total).toBe(0);
+      expect(itemsSec.items[0].unitPrice).toBe(0);
+    });
   });
 });
