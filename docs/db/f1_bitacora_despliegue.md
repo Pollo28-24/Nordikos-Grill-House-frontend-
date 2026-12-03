@@ -260,3 +260,28 @@ Comparación entre la línea base de Fase 0 (`2026-11-24T15:45:16Z–15:45:19Z` 
   3. Confirmación explícita del propietario para ejecutar `supabase db push --remote` (`M5`), verificar advisors/smoke test y cerrar Fase 1 con PR `feat/bd-f1-blindaje` → `main`.
 
 
+---
+
+## 10. Registro de Puntas de Ramas Previo a Limpieza y Revisión de `supabase` CLI
+
+### 10.1 Puntas de Ramas Autorizadas para Limpieza (Respaldo de Restauración)
+
+Registradas **antes** de eliminar cada rama, para poder restaurarlas con `git branch <nombre> <sha>` en caso necesario:
+
+| Rama | Ámbito a limpiar | SHA completo de la punta | Último commit | Evidencia de contención |
+| :--- | :--- | :--- | :--- | :--- |
+| `feat/bd-f0-auditoria` | Solo local | `6db42f7ef3a099cffb80bacf4cd41f5a6d7d0f08` | `docs(db): plan de ejecucion y migracion incremental en 4 fases` | Ancestro contenido en `origin/feat/bd-f1-blindaje` |
+| `feat/bd-fortalecimiento-supabase` | Solo local | `ccf01691aebd74d70d3832cf0c36ad4766eb4daf` | `docs(db): integrar auditoria y plan de migracion de Fase 0` | Todos sus commits (`bf68de5`, `9c630a7`, `6db42f7`) contenidos en `origin/feat/bd-f1-blindaje` (`git cherry` vacío) |
+| `release/f1-frontend` | Local y `origin` | `51d1175a43fca996239218fb897cacbcde81b43e` | `test(orders): pruebas unitarias de cola offline y errores POS` | Mergeada en `main` (`4b0ce17`) vía PR #1 (`git cherry main release/f1-frontend` vacío) |
+| `mejoras` | Local y `origin` | `4c4bd2c2c8c145066e59dbd5aa1410433de84eef` | `fix(deploy): cancelar orden persistente aunque la orden ya este completada y pagada` | Ancestro directo de `main` (`git cherry main mejoras` vacío) |
+
+- **Ramas preservadas sin tocar:** `main`, `feat/bd-f1-blindaje`, `wip/pos-tickets-modifiers` (`20f8532`), `menu` (`b0ab82a`) y `menupdf` (`03d3264`).
+
+### 10.2 Revisión de `supabase@3.4.0` como `devDependency` en Vercel
+
+- Inspección directa de `node_modules/supabase/package.json` y `package-lock.json`: `supabase@3.4.0` y los 8 paquetes `@supabase/cli-*` tienen **`hasInstallScript: false`** (sin script `postinstall` ni descarga desde GitHub Releases; distribuye binarios precompilados como `optionalDependencies` nativas en npm).
+- `vercel.json` ejecuta `npm run build` (`ng build`), sin invocar la CLI de Supabase durante el build.
+- **Mitigación recomendada:** fijar `"supabase": "3.4.0"` (versión exacta sin `^`) o, si se desea evitar descargar `@supabase/cli-linux-x64` en Vercel, retirarlo de `devDependencies` y ejecutar `npx supabase@3.4.0` bajo demanda en local.
+
+
+
