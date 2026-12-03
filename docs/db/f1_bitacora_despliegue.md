@@ -331,10 +331,17 @@ Registradas **antes** de eliminar cada rama, para poder restaurarlas con `git br
 - **Políticas `authenticated` verificadas:** `dev_all_orders`, `dev_all_clientes`, `authenticated_all_order_requests`, `authenticated_all_order_request_items`, `authenticated_all_order_request_item_modificadores`, `authenticated_all_order_daily_counter`.
 - **Conteos sin disminución:** `orders = 1,273`, `order_items = 4,163`, `clientes = 55`, `order_requests = 92`.
 
-### 11.4 Prueba Funcional Post-`M5` (`PRUEBA-F1`) — Estado de Registro
+### 11.4 Prueba Funcional Post-`M5` (`PRUEBA-F1`) — **EXITOSA**
 
-- **Verificación en producción a las `2026-12-02 22:56:30` MX:** `new_requests_post_m5 = []`, `new_orders_post_m5 = []`, `RPC_create_public_order_request_v1` sin llamadas nuevas (`anon = 4`, `authenticated = 1`).
-- **Estado:** **PENDIENTE DE EJECUCIÓN / REGISTRO DE IDs.** Al recibirse el marcador sin rellenar (`[pega aquí los IDs]`) y confirmarse en BD que aún no se creó ninguna solicitud ni orden posterior a `22:53` MX, no se asientan IDs inexistentes. Actualizar esta subsección con los IDs reales de `PRUEBA-F1` (solicitud, orden y cancelación) en cuanto se ejecute la prueba en `/menu` anónimo y POS autenticado.
+- **Fecha/hora de verificación en producción (`dbltmjhhukhjrhyvurlo`, solo lectura, sin PII):** `2026-12-02 23:16:06` MX (`2026-12-03 05:16:06 UTC`).
+- **Cliente sintético reutilizado:** `cliente_id = 52` *(sin crear duplicados; `clientes = 55`)*.
+- **Flujo 1 — `/menu` anónimo (`anon`) → `create_public_order_request_v1` → POS `accept_order_request` → cancelación:**
+  - `order_requests`: `id = 102` (`REQ-20261202-001`), `estado = 'accepted'`, `total = 110`, `cliente_id = 52`, `2026-12-02 23:07:58` MX.
+  - Confirmado en `pg_stat_statements`: `RPC_create_public_order_request_v1` (`anon`) pasó de `4` a **`5`** (`Δ = +1`), y **`Δ = 0`** en todos los `DIRECT_INSERT_*` REST.
+  - `orders`: `id = 1289` (`numero_orden = 2`, `from_request = true`), `estado_pedido = 'cancelado'`, `estado_pago = 'pendiente'`, `total = 110` (`order_item_id = 4167`: `producto_id = 41`, base `90` + `2` modificadores por `20` = `110`), `2026-12-02 23:08:22` MX.
+- **Flujo 2 — POS directo `/orders/new` (`authenticated`) → `orders_create_v1` → cancelación:**
+  - `orders`: `id = 1290` (`numero_orden = 3`, `from_request = false`, `cliente_id = NULL`), `estado_pedido = 'cancelado'`, `estado_pago = 'pendiente'`, `total = 110`, `propina = 0` (`order_item_id = 4168`: `producto_id = 39`, base `90` + `2` modificadores por `20` = `110`), `2026-12-02 23:14:48` MX.
+- **Resultado:** **OK.** Solicitud pública ingresó exclusivamente por `create_public_order_request_v1`, Realtime entregó el evento en vivo en el POS, ambas órdenes (`1289` y `1290`) cerraron con total exacto (`110`) y quedaron canceladas (`estado_pedido = 'cancelado'`). Conteos finales: `orders = 1,275`, `order_items = 4,165`, `clientes = 55`, `order_requests = 93`.
 
 
 

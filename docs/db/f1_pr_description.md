@@ -52,7 +52,7 @@ Este PR integra en `main` toda la infraestructura de migraciones, rollbacks, pru
 - **Producción (`dbltmjhhukhjrhyvurlo`):**
   - Gate `T1` (`2026-12-02 22:18` MX, 7 días post-deploy `main`): `4/4` solicitudes web nuevas por `create_public_order_request_v1`, `Δ = 0` en todos los inserts directos REST y `0` escrituras directas en `edge_logs` (24 h).
   - Smoke test post-`M5` (`2026-12-02 22:53` MX): `12` migraciones aplicadas, `0` políticas `*_todo_public`, `0` privilegios directos de `anon` en tablas sensibles, `0` privilegios prohibidos de `anon`, `create_public_order_request_v1` ejecutable por `anon`, políticas `authenticated` vigentes y conteos intactos (`orders = 1,273`, `order_items = 4,163`, `clientes = 55`, `order_requests = 92`).
-  - **Nota previa al merge:** completar y asentar en `docs/db/f1_bitacora_despliegue.md` los IDs de la prueba funcional post-`M5` (`PRUEBA-F1` en `/menu` anónimo y POS autenticado).
+  - **Prueba funcional en vivo post-`M5` (`PRUEBA-F1`, `2026-12-02 23:07–23:16` MX): EXITOSA.** Verificado sin PII en producción: solicitud pública `request_id = 102` (`REQ-20261202-001`, `estado = 'accepted'`, total `110`, `cliente_id = 52`) ingresada vía `create_public_order_request_v1` (`anon: 4 → 5`, `Δ = 0` en inserts directos) y aceptada como `order_id = 1289` (`order_item_id = 4167`, total `110`, `cancelado`); orden directa POS `/orders/new` `order_id = 1290` (`order_item_id = 4168`, total `110`, `cancelado`). Ambas órdenes cerraron con total exacto y quedaron canceladas.
 
 ---
 
