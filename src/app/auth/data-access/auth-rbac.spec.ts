@@ -1,0 +1,153 @@
+import { TestBed } from '@angular/core/testing';
+import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { AuthService, MANAGER_ROLES, UserProfile } from './auth.services';
+import { SupabaseService } from '@shared/data-access/supabase.service';
+import { LoggerService } from '@core/services/logger.service';
+import { privateGuard, publicGuard, roleGuard } from '@shared/guards/auth-guard';
+
+function buildSupabaseMock(options: {
+  sessionUser?: { id: string; email?: string } | null;
+  profileResponse?: { data: UserProfile | null; error: any };
+}) {
+  const maybeSingle = jasmine.createSpy('maybeSingle').and.resolveTo(
+    options.profileResponse ?? { data: null, error: null }
+  );
+  const eq = jasmine.createSpy('eq').and.returnValue({ maybeSingle });
+  const select = jasmine.createSpy('select').and.returnValue({ eq });
+  const from = jasmine.createSpy('from').and.returnValue({ select });
+
+  return {
+    supabaseClient: {
+      auth: {
+        getSession: jasmine.createSpy('getSession').and.resolveTo({
+          data: { session: options.sessionUser ? { user: options.sessionUser } : null },
+          error: null,
+        }),
+        onAuthStateChange: jasmine.createSpy('onAuthStateChange').and.returnValue({
+          data: { subscription: { unsubscribe: () => {} } },
+        }),
+        signInWithPassword: jasmine.createSpy('signInWithPassword'),
+        signOut: jasmine.createSpy('signOut').and.resolveTo({ error: null }),
+        signUp: jasmine.createSpy('signUp'),
+      },
+      from,
+    },
+    spies: { from, select, eq, maybeSingle },
+  };
+}
+
+describe('Fase 2 — RBAC AuthService & Route Guards', () => {
+  const dummyRoute = {} as ActivatedRouteSnapshot;
+  const dummyState = {} as RouterStateSnapshot;
+
+  async function setup(options: {
+    sessionUser?: { id: string; email?: string } | null;
+    profileResponse?: { data: UserProfile | null; error: any };
+  }) {
+    const mock = buildSupabaseMock(options);
+    const routerSpy = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
+    const loggerSpy = jasmine.createSpyObj<LoggerService>('LoggerService', ['info', 'warn', 'error']);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        AuthService,
+        { provide: SupabaseService, useValue: mock },
+        { provide: Router, useValue: routerSpy },
+        { provide: LoggerService, useValue: loggerSpy },
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+
+    const authService = TestBed.inject(AuthService);
+    await authService.init();
+    return { authService, routerSpy, loggerSpy, mock };
+  }
+
+  it('perfil admin activo habilita isActiveStaff, isAdminOrManager y roleGuard(MANAGER_ROLES)', async () => {
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-admin' },
+      profileResponse: {
+        data: { usuario_id: 'u-admin', nombre_completo: 'Admin', email: 'a@test.com', rol: 'admin', activo: true },
+        error: null,
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isAdminOrManager()).toBeTrue();
+    expect(authService.role()).toBe('admin');
+
+    const canPrivate = TestBed.runInInjectionContext(() => privateGuard(dummyRoute, dummyState));
+    const canAdmin = TestBed.runInInjectionContext(() => roleGuard(MANAGER_ROLES)(dummyRoute, dummyState));
+    expect(canPrivate).toBeTrue();
+    expect(canAdmin).toBeTrue();
+    expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('perfil cajero activo pasa privateGuard pero es bloqueado en rutas de gerente/admin', async () => {
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-cajero' },
+      profileResponse: {
+        data: { usuario_id: 'u-cajero', nombre_completo: 'Cajero', email: 'c@test.com', rol: 'cajero', activo: true },
+        error: null,
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isAdminOrManager()).toBeFalse();
+
+    const canPos = TestBed.runInInjectionContext(() => privateGuard(dummyRoute, dummyState));
+    const canSales = TestBed.runInInjectionContext(() => roleGuard(MANAGER_ROLES)(dummyRoute, dummyState));
+    expect(canPos).toBeTrue();
+    expect(canSales).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('cuenta recien registrada (rol pendiente, activo false) es bloqueada hacia /auth/pending-approval', async () => {
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-pend' },
+      profileResponse: {
+        data: { usuario_id: 'u-pend', nombre_completo: 'Nuevo', email: 'n@test.com', rol: 'pendiente', activo: false },
+        error: null,
+      },
+    });
+
+    expect(authService.isAuthenticated()).toBeTrue();
+    expect(authService.isActiveStaff()).toBeFalse();
+
+    const canPrivate = TestBed.runInInjectionContext(() => privateGuard(dummyRoute, dummyState));
+    expect(canPrivate).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/auth/pending-approval');
+
+    routerSpy.navigateByUrl.calls.reset();
+    const canPublic = TestBed.runInInjectionContext(() => publicGuard(dummyRoute, dummyState));
+    expect(canPublic).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/auth/pending-approval');
+  });
+
+  it('usuario anonimo en privateGuard redirige a /auth/log-in y puede acceder a publicGuard', async () => {
+    const { routerSpy } = await setup({ sessionUser: null });
+
+    const canPrivate = TestBed.runInInjectionContext(() => privateGuard(dummyRoute, dummyState));
+    expect(canPrivate).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/auth/log-in');
+
+    const canPublic = TestBed.runInInjectionContext(() => publicGuard(dummyRoute, dummyState));
+    expect(canPublic).toBeTrue();
+  });
+
+  it('fallback de despliegue gradual: si public.perfiles aun no existe (42P01), mantiene acceso operativo sin bloquear POS', async () => {
+    const { authService } = await setup({
+      sessionUser: { id: 'u-legacy' },
+      profileResponse: {
+        data: null,
+        error: { code: '42P01', message: 'relation "public.perfiles" does not exist' },
+      },
+    });
+
+    expect(authService.isAuthenticated()).toBeTrue();
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isAdminOrManager()).toBeTrue();
+  });
+});

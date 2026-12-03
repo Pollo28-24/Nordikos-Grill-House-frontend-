@@ -1,11 +1,11 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '@auth/data-access/auth.services';
+import { AuthService, UserRole } from '@auth/data-access/auth.services';
 
 /**
- * Guard for private routes.
- * Uses AuthService signal to check authentication state.
+ * Guard para rutas privadas operativas del POS.
+ * Exige sesion autenticada y perfil de staff activo (bloquea cuentas pendiente/inactivas).
  */
 export const privateGuard: CanActivateFn = () => {
   const router = inject(Router);
@@ -13,26 +13,58 @@ export const privateGuard: CanActivateFn = () => {
   const platformId = inject(PLATFORM_ID);
 
   if (!isPlatformBrowser(platformId)) {
-    // In SSR, allow the shell to render so client-side hydration takes over and evaluates authentication
     return true;
   }
 
   const isAuthenticated = authService.isAuthenticated();
 
-  // If not authenticated, redirect to login
   if (isAuthenticated === false) {
     router.navigateByUrl('/auth/log-in');
     return false;
   }
 
-  // If null, it means APP_INITIALIZER hasn't finished (shouldn't happen with APP_INITIALIZER)
-  // but as a fallback we allow it or handle it.
+  if (isAuthenticated === true && !authService.isActiveStaff()) {
+    router.navigateByUrl('/auth/pending-approval');
+    return false;
+  }
+
   return isAuthenticated === true;
 };
 
 /**
- * Guard for public routes (like Login).
- * Redirects to home if already authenticated.
+ * Guard parametrizado por rol RBAC para rutas administrativas (/products, /categories, /sales, etc.).
+ */
+export function roleGuard(allowedRoles: readonly UserRole[]): CanActivateFn {
+  return () => {
+    const router = inject(Router);
+    const authService = inject(AuthService);
+    const platformId = inject(PLATFORM_ID);
+
+    if (!isPlatformBrowser(platformId)) {
+      return true;
+    }
+
+    if (authService.isAuthenticated() !== true) {
+      router.navigateByUrl('/auth/log-in');
+      return false;
+    }
+
+    if (!authService.isActiveStaff()) {
+      router.navigateByUrl('/auth/pending-approval');
+      return false;
+    }
+
+    if (!authService.hasRole(allowedRoles)) {
+      router.navigateByUrl('/home');
+      return false;
+    }
+
+    return true;
+  };
+}
+
+/**
+ * Guard para rutas publicas de autenticacion (Login / Sign-up).
  */
 export const publicGuard: CanActivateFn = () => {
   const router = inject(Router);
@@ -43,10 +75,8 @@ export const publicGuard: CanActivateFn = () => {
     return true;
   }
 
-  const isAuthenticated = authService.isAuthenticated();
-
-  if (isAuthenticated === true) {
-    router.navigateByUrl('/');
+  if (authService.isAuthenticated() === true) {
+    router.navigateByUrl(authService.isActiveStaff() ? '/home' : '/auth/pending-approval');
     return false;
   }
 

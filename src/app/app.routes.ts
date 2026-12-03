@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { privateGuard, publicGuard } from './shared/guards/auth-guard'; 
+import { privateGuard, roleGuard } from './shared/guards/auth-guard';
+import { MANAGER_ROLES } from './auth/data-access/auth.services';
 
 export const routes: Routes = [
   {
@@ -18,23 +19,23 @@ export const routes: Routes = [
   {
     path: 'products',
     loadComponent: () => import('./pages/manageProducts/products/products').then((m) => m.Products),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
 
   {
     path: 'categories',
     loadComponent: () => import('./pages/manageCategories/manageCategories').then((m) => m.ManageCategories),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
     path: 'manageModifiers/categories',
     loadComponent: () => import('./pages/manageModifiers/categories/categories').then(m => m.ManageModifierCategories),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
     path: 'manageModifiers/items',
     loadComponent: () => import('./pages/manageModifiers/items/items').then(m => m.ManageModifiers),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
     path: 'orders/new',
@@ -76,7 +77,7 @@ export const routes: Routes = [
   {
     path: 'sales',
     loadComponent: () => import('./pages/sales-dashboard/sales-dashboard').then((m) => m.SalesDashboard),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
     path: 'orders',
