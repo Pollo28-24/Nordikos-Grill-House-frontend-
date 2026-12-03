@@ -403,5 +403,21 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       expect(ordersServiceMock.clearCart).toHaveBeenCalledTimes(1);
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/orders/321']);
     });
+
+    it('updateTip: acota propinas negativas y NaN a 0 y traduce INVALID_TIP', () => {
+      const fixture = TestBed.createComponent(NewOrderCart);
+      const component = fixture.componentInstance;
+
+      component.updateTip({ target: { value: '-25' } } as unknown as Event);
+      expect(component.propina()).toBe(0);
+      expect(component.form.value.propina).toBe(0);
+
+      component.updateTip({ target: { value: 'abc' } } as unknown as Event);
+      expect(component.propina()).toBe(0);
+
+      component.updateTip({ target: { value: '35' } } as unknown as Event);
+      expect(component.propina()).toBe(35);
+      expect(translateOrderCreateError('INVALID_TIP')).toContain('propina no puede ser negativa');
+    });
   });
 });

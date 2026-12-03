@@ -199,7 +199,7 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
     });
   });
 
-  describe('OrdersService.addItemsToOrder (envío de modificador_id)', () => {
+  describe('OrdersService.addItemsToOrder (variante_id, modificador_id y recalculo autoritativo)', () => {
     let ordersService: OrdersService;
     let ordersApiSpy: jasmine.SpyObj<OrdersApi>;
 
@@ -207,13 +207,13 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       ordersApiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
         'insertOrderItem',
         'insertOrderItemModifiers',
-        'getOrderTotal',
+        'getActiveOrderItems',
         'updateOrderTotalAndNote'
       ]);
 
       ordersApiSpy.insertOrderItem.and.resolveTo({ data: { id: 555 }, error: null } as any);
       ordersApiSpy.insertOrderItemModifiers.and.resolveTo({ data: null, error: null } as any);
-      ordersApiSpy.getOrderTotal.and.resolveTo({ data: { total: 100 }, error: null } as any);
+      ordersApiSpy.getActiveOrderItems.and.resolveTo({ data: [{ total: 100 }, { total: 120 }], error: null } as any);
       ordersApiSpy.updateOrderTotalAndNote.and.resolveTo({ data: null, error: null } as any);
 
       TestBed.configureTestingModule({
@@ -232,26 +232,34 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       ordersService = TestBed.inject(OrdersService);
     });
 
-    it('debe incluir modificador_id en el payload de insertOrderItemModifiers', async () => {
+    it('debe incluir variante_id, estado activo, modificador_id saneado y recalcular total con propina', async () => {
       await ordersService.addItemsToOrder(
         99,
         [
           {
-            producto_id: 101,
-            nombre_producto: 'Hamburguesa Nórdica Clásica',
+            producto_id: 51,
+            variante_id: 65,
+            nombre_producto: 'Alitas - BBQ',
             cantidad: 1,
             precio_unitario: 120,
             total: 120,
             nota: null,
             modificadores: [
-              { modificador_id: 3, nombre_modificador: 'Carne extra', cantidad: 1, precio_unitario: 20 },
+              { modificador_id: 3, nombre_modificador: 'Carne extra', cantidad: 0, precio_unitario: 20 },
               { id: '7', nombre_modificador: 'Tocino', cantidad: 2, precio_unitario: 15 }
             ]
           }
         ],
         'Nota actualizada',
-        0
+        25
       );
+
+      expect(ordersApiSpy.insertOrderItem).toHaveBeenCalledWith(jasmine.objectContaining({
+        order_id: 99,
+        producto_id: 51,
+        variante_id: 65,
+        estado: 'activo'
+      }));
 
       expect(ordersApiSpy.insertOrderItemModifiers).toHaveBeenCalledTimes(1);
       const modsArg = ordersApiSpy.insertOrderItemModifiers.calls.mostRecent().args[0];
@@ -271,6 +279,27 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
           precio_unitario: 15
         }
       ]);
+
+      expect(ordersApiSpy.getActiveOrderItems).toHaveBeenCalledOnceWith(99);
+      expect(ordersApiSpy.updateOrderTotalAndNote).toHaveBeenCalledOnceWith(99, 245, 'Nota actualizada', 25);
+    });
+
+    it('debe acotar propina negativa a 0 y persistir variante_id null para producto simple', async () => {
+      ordersApiSpy.getActiveOrderItems.and.resolveTo({ data: [{ total: 90 }], error: null } as any);
+
+      await ordersService.addItemsToOrder(
+        100,
+        [{ producto_id: 41, nombre_producto: 'Hamburguesa', cantidad: 1, precio_unitario: 90, total: 90, nota: null }],
+        null,
+        -15
+      );
+
+      expect(ordersApiSpy.insertOrderItem).toHaveBeenCalledWith(jasmine.objectContaining({
+        producto_id: 41,
+        variante_id: null,
+        estado: 'activo'
+      }));
+      expect(ordersApiSpy.updateOrderTotalAndNote).toHaveBeenCalledOnceWith(100, 90, null, 0);
     });
   });
 

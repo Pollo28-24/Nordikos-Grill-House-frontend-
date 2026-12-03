@@ -34,7 +34,8 @@ export type OrderCreateErrorCode =
   | 'PRODUCT_NOT_AVAILABLE'
   | 'PAYMENT_METHOD_INVALID'
   | 'SERVICE_TYPE_INVALID'
-  | 'SHIFT_INVALID';
+  | 'SHIFT_INVALID'
+  | 'INVALID_TIP';
 
 export type OrderCreateResponse =
   | { status: 'success'; order_id: number; total: number }

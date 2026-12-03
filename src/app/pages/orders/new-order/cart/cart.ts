@@ -97,8 +97,9 @@ export class NewOrderCart {
 
   updateTip(event: Event) {
     const value = Number((event.target as HTMLInputElement)?.value ?? 0);
-    this.propina.set(isNaN(value) ? 0 : value);
-    this.form.patchValue({ propina: this.propina() });
+    const sanitized = Number.isFinite(value) && value > 0 ? value : 0;
+    this.propina.set(sanitized);
+    this.form.patchValue({ propina: sanitized });
   }
 
   clearCart() {
