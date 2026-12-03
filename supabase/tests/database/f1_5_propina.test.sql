@@ -27,12 +27,13 @@ SELECT throws_ok(
 );
 
 -- Configurar sesion autenticada valida (staff01) para probar orders_create_v1
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000001', true);
 SELECT set_config(
   'request.jwt.claims',
   json_build_object('sub', '00000000-0000-4000-a000-000000000001', 'role', 'authenticated')::text,
   true
 );
-SELECT set_config('role', 'authenticated', true);
+SET LOCAL ROLE authenticated;
 
 -- 3. orders_create_v1 con p_propina negativa devuelve validation_error / INVALID_TIP
 SELECT is(
@@ -63,16 +64,20 @@ SELECT is(
   'orders_create_v1 suma p_propina positiva al total de la orden (100 + 25 = 125)'
 );
 
--- 6. orders_create_v1 con p_propina NULL persiste propina = 0
+-- 6. orders_create_v1 con p_propina NULL persiste propina = 0 (sentencias separadas por snapshot MVCC)
+SELECT public.orders_create_v1(
+  NULL, 4, 1, NULL, NULL,
+  '[{"producto_id": 101, "cantidad": 1}]'::jsonb,
+  'f15-test-null-tip'
+);
+
 SELECT is(
-  (SELECT propina::numeric FROM public.orders WHERE id = ((public.orders_create_v1(
-    NULL, 4, 1, NULL, NULL,
-    '[{"producto_id": 101, "cantidad": 1}]'::jsonb,
-    'f15-test-null-tip'
-  ))->>'order_id')::bigint),
-  0::numeric,
+  (SELECT propina::numeric FROM public.orders WHERE client_request_id = 'f15-test-null-tip'),
+  0.00::numeric,
   'orders_create_v1 normaliza p_propina NULL a 0'
 );
+
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;
