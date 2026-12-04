@@ -4,6 +4,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { TicketService } from '../services/ticket.service';
 import { BluetoothDeviceService } from '../services/bluetooth-device.service';
 import { TicketData } from '../models/ticket.model';
+import { calculateItemPriceBreakdown } from '../domain/utils/item-price-breakdown.utils';
 import { ToastService } from '@core/services/toast.service';
 import { Capacitor } from '@capacitor/core';
 
@@ -119,5 +120,31 @@ export class TicketPrintComponent {
 
   disconnectPrinter() {
     this.bluetoothService.disconnectPrinter();
+  }
+
+  getItemBaseTotal(item: any): number {
+    const breakdown = calculateItemPriceBreakdown(
+      item?.cantidad,
+      item?.precio_unitario,
+      item?.total,
+      (item?.modificadores || []).map((m: any) => ({
+        cantidad: m?.cantidad,
+        precioUnitario: m?.precio_unitario
+      }))
+    );
+    return breakdown.baseProductTotal;
+  }
+
+  getModifierLineTotal(item: any, mod: any): number {
+    const itemQty = Number.isFinite(Number(item?.cantidad)) && Number(item?.cantidad) > 0
+      ? Number(item?.cantidad)
+      : 1;
+    const modQty = Number.isFinite(Number(mod?.cantidad)) && Number(mod?.cantidad) > 0
+      ? Number(mod?.cantidad)
+      : 1;
+    const modPrice = Number.isFinite(Number(mod?.precio_unitario)) && Number(mod?.precio_unitario) > 0
+      ? Number(mod?.precio_unitario)
+      : 0;
+    return modPrice * modQty * itemQty;
   }
 }

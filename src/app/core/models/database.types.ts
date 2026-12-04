@@ -51,6 +51,32 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"eventos_pedido": {
+                  Row: {
+                    "actor_usuario_id": string | null,"created_at": string,"detalles": NonNullable<Json>,"estado_anterior": string | null,"estado_nuevo": string | null,"id": number,"order_id": number,"tipo_evento": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_usuario_id"?: string | null,"created_at"?: string,"detalles"?: NonNullable<Json>,"estado_anterior"?: string | null,"estado_nuevo"?: string | null,"id"?: number,"order_id": number,"tipo_evento": string
+                  }
+                  Update: {
+                    "actor_usuario_id"?: string | null,"created_at"?: string,"detalles"?: NonNullable<Json>,"estado_anterior"?: string | null,"estado_nuevo"?: string | null,"id"?: number,"order_id"?: number,"tipo_evento"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "eventos_pedido_actor_usuario_id_fkey"
+      columns: ["actor_usuario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "eventos_pedido_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"metodos_pago": {
                   Row: {
                     "created_at": string | null,"id": number,"nombre": string,"tipo": string,"updated_at": string | null
@@ -299,6 +325,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"perfiles": {
+                  Row: {
+                    "activo": boolean,"created_at": string,"email": string | null,"nombre_completo": string,"rol": string,"updated_at": string,"usuario_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"created_at"?: string,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"updated_at"?: string,"usuario_id": string
+                  }
+                  Update: {
+                    "activo"?: boolean,"created_at"?: string,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"updated_at"?: string,"usuario_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"producto_fotos": {
                   Row: {
                     "id": number,"producto_id": number | null,"url": string
@@ -383,6 +423,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "categorias"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"registros_auditoria": {
+                  Row: {
+                    "accion": string,"actor_usuario_id": string | null,"created_at": string,"datos_anteriores": Json | null,"datos_nuevos": Json | null,"id": number,"registro_id": string,"tabla": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accion": string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"registro_id": string,"tabla": string
+                  }
+                  Update: {
+                    "accion"?: string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"registro_id"?: string,"tabla"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "registros_auditoria_actor_usuario_id_fkey"
+      columns: ["actor_usuario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
     }
                   ]
                 },"tickets": {

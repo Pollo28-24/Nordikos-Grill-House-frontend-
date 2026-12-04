@@ -7,6 +7,8 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'El tipo de servicio seleccionado no es válido.',
   SHIFT_INVALID:
     'El turno seleccionado no es válido o no está disponible.',
+  INVALID_TIP:
+    'La propina no puede ser negativa. Verifica el monto ingresado.',
   IDEMPOTENCY_CONFLICT:
     'Esta orden ya fue registrada previamente en el sistema.',
 };

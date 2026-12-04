@@ -13,6 +13,10 @@ export default[
     canActivate: [publicGuard],
   },
   {
+    path: 'pending-approval',
+    loadComponent: () => import('../pending-approval/pending-approval').then(m => m.default),
+  },
+  {
     path: '**',
     redirectTo: 'log-in',
   }

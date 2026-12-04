@@ -22,29 +22,31 @@
         Inicio
       </a>
 
-      <a 
-        routerLink="/products" 
-        routerLinkActive="bg-zinc-800 text-white"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-      >
-        Productos
-      </a>
+      @if (isAdminOrManager()) {
+        <a 
+          routerLink="/products" 
+          routerLinkActive="bg-zinc-800 text-white"
+          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+        >
+          Productos
+        </a>
 
-      <a 
-        routerLink="/categories" 
-        routerLinkActive="bg-zinc-800 text-white"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-      >
-        Categorías
-      </a>
+        <a 
+          routerLink="/categories" 
+          routerLinkActive="bg-zinc-800 text-white"
+          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+        >
+          Categorías
+        </a>
 
-      <a 
-        routerLink="/manageModifiers/categories" 
-        routerLinkActive="bg-zinc-800 text-white"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-      >
-        Modificadores
-      </a>
+        <a 
+          routerLink="/manageModifiers/categories" 
+          routerLinkActive="bg-zinc-800 text-white"
+          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+        >
+          Modificadores
+        </a>
+      }
 
       <a 
         routerLink="/orders" 
@@ -67,14 +69,16 @@
         }
       </a>
 
-      <a 
-        routerLink="/sales" 
-        routerLinkActive="bg-zinc-800 text-white"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
-      >
-        <lucide-icon name="trending-up" class="w-4 h-4"></lucide-icon>
-        Ventas
-      </a>
+      @if (isAdminOrManager()) {
+        <a 
+          routerLink="/sales" 
+          routerLinkActive="bg-zinc-800 text-white"
+          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
+        >
+          <lucide-icon name="trending-up" class="w-4 h-4"></lucide-icon>
+          Ventas
+        </a>
+      }
 
       <a 
         routerLink="/menu" 
@@ -140,25 +144,27 @@
             Inicio
           </a>
 
-          <a 
-            routerLink="/products" 
-            routerLinkActive="bg-zinc-800 text-white"
-            (click)="toggleMenu()"
-            class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
-          >
-            <lucide-icon name="shopping-cart" class="w-5 h-5"></lucide-icon>
-            Productos
-          </a>
+          @if (isAdminOrManager()) {
+            <a 
+              routerLink="/products" 
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
+            >
+              <lucide-icon name="shopping-cart" class="w-5 h-5"></lucide-icon>
+              Productos
+            </a>
 
-          <a 
-            routerLink="/categories" 
-            routerLinkActive="bg-zinc-800 text-white"
-            (click)="toggleMenu()"
-            class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
-          >
-            <lucide-icon name="folder-open" class="w-5 h-5"></lucide-icon>
-            Categorías
-          </a>
+            <a 
+              routerLink="/categories" 
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
+            >
+              <lucide-icon name="folder-open" class="w-5 h-5"></lucide-icon>
+              Categorías
+            </a>
+          }
 
           <a 
             routerLink="/orders" 
@@ -187,15 +193,17 @@
             }
           </a>
 
-          <a 
-            routerLink="/sales" 
-            routerLinkActive="bg-zinc-800 text-white"
-            (click)="toggleMenu()"
-            class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
-          >
-            <lucide-icon name="trending-up" class="w-5 h-5"></lucide-icon>
-            Ventas
-          </a>
+          @if (isAdminOrManager()) {
+            <a 
+              routerLink="/sales" 
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
+            >
+              <lucide-icon name="trending-up" class="w-5 h-5"></lucide-icon>
+              Ventas
+            </a>
+          }
 
           <a 
             routerLink="/menu" 
@@ -207,15 +215,17 @@
             Menú Público
           </a>
 
-          <a 
-            routerLink="/manageModifiers/categories" 
-            routerLinkActive="bg-zinc-800 text-white"
-            (click)="toggleMenu()"
-            class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
-          >
-            <lucide-icon name="sliders-horizontal" class="w-5 h-5"></lucide-icon>
-            Modificadores
-          </a>
+          @if (isAdminOrManager()) {
+            <a 
+              routerLink="/manageModifiers/categories" 
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
+            >
+              <lucide-icon name="sliders-horizontal" class="w-5 h-5"></lucide-icon>
+              Modificadores
+            </a>
+          }
 
           @if (isAuthenticated()) {
             <div class="h-px bg-zinc-800 my-2"></div>

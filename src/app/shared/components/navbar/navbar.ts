@@ -28,6 +28,8 @@ export class Navbar {
 
   user = this.authService.user;
   isAuthenticated = computed(() => !!this.user());
+  isActiveStaff = this.authService.isActiveStaff;
+  isAdminOrManager = this.authService.isAdminOrManager;
   menuOpen = signal(false);
 
   constructor() {
@@ -40,7 +42,7 @@ export class Navbar {
         this.menuOpen.set(false);
       });
 
-    if (isPlatformBrowser(this.platformId)) {
+    if (isPlatformBrowser(this.platformId) && this.authService.isActiveStaff()) {
       this.requestsService.loadRequests();
       this.requestsService.subscribeRealtime();
     }

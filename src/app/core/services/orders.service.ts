@@ -173,13 +173,17 @@ export class OrdersService {
   }
 
   async addItemsToOrder(orderId: number, items: any[], nota_general: string | null, propina: number) {
-    let addedTotal = 0;
-    
     const itemInsertPromises = items.map(async (item) => {
-      addedTotal += item.total;
       const { data: newItem, error: itemError } = await this.api.insertOrderItem({
-        order_id: orderId, producto_id: item.producto_id, nombre_producto: item.nombre_producto,
-        cantidad: item.cantidad, nota: item.nota, precio_unitario: item.precio_unitario, total: item.total
+        order_id: orderId,
+        producto_id: item.producto_id,
+        variante_id: item.variante_id ?? null,
+        nombre_producto: item.nombre_producto,
+        cantidad: item.cantidad,
+        nota: item.nota,
+        precio_unitario: item.precio_unitario,
+        total: item.total,
+        estado: 'activo'
       });
       if (itemError) throw itemError;
       return { dbId: newItem.id, modificadores: item.modificadores || [] };
@@ -195,11 +199,12 @@ export class OrdersService {
           const parsedModId = rawModId !== null && rawModId !== '' && Number.isFinite(Number(rawModId))
             ? Number(rawModId)
             : null;
+          const parsedQty = Number(m?.cantidad);
           modsToInsert.push({
             order_item_id: dbId,
             modificador_id: parsedModId,
             nombre_modificador: m.nombre_modificador,
-            cantidad: m.cantidad,
+            cantidad: Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1,
             precio_unitario: m.precio_unitario || 0
           });
         });
@@ -210,11 +215,13 @@ export class OrdersService {
       await this.api.insertOrderItemModifiers(modsToInsert);
     }
 
-    const { data: orderData, error: fetchError } = await this.api.getOrderTotal(orderId);
+    const sanitizedPropina = Number.isFinite(Number(propina)) && Number(propina) > 0 ? Number(propina) : 0;
+    const { data: activeItems, error: fetchError } = await this.api.getActiveOrderItems(orderId);
     if (fetchError) throw fetchError;
 
-    const newTotal = Number(orderData.total || 0) + addedTotal;
-    await this.api.updateOrderTotalAndNote(orderId, newTotal, nota_general, propina);
+    const activeItemsTotal = (activeItems || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
+    const newTotal = activeItemsTotal + sanitizedPropina;
+    await this.api.updateOrderTotalAndNote(orderId, newTotal, nota_general, sanitizedPropina);
   }
 
   async syncQueue() {
