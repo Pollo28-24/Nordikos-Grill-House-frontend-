@@ -29,13 +29,37 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'El cliente seleccionado no existe.',
   ORDER_ALREADY_PAID:
     'La orden ya fue cobrada; solicita apoyo de gerencia para modificarla.',
+  ORDER_ALREADY_DELIVERED:
+    'La orden ya fue entregada; solicita apoyo de gerencia para modificarla.',
   ORDER_CANCELLED:
     'No se pueden modificar órdenes canceladas.',
+  ORDER_ALREADY_CANCELLED:
+    'Esta orden ya fue cancelada previamente.',
+  ORDER_NOT_FOUND:
+    'No se encontró la orden solicitada.',
   ITEM_ALREADY_CANCELLED:
     'Esta línea de la orden ya fue cancelada previamente.',
+  INSUFFICIENT_ROLE_FOR_PAYMENT_STATUS:
+    'Solo gerencia o administración pueden asignar ese estado de pago.',
+  INVALID_PAYMENT_STATUS:
+    'El estado de pago seleccionado no es válido.',
+  INVALID_ORDER_STATUS:
+    'El estado de pedido seleccionado no es válido.',
+  USE_CANCEL_ORDER_RPC:
+    'Para cancelar la orden usa la acción Cancelar Orden e indica el motivo.',
+  EMPTY_ORDER_IDS:
+    'Debes seleccionar al menos una orden para actualizar.',
+  ORDER_IDS_LIMIT_EXCEEDED:
+    'La selección supera el límite máximo de órdenes por operación.',
+  REQUEST_NOT_FOUND:
+    'La solicitud de pedido ya no existe.',
+  REQUEST_NOT_PENDING:
+    'La solicitud ya fue procesada o expiró.',
+  '42501':
+    'No tienes permisos suficientes para realizar esta operación.',
 };
 
-/** Traduce un `error_code` del RPC `orders_create_v1` a un mensaje claro en español para el cajero. */
+/** Traduce un `error_code` (o SQLSTATE) de RPCs de órdenes a un mensaje claro en español. */
 export function translateOrderCreateError(
   errorCode?: string | null,
   fallbackMessage?: string
@@ -45,4 +69,24 @@ export function translateOrderCreateError(
     return ORDER_CREATE_ERROR_MESSAGES[normalized];
   }
   return fallbackMessage || 'No se pudo procesar la orden por un error de validación.';
+}
+
+/** Normaliza la respuesta `{ data, error }` de RPCs devolviendo `Error` traducido ante fallo lógico o PostgREST. */
+export function unwrapOrderRpcResult<T extends Record<string, any> = Record<string, any>>(
+  result: { data: T | null; error: any },
+  fallbackMessage: string
+): { data: T | null; error: Error | null } {
+  if (result.error) {
+    const code = result.error?.code ?? null;
+    const msg = translateOrderCreateError(code, result.error?.message || fallbackMessage);
+    return { data: result.data, error: new Error(msg) };
+  }
+  const payload = result.data as { status?: string; error_code?: string; message?: string } | null;
+  if (payload && payload.status && payload.status !== 'success') {
+    return {
+      data: result.data,
+      error: new Error(translateOrderCreateError(payload.error_code, payload.message || fallbackMessage)),
+    };
+  }
+  return { data: result.data, error: null };
 }

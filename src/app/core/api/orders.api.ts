@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
+import { unwrapOrderRpcResult } from '@core/utils/order-error.utils';
 
 @Injectable({ providedIn: 'root' })
 export class OrdersApi {
@@ -39,26 +40,6 @@ export class OrdersApi {
       .maybeSingle();
   }
 
-  insertOrderItem(item: any) { 
-    return this.supabase.from('order_items').insert(item).select().single(); 
-  }
-  
-  insertOrderItemModifiers(mods: any[]) { 
-    return this.supabase.from('order_item_modificadores').insert(mods).then(); 
-  }
-  
-  getOrderTotal(orderId: number) { 
-    return this.supabase.from('orders').select('total').eq('id', orderId).single(); 
-  }
-  
-  updateOrderTotalAndNote(orderId: number, total: number, nota_general: string | null, propina: number) {
-    return this.supabase.from('orders').update({ total, nota_general, propina }).eq('id', orderId).then();
-  }
-
-  insertTicket(ticket: any) { 
-    return this.supabase.from('tickets').insert(ticket).then(); 
-  }
-  
   rpcCreateOrderV1(payload: any) { 
     return this.supabase.rpc('orders_create_v1', payload); 
   }
@@ -89,52 +70,60 @@ export class OrdersApi {
     return this.supabase.rpc('cancelar_item_orden_v1', payload);
   }
 
-  cancelOrderItem(itemId: number) {
-    return this.supabase.from('order_items').update({ estado: 'cancelado' }).eq('id', itemId);
+  async updateOrderStatus(orderId: number, status: string, _closeDate: string | null = null) {
+    const res = await this.supabase.rpc('actualizar_estado_pedido_v1', {
+      p_order_id: orderId,
+      p_estado_pedido: status,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el estado de la orden.');
   }
 
-  getActiveOrderItems(orderId: number) {
-    return this.supabase.from('order_items').select('total').eq('order_id', orderId).neq('estado', 'cancelado');
+  async updatePaymentStatus(orderId: number, status: string) {
+    const res = await this.supabase.rpc('actualizar_estado_pago_orden_v1', {
+      p_order_id: orderId,
+      p_estado_pago: status,
+      p_metodo_pago_id: null,
+      p_propina: null,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el estado de pago.');
   }
 
-  updateOrderTotal(orderId: number, total: number) {
-    return this.supabase.from('orders').update({ total }).eq('id', orderId);
-  }
-  
-  updateOrderNote(orderId: number, nota: string) { 
-    return this.supabase.from('orders').update({ nota_general: nota }).eq('id', orderId).then(); 
-  }
-
-  updateOrderStatus(orderId: number, status: string, closeDate: string | null) {
-    return this.supabase.from('orders').update({ estado_pedido: status, fecha_cierre: closeDate }).eq('id', orderId);
-  }
-
-  updatePaymentStatus(orderId: number, status: string) {
-    return this.supabase.from('orders').update({ estado_pago: status }).eq('id', orderId);
+  async registerPayment(orderId: number, paymentMethodId: number, propina: number) {
+    const res = await this.supabase.rpc('actualizar_estado_pago_orden_v1', {
+      p_order_id: orderId,
+      p_estado_pago: 'pagado',
+      p_metodo_pago_id: paymentMethodId,
+      p_propina: propina,
+    });
+    return unwrapOrderRpcResult<{ order_id?: number; total?: number } & Record<string, any>>(
+      res as any,
+      'No se pudo registrar el cobro.'
+    );
   }
 
-  bulkUpdateOrderStatus(ids: number[], status: string, closeDate: string | null) {
-    return this.supabase.from('orders').update({ estado_pedido: status, fecha_cierre: closeDate }).in('id', ids);
+  async bulkUpdateOrderStatus(ids: number[], status: string, _closeDate: string | null = null) {
+    const res = await this.supabase.rpc('actualizar_estado_pedido_masivo_v1', {
+      p_order_ids: ids,
+      p_estado_pedido: status,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el estado de las órdenes.');
   }
 
-  bulkUpdatePaymentStatus(ids: number[], status: string) {
-    return this.supabase.from('orders').update({ estado_pago: status }).in('id', ids);
+  async bulkUpdatePaymentStatus(ids: number[], status: string) {
+    const res = await this.supabase.rpc('actualizar_estado_pago_masivo_v1', {
+      p_order_ids: ids,
+      p_estado_pago: status,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el pago de las órdenes.');
   }
 
-  cancelOrder(orderId: number, nota_general: string, motivo_cancelacion?: string) {
-    const updatePayload: any = { 
-      estado_pedido: 'cancelado', 
-      nota_general: nota_general,
-      fecha_cierre: new Date().toISOString()
-    };
-
-    if (motivo_cancelacion) {
-      updatePayload.motivo_cancelacion = motivo_cancelacion;
-    }
-
-    return this.supabase.from('orders')
-      .update(updatePayload)
-      .eq('id', orderId);
+  async cancelOrder(orderId: number, motivo_cancelacion?: string, nota_general?: string | null) {
+    const res = await this.supabase.rpc('cancelar_orden_v1', {
+      p_order_id: orderId,
+      p_motivo_cancelacion: motivo_cancelacion ?? null,
+      p_nota_general: nota_general ?? null,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo cancelar la orden.');
   }
 
   getPaymentMethods() {

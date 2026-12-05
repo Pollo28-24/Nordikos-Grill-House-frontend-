@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
+import { unwrapOrderRpcResult } from '@core/utils/order-error.utils';
 
 export interface CreatePublicOrderRequestRpcParams {
   p_client_info: {
@@ -92,10 +93,11 @@ export class OrdersRequestsApi {
   }
 
   async rejectOrderRequest(requestId: number | string, reason: string) {
-    return this.supabase
-      .from('order_requests')
-      .update({ estado: 'rejected', motivo_rechazo: reason })
-      .eq('id', requestId);
+    const res = await this.supabase.rpc('rechazar_solicitud_pedido_v1', {
+      p_request_id: Number(requestId),
+      p_motivo_rechazo: reason,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo rechazar la solicitud.');
   }
 
   getPaymentMethods() {

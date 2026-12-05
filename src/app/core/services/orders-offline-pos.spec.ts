@@ -113,8 +113,6 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
     beforeEach(() => {
       apiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
         'rpcCreateOrderV1',
-        'insertTicket',
-        'updateOrderNote',
       ]);
       dbSpy = jasmine.createSpyObj<OrderDatabase>('OrderDatabase', [
         'save',
@@ -132,8 +130,6 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       dbSpy.markFailed.and.resolveTo();
       dbSpy.deleteOrder.and.resolveTo();
       dbSpy.getPending.and.resolveTo([]);
-      apiSpy.insertTicket.and.resolveTo({ data: null, error: null } as any);
-      apiSpy.updateOrderNote.and.resolveTo({ data: null, error: null } as any);
 
       TestBed.configureTestingModule({
         providers: [
@@ -166,7 +162,6 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       expect(dbSpy.save).toHaveBeenCalledTimes(1);
       expect(dbSpy.deleteOrder).toHaveBeenCalledOnceWith(dto.client_request_id);
       expect(dbSpy.markSynced).not.toHaveBeenCalled();
-      expect(apiSpy.insertTicket).not.toHaveBeenCalled();
       expect(cartStateSpy.clearCart).not.toHaveBeenCalled();
       expect(ordersService.error()).toBe(translateOrderCreateError('PRODUCT_NOT_AVAILABLE'));
     });
@@ -252,8 +247,6 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
           p_referencias: null,
         })
       );
-      expect(apiSpy.updateOrderNote).not.toHaveBeenCalled();
-      expect(apiSpy.insertTicket).not.toHaveBeenCalled();
       expect(dbSpy.markSynced).toHaveBeenCalledOnceWith(dto.client_request_id);
       expect(dbSpy.markFailed).not.toHaveBeenCalled();
       expect(toastSpy.show).not.toHaveBeenCalled();

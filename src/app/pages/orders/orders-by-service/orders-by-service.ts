@@ -428,7 +428,7 @@ export class OrdersByService implements OnInit, OnDestroy {
       order.estado_pedido = oldStatus;
       order.fecha_cierre = oldCloseDate;
       this.orders.set([...this.orders()]);
-      this.feedback.showError('Error al actualizar pedido');
+      this.feedback.showError(err?.message || 'Error al actualizar pedido');
       this.logger.error('Error updating status', err, 'OrdersByService');
     }
   }
@@ -445,7 +445,7 @@ export class OrdersByService implements OnInit, OnDestroy {
     } catch (err: any) {
       order.estado_pago = oldStatus;
       this.orders.set([...this.orders()]);
-      this.feedback.showError('Error al actualizar pago');
+      this.feedback.showError(err?.message || 'Error al actualizar pago');
       this.logger.error('Error updating payment', err, 'OrdersByService');
     }
   }
@@ -519,7 +519,7 @@ export class OrdersByService implements OnInit, OnDestroy {
       this.feedback.showSuccess('Actualización masiva completada');
     } catch (err: any) {
       this.orders.set(oldVal);
-      this.feedback.showError('Error en actualización masiva');
+      this.feedback.showError(err?.message || 'Error en actualización masiva');
     }
   }
 

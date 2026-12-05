@@ -595,4 +595,127 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect(modSelectCalls.some((c) => c.startsWith('*, modificador_categorias'))).toBeTrue();
     });
   });
+
+  describe('Fase 1 SEC-02: Contratos RPC para estado de pago, pedido, cancelación y rechazo web', () => {
+    it('OrdersApi delega estados de pago/pedido, masivos, cobro y cancelación a RPCs dedicadas y traduce errores', async () => {
+      const rpcSpy = jasmine.createSpy('rpc').and.callFake(async (fnName: string) => {
+        if (fnName === 'actualizar_estado_pago_orden_v1') {
+          return { data: { status: 'error', error_code: 'ORDER_ALREADY_PAID', message: 'raw' }, error: null };
+        }
+        return { data: { status: 'success', updated_count: 2 }, error: null };
+      });
+      const fromSpy = jasmine.createSpy('from');
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersApi,
+          { provide: SupabaseService, useValue: { client: { rpc: rpcSpy, from: fromSpy } } },
+        ],
+      });
+
+      const ordersApi = TestBed.inject(OrdersApi);
+
+      const payFail = await ordersApi.updatePaymentStatus(15, 'pendiente');
+      expect(rpcSpy).toHaveBeenCalledWith('actualizar_estado_pago_orden_v1', {
+        p_order_id: 15,
+        p_estado_pago: 'pendiente',
+        p_metodo_pago_id: null,
+        p_propina: null,
+      });
+      expect(payFail.error).toBeTruthy();
+      expect(payFail.error?.message).toContain('ya fue cobrada');
+
+      await ordersApi.updateOrderStatus(15, 'entregado', '2026-12-06T00:00:00Z');
+      expect(rpcSpy).toHaveBeenCalledWith('actualizar_estado_pedido_v1', {
+        p_order_id: 15,
+        p_estado_pedido: 'entregado',
+      });
+
+      await ordersApi.bulkUpdateOrderStatus([1, 2], 'entregado', null);
+      expect(rpcSpy).toHaveBeenCalledWith('actualizar_estado_pedido_masivo_v1', {
+        p_order_ids: [1, 2],
+        p_estado_pedido: 'entregado',
+      });
+
+      await ordersApi.bulkUpdatePaymentStatus([1, 2], 'pagado');
+      expect(rpcSpy).toHaveBeenCalledWith('actualizar_estado_pago_masivo_v1', {
+        p_order_ids: [1, 2],
+        p_estado_pago: 'pagado',
+      });
+
+      await ordersApi.cancelOrder(15, 'Cliente cambió de opinión');
+      expect(rpcSpy).toHaveBeenCalledWith('cancelar_orden_v1', {
+        p_order_id: 15,
+        p_motivo_cancelacion: 'Cliente cambió de opinión',
+        p_nota_general: null,
+      });
+
+      expect(fromSpy).not.toHaveBeenCalled();
+    });
+
+    it('OrdersRepository: persistPaymentRegistration y persistOrderCancellation usan registerPayment y cancelOrder RPC', async () => {
+      const ordersApiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
+        'registerPayment',
+        'cancelOrder',
+      ]);
+      ordersApiSpy.registerPayment.and.resolveTo({
+        data: { status: 'success', order_id: 22, total: 345 },
+        error: null,
+      });
+      ordersApiSpy.cancelOrder.and.resolveTo({
+        data: { status: 'success', order_id: 22, estado_pedido: 'cancelado' },
+        error: null,
+      });
+      const fromSpy = jasmine.createSpy('from');
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersRepository,
+          { provide: OrdersApi, useValue: ordersApiSpy },
+          { provide: SupabaseService, useValue: { client: { from: fromSpy } } },
+          { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
+        ],
+      });
+
+      const repo = TestBed.inject(OrdersRepository);
+
+      const payRes = await repo.persistPaymentRegistration(22, 4, 25, 999, 'cmd-pay-1');
+      expect(payRes.success).toBeTrue();
+      expect(payRes.data).toEqual({ orderId: 22, total: 345 });
+      expect(ordersApiSpy.registerPayment).toHaveBeenCalledOnceWith(22, 4, 25);
+
+      const cancelRes = await repo.persistOrderCancellation(22, 'Error de captura', 'cmd-canc-1');
+      expect(cancelRes.success).toBeTrue();
+      expect(cancelRes.data).toEqual({ orderId: 22 });
+      expect(ordersApiSpy.cancelOrder).toHaveBeenCalledOnceWith(22, 'Error de captura');
+      expect(fromSpy).not.toHaveBeenCalled();
+    });
+
+    it('OrdersRequestsApi.rejectOrderRequest invoca rechazar_solicitud_pedido_v1 y traduce error_code', async () => {
+      const rpcSpy = jasmine.createSpy('rpc').and.resolveTo({
+        data: { status: 'error', error_code: 'REQUEST_NOT_PENDING', message: 'raw' },
+        error: null,
+      });
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersRequestsApi,
+          { provide: SupabaseService, useValue: { client: { rpc: rpcSpy } } },
+        ],
+      });
+
+      const requestsApi = TestBed.inject(OrdersRequestsApi);
+      const res = await requestsApi.rejectOrderRequest(77, 'Sin stock');
+
+      expect(rpcSpy).toHaveBeenCalledOnceWith('rechazar_solicitud_pedido_v1', {
+        p_request_id: 77,
+        p_motivo_rechazo: 'Sin stock',
+      });
+      expect(res.error).toBeTruthy();
+      expect((res.error as Error).message).toContain('ya fue procesada o expiró');
+    });
+  });
 });

@@ -549,9 +549,9 @@ export class OrdersService {
   // ==========================================
   // UTILS & API METHODS (Retrocompatible)
   // ==========================================
-  async updateOrderStatus(orderId: number, status: string, closeDate: string | null) { return this.api.updateOrderStatus(orderId, status, closeDate); }
+  async updateOrderStatus(orderId: number, status: string, closeDate: string | null = null) { return this.api.updateOrderStatus(orderId, status, closeDate); }
   async updatePaymentStatus(orderId: number, status: string) { return this.api.updatePaymentStatus(orderId, status); }
-  async bulkUpdateOrderStatus(ids: number[], status: string, closeDate: string | null) { return this.api.bulkUpdateOrderStatus(ids, status, closeDate); }
+  async bulkUpdateOrderStatus(ids: number[], status: string, closeDate: string | null = null) { return this.api.bulkUpdateOrderStatus(ids, status, closeDate); }
   async bulkUpdatePaymentStatus(ids: number[], status: string) { return this.api.bulkUpdatePaymentStatus(ids, status); }
   private cachedPaymentMethods: { data: any; error: any } | null = null;
   private cachedServiceTypes: { data: any; error: any } | null = null;
