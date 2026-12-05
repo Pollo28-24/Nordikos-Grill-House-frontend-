@@ -188,6 +188,39 @@
         </div>
       </div>
 
+      @if (+(selectedServiceTypeId() ?? 0) === 1) {
+        <div>
+          <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Mesa (Opcional)</label>
+          <input
+            type="text"
+            formControlName="numero_mesa"
+            placeholder="Ej. Mesa 4, Barra..."
+            class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+          />
+        </div>
+      } @else if (+(selectedServiceTypeId() ?? 0) === 3) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Dirección de Entrega</label>
+            <input
+              type="text"
+              formControlName="direccion_entrega"
+              placeholder="Calle, número, colonia..."
+              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+            />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Referencias</label>
+            <input
+              type="text"
+              formControlName="referencias"
+              placeholder="Portón, color de fachada..."
+              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+            />
+          </div>
+        </div>
+      }
+
       <!-- PROPINA: Desactivada temporalmente en carrito (se gestiona al cobrar en detalle) -->
       <!--
       <div>

@@ -26,6 +26,9 @@ export interface OrderCreateDto {
   estado_pago?: PaymentStatus;
   propina?: number;
   nota_general?: string | null; // Nuevo campo
+  numero_mesa?: string | null;
+  direccion_entrega?: string | null;
+  referencias?: string | null;
   items: OrderCreateItem[];
   client_request_id: string;
 }
@@ -35,7 +38,12 @@ export type OrderCreateErrorCode =
   | 'PAYMENT_METHOD_INVALID'
   | 'SERVICE_TYPE_INVALID'
   | 'SHIFT_INVALID'
-  | 'INVALID_TIP';
+  | 'INVALID_TIP'
+  | 'MODIFIER_GROUP_REQUIRED'
+  | 'MODIFIER_MIN_NOT_MET'
+  | 'MODIFIER_RADIO_EXCEEDED'
+  | 'MODIFIER_MAX_EXCEEDED'
+  | 'MODIFIER_NOT_AVAILABLE';
 
 export type OrderCreateResponse =
   | { status: 'success'; order_id: number; total: number }
@@ -94,6 +102,7 @@ export interface OrderSummary {
   fecha_creacion: string;
   fecha_cierre?: string;
   total: number;
+  propina?: number;
   estado_pedido: string;
   estado_pago: string;
   metodo_pago_id: number;

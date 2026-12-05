@@ -8,6 +8,9 @@ import { OverlayLockService } from '@core/services/overlay-lock.service';
 import { Navbar } from '@shared/components/navbar/navbar';
 
 const getSavedFilter = <T>(key: string, defaultValue: T): T => {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+    return defaultValue;
+  }
   try {
     const val = localStorage.getItem(`orders_filter_${key}`);
     return val ? JSON.parse(val) : defaultValue;
@@ -17,6 +20,9 @@ const getSavedFilter = <T>(key: string, defaultValue: T): T => {
 };
 
 const saveFilter = (key: string, value: any) => {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+    return;
+  }
   try {
     localStorage.setItem(`orders_filter_${key}`, JSON.stringify(value));
   } catch {}

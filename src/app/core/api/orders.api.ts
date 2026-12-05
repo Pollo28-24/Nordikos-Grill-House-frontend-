@@ -5,11 +5,11 @@ import { SupabaseService } from '@shared/data-access/supabase.service';
 export class OrdersApi {
   private readonly supabase = inject(SupabaseService).client;
 
-  getOrdersQuery(dateFilter?: { start: string; end: string }) {
+  getOrdersQuery(dateFilter?: { start: string; end: string }, limit: number = 200) {
     let query = this.supabase
       .from('orders')
       .select(`
-        id, numero_orden, nota_general, fecha_creacion, fecha_cierre, total, 
+        id, numero_orden, nota_general, fecha_creacion, fecha_cierre, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre)
       `)
@@ -18,7 +18,7 @@ export class OrdersApi {
     if (dateFilter) {
       query = query.gte('fecha_creacion', dateFilter.start).lte('fecha_creacion', dateFilter.end);
     } else {
-      query = query.limit(100);
+      query = query.limit(limit);
     }
     return query;
   }
@@ -61,6 +61,32 @@ export class OrdersApi {
   
   rpcCreateOrderV1(payload: any) { 
     return this.supabase.rpc('orders_create_v1', payload); 
+  }
+
+  rpcAddItemsToOrderV1(payload: {
+    p_order_id: number;
+    p_items: any[];
+    p_nota_general: string | null;
+    p_propina: number | null;
+  }) {
+    return this.supabase.rpc('agregar_items_orden_v1', payload);
+  }
+
+  rpcAdjustOrderItemQuantityV1(payload: {
+    p_order_id: number;
+    p_item_id: number;
+    p_nueva_cantidad: number;
+    p_motivo?: string | null;
+  }) {
+    return this.supabase.rpc('ajustar_cantidad_item_orden_v1', payload);
+  }
+
+  rpcCancelOrderItemV1(payload: {
+    p_order_id: number;
+    p_item_id: number;
+    p_motivo?: string | null;
+  }) {
+    return this.supabase.rpc('cancelar_item_orden_v1', payload);
   }
 
   cancelOrderItem(itemId: number) {

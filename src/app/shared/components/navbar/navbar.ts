@@ -43,7 +43,7 @@ export class Navbar {
       });
 
     if (isPlatformBrowser(this.platformId) && this.authService.isActiveStaff()) {
-      this.requestsService.loadRequests();
+      this.requestsService.loadRequests('pending');
       this.requestsService.subscribeRealtime();
     }
   }

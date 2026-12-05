@@ -105,17 +105,50 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   private readonly platformId = inject(PLATFORM_ID);
   private readonly logger = inject(LoggerService);
 
+  private resolveAuthScopeKey(): string {
+    const isAuth =
+      typeof this.authService?.isAuthenticated === 'function'
+        ? this.authService.isAuthenticated() === true
+        : false;
+    if (!isAuth) return 'anon';
+    const userId =
+      typeof this.authService?.user === 'function'
+        ? this.authService.user()?.id ?? 'authenticated'
+        : 'authenticated';
+    return `user:${userId}`;
+  }
+
   // -----------------------------
   // DATA RESOURCE (Angular 19/20+)
   // -----------------------------
   private productsResource = resource({
-    loader: async () => {
+    params: () => this.resolveAuthScopeKey(),
+    loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
-      
-      const { data, error } = await this.api.getAll();
+
+      let isAuthenticated = authScopeKey !== 'anon';
+      if (!isAuthenticated) {
+        const authStateSettled =
+          typeof this.authService?.isAuthenticated === 'function' &&
+          this.authService.isAuthenticated() !== null;
+        if (!authStateSettled) {
+          try {
+            if (typeof this.authService?.getUser === 'function') {
+              const userRes = await this.authService.getUser();
+              isAuthenticated = Boolean(userRes?.data?.user);
+            }
+          } catch {
+            isAuthenticated = false;
+          }
+        }
+      }
+
+      const { data, error } = isAuthenticated && typeof this.api.getAllAdmin === 'function'
+        ? await this.api.getAllAdmin()
+        : await this.api.getAll();
 
       if (error) throw error;
-      
+
       return (data || []).map((row: unknown) => this.mapProductRow(row)) as Product[];
     }
   });

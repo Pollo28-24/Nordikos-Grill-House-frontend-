@@ -1,21 +1,38 @@
 import { Injectable, inject, computed, resource, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { SupabaseService } from '../../../shared/data-access/supabase.service';
+import { AuthService } from '../../../auth/data-access/auth.services';
 import { LoggerService } from '../logger.service';
 import { Modifier, ModifierCategory, CreateModifierDto, UpdateModifierDto } from '../../models/product.model';
 import { mapModifierCategory } from '../products.service';
+import { PUBLIC_MODIFIER_COLS } from '../../api/products.api';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ModifiersService {
   private supabase = inject(SupabaseService).client;
+  private authService = inject(AuthService, { optional: true });
   private platformId = inject(PLATFORM_ID);
   private logger = inject(LoggerService);
 
   private isBrowser = () => isPlatformBrowser(this.platformId);
-  
+
+  private resolveAuthScopeKey(): string {
+    const isAuth =
+      typeof this.authService?.isAuthenticated === 'function'
+        ? this.authService.isAuthenticated() === true
+        : false;
+    if (!isAuth) return 'anon';
+    const userId =
+      typeof this.authService?.user === 'function'
+        ? this.authService.user()?.id ?? 'authenticated'
+        : 'authenticated';
+    return `user:${userId}`;
+  }
+
   private categoriesResource = resource({
+    params: () => this.resolveAuthScopeKey(),
     loader: async () => {
       if (!this.isBrowser()) return [];
       
@@ -33,15 +50,32 @@ export class ModifiersService {
   });
 
   private modifiersResource = resource({
-    loader: async () => {
+    params: () => this.resolveAuthScopeKey(),
+    loader: async ({ params: authScopeKey }) => {
       if (!this.isBrowser()) return [];
-      
+
+      let isAuthenticated = authScopeKey !== 'anon';
+      if (!isAuthenticated) {
+        const authStateSettled =
+          typeof this.authService?.isAuthenticated === 'function' &&
+          this.authService.isAuthenticated() !== null;
+        if (!authStateSettled && typeof this.supabase?.auth?.getSession === 'function') {
+          try {
+            const sessionRes = await this.supabase.auth.getSession();
+            isAuthenticated = Boolean(sessionRes?.data?.session?.user);
+          } catch {
+            isAuthenticated = false;
+          }
+        }
+      }
+
+      const selectCols = isAuthenticated
+        ? '*, modificador_categorias (*)'
+        : `${PUBLIC_MODIFIER_COLS}, modificador_categorias (*)`;
+
       const { data, error } = await this.supabase
         .from('modificadores')
-        .select(`
-          *,
-          modificador_categorias (*)
-        `)
+        .select(selectCols)
         .order('nombre');
       
       if (error) {

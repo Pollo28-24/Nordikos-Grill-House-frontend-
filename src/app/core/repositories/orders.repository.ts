@@ -55,38 +55,45 @@ export class OrdersRepository {
   }
 
   /**
-   * Persiste el ajuste de cantidad de un ítem con reintentos y actualización atómica del total.
+   * Persiste el ajuste de cantidad de un ítem mediante RPC atómica en servidor.
    */
   async persistItemQuantityAdjustment(
     orderId: number,
     itemId: number,
     newQuantity: number,
-    newLineTotal: number,
+    _newLineTotal: number,
     newOrderTotal: number,
     reason: ItemAdjustmentReason,
     commandId: string
   ): Promise<RepositoryExecutionResult<{ newQuantity: number; newOrderTotal: number }>> {
     return this.executeWithRetry(async () => {
-      // 1. Si la cantidad es 0, marcar cancelado con motivo
-      if (newQuantity === 0) {
-        const { error: cancelError } = await this.api.cancelOrderItem(itemId);
-        if (cancelError) throw cancelError;
-      } else {
-        const { error: itemError } = await this.api.updateOrderItemQuantity(itemId, newQuantity, newLineTotal);
-        if (itemError) throw itemError;
+      const { data, error } = await this.api.rpcAdjustOrderItemQuantityV1({
+        p_order_id: orderId,
+        p_item_id: itemId,
+        p_nueva_cantidad: newQuantity,
+        p_motivo: reason,
+      });
+      if (error) throw error;
+
+      const res = data as {
+        status?: string;
+        message?: string;
+        new_quantity?: number;
+        new_order_total?: number;
+      } | null;
+      if (!res || res.status !== 'success') {
+        throw new Error(res?.message || 'Error al ajustar cantidad en servidor');
       }
 
-      // 2. Actualizar el total de la orden
-      const { error: orderError } = await this.api.updateOrderTotal(orderId, newOrderTotal);
-      if (orderError) throw orderError;
-
-      this.logger.info('Ajuste de ítem persistido con éxito', { orderId, itemId, newQuantity, reason, commandId }, 'OrdersRepository');
-      return { newQuantity, newOrderTotal };
+      const authoritativeTotal = Number(res.new_order_total ?? newOrderTotal);
+      const authoritativeQty = Number(res.new_quantity ?? newQuantity);
+      this.logger.info('Ajuste de ítem persistido con éxito', { orderId, itemId, newQuantity: authoritativeQty, reason, commandId }, 'OrdersRepository');
+      return { newQuantity: authoritativeQty, newOrderTotal: authoritativeTotal };
     }, commandId);
   }
 
   /**
-   * Persiste la anulación de una línea completa de producto.
+   * Persiste la anulación de una línea completa mediante RPC atómica en servidor.
    */
   async persistItemCancellation(
     orderId: number,
@@ -96,14 +103,25 @@ export class OrdersRepository {
     commandId: string
   ): Promise<RepositoryExecutionResult<{ cancelledItemId: number; newOrderTotal: number }>> {
     return this.executeWithRetry(async () => {
-      const { error: cancelError } = await this.api.cancelOrderItem(itemId);
-      if (cancelError) throw cancelError;
+      const { data, error } = await this.api.rpcCancelOrderItemV1({
+        p_order_id: orderId,
+        p_item_id: itemId,
+        p_motivo: reason,
+      });
+      if (error) throw error;
 
-      const { error: orderError } = await this.api.updateOrderTotal(orderId, newOrderTotal);
-      if (orderError) throw orderError;
+      const res = data as {
+        status?: string;
+        message?: string;
+        new_order_total?: number;
+      } | null;
+      if (!res || res.status !== 'success') {
+        throw new Error(res?.message || 'Error al cancelar línea en servidor');
+      }
 
+      const authoritativeTotal = Number(res.new_order_total ?? newOrderTotal);
       this.logger.info('Línea de orden cancelada con éxito', { orderId, itemId, reason, commandId }, 'OrdersRepository');
-      return { cancelledItemId: itemId, newOrderTotal };
+      return { cancelledItemId: itemId, newOrderTotal: authoritativeTotal };
     }, commandId);
   }
 
