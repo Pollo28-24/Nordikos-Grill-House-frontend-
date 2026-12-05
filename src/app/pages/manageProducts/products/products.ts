@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  OnInit,
   inject,
   signal,
   computed,
@@ -27,12 +28,16 @@ import { ProductFormModal } from '../product-form-modal/product-form-modal';
   templateUrl: './products.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Products {
+export class Products implements OnInit {
   private productsService = inject(ProductsService);
   private categoriesService = inject(CategoriesService);
   private userFeedback = inject(UserFeedbackService);
   private router = inject(Router);
   private dialog = inject(Dialog);
+
+  ngOnInit() {
+    this.productsService.reload();
+  }
 
   @ViewChild('categoryScroller', { static: true })
   private categoryScroller!: ElementRef<HTMLDivElement>;

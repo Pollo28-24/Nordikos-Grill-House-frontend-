@@ -327,9 +327,14 @@ export class NewOrderCart {
 
       this.toastService.show('Orden actualizada correctamente', 'success');
       this.finalizeSubmit();
-    } catch (e) {
+    } catch (e: unknown) {
       this.logger.error('Error updating order', e, 'NewOrderCart');
-      this.toastService.show('Error al actualizar la orden', 'error');
+      const message =
+        e instanceof Error && e.message.trim()
+          ? e.message
+          : 'Error al actualizar la orden';
+      this.submitFeedback.set({ type: 'error', message });
+      this.toastService.show(message, 'error', 6000);
     } finally {
       this.ordersService.creating.set(false);
     }

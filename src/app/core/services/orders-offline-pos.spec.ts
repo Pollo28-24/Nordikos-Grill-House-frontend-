@@ -427,6 +427,28 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       component.updateTip({ target: { value: '35' } } as unknown as Event);
       expect(component.propina()).toBe(35);
       expect(translateOrderCreateError('INVALID_TIP')).toContain('propina no puede ser negativa');
+      expect(translateOrderCreateError('ITEM_ALREADY_CANCELLED')).toContain('ya fue cancelada');
+    });
+
+    it('updateExistingOrder: muestra el mensaje traducido real en toast y alert cuando falla la RPC', async () => {
+      ordersServiceMock.editingOrderId.set(99);
+      const translatedErr = translateOrderCreateError('ORDER_ALREADY_PAID');
+      ordersServiceMock.addItemsToOrder.and.rejectWith(new Error(translatedErr));
+
+      const fixture = TestBed.createComponent(NewOrderCart);
+      const component = fixture.componentInstance;
+      await component.loadCatalogs();
+      fixture.detectChanges();
+
+      await component.updateExistingOrder();
+      fixture.detectChanges();
+
+      expect(toastSpy.show).toHaveBeenCalledWith(translatedErr, 'error', 6000);
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+
+      const alertEl: HTMLElement | null = fixture.nativeElement.querySelector('[role="alert"]');
+      expect(alertEl).not.toBeNull();
+      expect(alertEl?.textContent).toContain(translatedErr);
     });
   });
 });

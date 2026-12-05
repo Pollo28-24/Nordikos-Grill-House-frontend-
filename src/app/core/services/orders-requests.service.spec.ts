@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
+import { ApplicationRef, PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router } from '@angular/router';
 import { OrdersRequestsService } from './orders-requests.service';
@@ -11,6 +11,7 @@ import { OrderDatabase } from './order-db.service';
 import { CartState } from '../state/cart.state';
 import { OrdersRepository } from '../repositories/orders.repository';
 import { ProductsService } from './products.service';
+import { ModifiersService } from './modifiers/modifiers.service';
 import { ProductsApi, PUBLIC_PRODUCT_COLS, PUBLIC_VARIANT_COLS, PUBLIC_MODIFIER_COLS } from '../api/products.api';
 import { AuthService } from '@auth/data-access/auth.services';
 import { SupabaseStorageService } from './supabase-storage.service';
@@ -515,6 +516,83 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect(cmp.totalTips()).toBe(25);
       expect(cmp.pendingCollectionAmount()).toBe(180);
       expect(cmp.pendingCollectionCount()).toBe(1);
+    });
+
+    it('ProductsService y ModifiersService recargan automáticamente al autenticarse por cambio reactivo de AuthService', async () => {
+      const isAuthenticatedSig = signal<boolean | null>(false);
+      const userSig = signal<{ id: string } | null>(null);
+
+      const authMock = {
+        isAuthenticated: isAuthenticatedSig.asReadonly(),
+        user: userSig.asReadonly(),
+        getUser: jasmine.createSpy('getUser').and.callFake(async () => ({ data: { user: userSig() }, error: null })),
+      };
+
+      const productsApiSpy = jasmine.createSpyObj<ProductsApi>('ProductsApi', ['getAll', 'getAllAdmin']);
+      productsApiSpy.getAll.and.resolveTo({
+        data: [{ id: 1, nombre: 'Publica', precio: 100, price_type: 'simple', visible: true, disponible: true }],
+        error: null,
+      } as any);
+      productsApiSpy.getAllAdmin.and.resolveTo({
+        data: [{ id: 1, nombre: 'Admin', precio: 100, costo: 40, sku: 'N-1', price_type: 'simple', visible: false, disponible: true }],
+        error: null,
+      } as any);
+
+      const modSelectCalls: string[] = [];
+      const mockSupabase = {
+        auth: {
+          getSession: jasmine.createSpy('getSession').and.callFake(async () => ({
+            data: { session: userSig() ? { user: userSig() } : null },
+          })),
+        },
+        from: (table: string) => ({
+          select: (cols: string) => {
+            if (table === 'modificadores') {
+              modSelectCalls.push(cols);
+            }
+            return {
+              order: () => Promise.resolve({ data: [], error: null }),
+            };
+          },
+        }),
+      };
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          ProductsService,
+          ModifiersService,
+          { provide: ProductsApi, useValue: productsApiSpy },
+          { provide: AuthService, useValue: authMock },
+          { provide: SupabaseStorageService, useValue: {} },
+          { provide: SupabaseService, useValue: { client: mockSupabase } },
+          { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
+          { provide: PLATFORM_ID, useValue: 'browser' },
+        ],
+      });
+
+      const appRef = TestBed.inject(ApplicationRef);
+      const productsService = TestBed.inject(ProductsService);
+      const modifiersService = TestBed.inject(ModifiersService);
+
+      productsService.products();
+      modifiersService.modifiers();
+      appRef.tick();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(productsApiSpy.getAll).toHaveBeenCalledTimes(1);
+      expect(productsApiSpy.getAllAdmin).not.toHaveBeenCalled();
+      expect(modSelectCalls[0]).toContain(PUBLIC_MODIFIER_COLS);
+      expect(modSelectCalls[0]).not.toContain('*,');
+
+      userSig.set({ id: 'admin-uuid-1' });
+      isAuthenticatedSig.set(true);
+      appRef.tick();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(productsApiSpy.getAllAdmin).toHaveBeenCalledTimes(1);
+      expect(productsService.products()[0]?.nombre).toBe('Admin');
+      expect(modSelectCalls.some((c) => c.startsWith('*, modificador_categorias'))).toBeTrue();
     });
   });
 });

@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(29);
+SELECT plan(35);
 
 -- F0-M1.1: Cero cuentas desechables activas o con rol <> 'pendiente'
 SELECT is(
@@ -446,6 +446,154 @@ SELECT ok(
 );
 
 RESET ROLE;
+
+-- ======================================================================================
+-- F0-M6: Cierre de validaciones en RPCs atómicas, concurrencia idempotente y modificadores
+-- ======================================================================================
+SET LOCAL ROLE authenticated;
+
+-- F0-M6.30: ajustar_cantidad_item_orden_v1 limpia app.item_reason si p_motivo es NULL en llamadas encadenadas
+SELECT (
+  public.orders_create_v1(
+    NULL, 4, 1, NULL, 0,
+    '[{"producto_id":101,"cantidad":1}]'::jsonb,
+    'f0m6-lock-idem'
+  )
+) AS _ignore_f0m6_create \gset
+
+CREATE TEMP TABLE _f0m6_order AS
+SELECT o.id AS order_id,
+       (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = o.id ORDER BY oi.id ASC LIMIT 1) AS item_id
+FROM public.orders o
+WHERE o.client_request_id = 'f0m6-lock-idem'
+LIMIT 1;
+
+SELECT public.ajustar_cantidad_item_orden_v1(
+  (SELECT order_id FROM _f0m6_order),
+  (SELECT item_id FROM _f0m6_order),
+  2,
+  'Motivo temporal previo'
+);
+
+SELECT public.ajustar_cantidad_item_orden_v1(
+  (SELECT order_id FROM _f0m6_order),
+  (SELECT item_id FROM _f0m6_order),
+  3,
+  NULL
+);
+
+RESET ROLE;
+
+SELECT is(
+  (
+    SELECT ep.detalles->>'motivo'
+    FROM public.eventos_pedido ep
+    WHERE ep.order_id = (SELECT order_id FROM _f0m6_order)
+      AND ep.tipo_evento = 'item_ajustado'
+    ORDER BY ep.id DESC
+    LIMIT 1
+  ),
+  NULL,
+  'F0-M6: ajustar_cantidad_item_orden_v1 limpia app.item_reason cuando p_motivo es NULL'
+);
+
+-- F0-M6.31: Idempotencia + advisory xact lock en orders_create_v1
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_locks l
+    WHERE l.locktype = 'advisory'
+      AND l.objsubid = 1
+      AND l.pid = pg_backend_pid()
+      AND ((l.classid::bigint << 32) | (l.objid::bigint & x'ffffffff'::bigint))
+          = pg_catalog.hashtext('orders_req:f0m6-lock-idem')::bigint
+  ),
+  'F0-M6: orders_create_v1 toma pg_advisory_xact_lock para p_client_request_id'
+);
+
+-- F0-M6.32: ajustar_cantidad_item_orden_v1 rechaza ítem ya cancelado (ITEM_ALREADY_CANCELLED)
+SET LOCAL ROLE authenticated;
+
+SELECT public.cancelar_item_orden_v1(
+  (SELECT order_id FROM _f0m6_order),
+  (SELECT item_id FROM _f0m6_order),
+  'Cancelación inicial'
+);
+
+SELECT is(
+  public.ajustar_cantidad_item_orden_v1(
+    (SELECT order_id FROM _f0m6_order),
+    (SELECT item_id FROM _f0m6_order),
+    2,
+    NULL
+  )->>'error_code',
+  'ITEM_ALREADY_CANCELLED',
+  'F0-M6: ajustar_cantidad_item_orden_v1 rechaza modificar una línea ya cancelada'
+);
+
+-- F0-M6.33: ajustar_cantidad_item_orden_v1 rechaza orden cancelada (ORDER_CANCELLED)
+RESET ROLE;
+
+UPDATE public.orders
+SET estado_pedido = 'cancelado'
+WHERE id = (SELECT order_id FROM _f0m6_order);
+
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+  public.ajustar_cantidad_item_orden_v1(
+    (SELECT order_id FROM _f0m6_order),
+    (SELECT item_id FROM _f0m6_order),
+    2,
+    NULL
+  )->>'error_code',
+  'ORDER_CANCELLED',
+  'F0-M6: ajustar_cantidad_item_orden_v1 rechaza ajustar ítems de una orden cancelada'
+);
+
+RESET ROLE;
+
+-- F0-M6.34 y F0-M6.35: Setup categoría con max_selections amplio (10) y modificador con cantidad_maxima = 3
+INSERT INTO public.modificador_categorias (id, nombre, descripcion, visible, tipo_seleccion, min_selections, max_selections, obligatorio, orden_visual)
+OVERRIDING SYSTEM VALUE
+VALUES (91, 'Extras Duplicados Test', 'Permite hasta 10 en grupo', true, 'STEPPER', 0, 10, false, 2);
+
+INSERT INTO public.modificadores (id, categoria_id, nombre, precio, costo, descuento, visible, disponible, cantidad_maxima)
+OVERRIDING SYSTEM VALUE
+VALUES (903, 91, 'Tocino Extra Test', 20, 5, 0, true, true, 3);
+
+INSERT INTO public.producto_modificadores (producto_id, modificador_id, cantidad_maxima)
+VALUES (101, 903, 3);
+
+-- F0-M6.34: Rechazar duplicados del mismo modificador_id que sumados exceden cantidad_maxima (2+2=4 > 3)
+SELECT is(
+  privado.validar_modificadores_item(
+    101,
+    '[{"modificador_id":903,"cantidad":2},{"modificador_id":903,"cantidad":2}]'::jsonb,
+    false
+  )->>'error_code',
+  'MODIFIER_MAX_EXCEEDED',
+  'F0-M6: privado.validar_modificadores_item rechaza modificadores duplicados que exceden cantidad_maxima'
+);
+
+-- F0-M6.35: Consolidar duplicados válidos del mismo modificador_id (1+2=3 <= 3) en 1 entrada y total exacto
+SELECT ok(
+  (
+    WITH res AS (
+      SELECT privado.validar_modificadores_item(
+        101,
+        '[{"modificador_id":903,"cantidad":1},{"modificador_id":903,"cantidad":2}]'::jsonb,
+        false
+      ) AS payload
+    )
+    SELECT (payload->>'ok')::boolean = true
+       AND (payload->>'mods_unit_total')::numeric = 60.00
+       AND jsonb_array_length(payload->'mods_resueltos') = 1
+       AND ((payload->'mods_resueltos'->0->>'cantidad')::int = 3)
+    FROM res
+  ),
+  'F0-M6: privado.validar_modificadores_item consolida duplicados dentro del límite en una sola fila'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

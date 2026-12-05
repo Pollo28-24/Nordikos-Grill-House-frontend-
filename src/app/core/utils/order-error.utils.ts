@@ -31,6 +31,8 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'La orden ya fue cobrada; solicita apoyo de gerencia para modificarla.',
   ORDER_CANCELLED:
     'No se pueden modificar órdenes canceladas.',
+  ITEM_ALREADY_CANCELLED:
+    'Esta línea de la orden ya fue cancelada previamente.',
 };
 
 /** Traduce un `error_code` del RPC `orders_create_v1` a un mensaje claro en español para el cajero. */

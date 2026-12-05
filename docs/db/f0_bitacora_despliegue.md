@@ -152,3 +152,33 @@
   - `npx supabase test db`: **PASS** (`Files=5, Tests=88`, `29` aserciones en `f0_saneamiento_y_seguridad.test.sql` incluyendo `42501` en `SELECT costo` para `anon`).
   - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **113 / 113 SUCCESS**.
   - Auditoría final en vivo (`dbltmjhhukhjrhyvurlo`): `0` descuadres en órdenes, `0` órdenes `cancelado+pagado`, `0` nulos FK servicio/pago, `0` cuentas desechables activas, `0` duplicados email, `0` `timestamp without time zone`, `0` FKs sin `ON DELETE`, `0` RLS sin `InitPlan`, `pg_cron` activo (`expirar-solicitudes-web`), `auth_leaked_password_protection` pendiente de habilitar en Auth Dashboard.
+
+---
+
+## Paso 4 — Cierre de Auditoría Fase 0 (`F0-M6`, Angular SPA reactivo y Notas Operativas)
+
+- **Migración de cierre `F0-M6` (`20261205101000_f0_m6_cierre_validaciones_rpcs_y_concurrencia.sql`):**
+  - **Rollback:** `supabase/rollbacks/rollback_f0_m6_cierre_validaciones_rpcs_y_concurrencia.sql` (revierte in-place las 3 funciones exactamente a su versión de `F0-M4`).
+  - **Cambios incluidos:**
+    1. `public.ajustar_cantidad_item_orden_v1`: rechaza órdenes con `estado_pedido = 'cancelado'` (`ORDER_CANCELLED`), rechaza líneas ya canceladas con `estado = 'cancelado'` (`ITEM_ALREADY_CANCELLED`) y reinicia `app.item_reason` en cada llamada usando `COALESCE(..., '')`.
+    2. `public.orders_create_v1` (11 args): adquiere `pg_advisory_xact_lock(hashtext('orders_req:' || p_client_request_id))` antes del `SELECT` de idempotencia cuando `p_client_request_id` no es vacío, eliminando colisiones `23505` en peticiones concurrentes idénticas.
+    3. `privado.validar_modificadores_item`: acumula cantidades por `modificador_id` antes de validar contra `cantidad_maxima` (`MODIFIER_MAX_EXCEEDED`) y consolida duplicados válidos en una sola línea.
+  - **Tests pgTAP añadidos:** `6` aserciones nuevas (`F0-M6.30`..`F0-M6.35`, total `35` aserciones en `f0_saneamiento_y_seguridad.test.sql`).
+- **Correcciones Angular:**
+  - `src/app/core/services/products.service.ts` y `src/app/core/services/modifiers/modifiers.service.ts`: `resource({ params, loader })` enlazados reactivamente al estado autenticado de `AuthService` para recargar automáticamente el catálogo admin (`costo`, `sku`, ocultos) tras login SPA sin depender de recarga manual. Adicionalmente, `src/app/pages/manageProducts/products/products.ts` implementa `OnInit` con `this.productsService.reload()`.
+  - `src/app/pages/orders/new-order/cart/cart.ts` y `src/app/core/utils/order-error.utils.ts`: `updateExistingOrder` muestra el mensaje traducido real lanzado por `OrdersService.addItemsToOrder` en toast y banner `[role="alert"]`, y se agrega el código `ITEM_ALREADY_CANCELLED`.
+- **Limitaciones conocidas de Rollbacks (registro de auditoría):**
+  - **`rollback_f0_m1_saneamiento_datos_e_identidades.sql`:** Elimina la línea sintética histórica en la orden `#111`; si se ejecuta mientras `F0-M4` esté activo, `trg_recalcular_total_orden_items` sobrescribirá `orders.id = 111` `total` a `0.00` en lugar de mantener `270.00`. Además, restaurar `cliente_id = 30` deja intacto el asiento de `registros_auditoria` (`id = 14`) por la inmutabilidad *append-only* de `F0-M3`. Debe ejecutarse en orden inverso (`M5 -> M4 -> ... -> M1`) o reajustando manualmente `#111` tras deshabilitar el trigger.
+  - **`rollback_f0_m4_rpcs_atomicas_modificadores_y_recalculo.sql`:** Hace `DROP FUNCTION` de `orders_create_v1` (7 y 11 args) y las RPCs atómicas sin re-aplicar inline las definiciones de `F2-M3`; ejecutarlo en aislamiento sin re-aplicar `20261203112000_f2_m3_politicas_rbac_y_rpcs_staff.sql` ni revertir Angular `f7f3b02` deja inoperante `/orders/new`.
+- **Deuda de Seguridad diferida explícitamente a Fase 1 (`SEC-02`):**
+  - **Estado:** Las políticas `rbac_update_staff_orders`, `rbac_insert_staff_orders`, `rbac_update_staff_order_items` y `rbac_insert_staff_order_items` siguen permitiendo escritura directa vía PostgREST a cualquier rol en `es_staff_activo()`.
+  - **Ubicación:** Queda como **primera tarea obligatoria de la Fase 1** (`SEC-02`: restringir mutaciones directas de columnas financieras/estado en `orders` y `order_items` por rol y migrar `updateOrderStatus` / `updatePaymentStatus` a RPCs).
+  - **REGLA OPERATIVA OBLIGATORIA:** **NO crear cuentas con rol `mesero` ni `cocinero` hasta cerrar `SEC-02` en Fase 1.**
+- **Tickets duplicados/invertidos detectados en la ventana (`orders #1300..#1317`, `2026-12-05T01:02Z`–`05:26Z`):**
+  - `18` órdenes afectadas (`36` tickets `1247..1282`, todos `impreso = false`). Pendiente de aprobación del dueño antes de ejecutar limpieza (`DELETE` de los `18` invertidos previo respaldo).
+- **Gate Final Completo y Despliegue `F0-M6` en remoto:**
+  - `npx supabase db reset --yes`: **OK** (`20260127`..`F0-M5` + `F0-M6` + `F0-M3b` + `seed.sql`).
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=94`, `35` aserciones en `f0_saneamiento_y_seguridad.test.sql`).
+  - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **PASS** (`115 / 115 SUCCESS`).
+  - **Despliegue selectivo remoto:** `npx supabase db push --remote --yes` aplicó `20261205101000_f0_m6_cierre_validaciones_rpcs_y_concurrencia.sql` sobre `dbltmjhhukhjrhyvurlo` reteniendo `20261205101500_f0_m3b_restringir_costo_sku_anon.sql` en local hasta confirmar `READY` de Vercel en `main`.
+  - `supabase_mcp:get_issues`: `0` issues críticos; solo advertencias esperadas `0028`/`0029` (`SECURITY DEFINER` RPCs públicas/staff) y `auth_leaked_password_protection` pendiente en Auth Dashboard.
