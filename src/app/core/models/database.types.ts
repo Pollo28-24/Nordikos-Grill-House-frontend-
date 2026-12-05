@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"clientes": {
                   Row: {
-                    "created_at": string | null,"direccion": string | null,"email": string | null,"id": number,"nombre": string | null,"telefono": string | null
+                    "created_at": string | null,"direccion": string | null,"email": string | null,"id": number,"nombre": string | null,"telefono": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -257,14 +257,14 @@ isOneToOne: false
                   ]
                 },"order_requests": {
                   Row: {
-                    "accepted_at": string | null,"accuracy": number | null,"cliente_id": number | null,"created_at": string | null,"direccion_entrega": string | null,"estado": string,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_rechazo": string | null,"nota_general": string | null,"numero_mesa": string | null,"referencias": string | null,"request_code": string | null,"tipo_servicio_id": number | null,"total": number
+                    "accepted_at": string | null,"accuracy": number | null,"cliente_id": number | null,"created_at": string | null,"direccion_entrega": string | null,"estado": string,"expira_en": string,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_rechazo": string | null,"nota_general": string | null,"numero_mesa": string | null,"referencias": string | null,"request_code": string | null,"tipo_servicio_id": number | null,"total": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accuracy"?: number | null,"cliente_id"?: number | null,"created_at"?: string | null,"direccion_entrega"?: string | null,"estado"?: string,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_rechazo"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"referencias"?: string | null,"request_code"?: string | null,"tipo_servicio_id"?: number | null,"total": number
+                    "accepted_at"?: string | null,"accuracy"?: number | null,"cliente_id"?: number | null,"created_at"?: string | null,"direccion_entrega"?: string | null,"estado"?: string,"expira_en"?: string,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_rechazo"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"referencias"?: string | null,"request_code"?: string | null,"tipo_servicio_id"?: number | null,"total": number
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accuracy"?: number | null,"cliente_id"?: number | null,"created_at"?: string | null,"direccion_entrega"?: string | null,"estado"?: string,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_rechazo"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"referencias"?: string | null,"request_code"?: string | null,"tipo_servicio_id"?: number | null,"total"?: number
+                    "accepted_at"?: string | null,"accuracy"?: number | null,"cliente_id"?: number | null,"created_at"?: string | null,"direccion_entrega"?: string | null,"estado"?: string,"expira_en"?: string,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_rechazo"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"referencias"?: string | null,"request_code"?: string | null,"tipo_servicio_id"?: number | null,"total"?: number
                   }
                   Relationships: [
                     {
@@ -289,14 +289,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "accuracy": number | null,"client_request_id": string | null,"cliente_id": number | null,"direccion_entrega": string | null,"estado_pago": string,"estado_pedido": string,"fecha_cierre": string | null,"fecha_creacion": string | null,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_cancelacion": string | null,"nota_general": string | null,"numero_mesa": string | null,"numero_orden": number | null,"propina": number | null,"referencias": string | null,"tipo_servicio_id": number | null,"total": number,"turno_id": number | null
+                    "accuracy": number | null,"client_request_id": string | null,"cliente_id": number | null,"direccion_entrega": string | null,"estado_pago": string,"estado_pedido": string,"fecha_cierre": string | null,"fecha_creacion": string | null,"fecha_operativa": string | null,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_cancelacion": string | null,"nota_general": string | null,"numero_mesa": string | null,"numero_orden": number | null,"propina": number | null,"referencias": string | null,"tipo_servicio_id": number | null,"total": number,"turno_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total": number,"turno_id"?: number | null
+                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total": number,"turno_id"?: number | null
                   }
                   Update: {
-                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total"?: number,"turno_id"?: number | null
+                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total"?: number,"turno_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -502,6 +502,15 @@ isOneToOne: false
             "accept_order_request":
 { Args: { "p_metodo_pago_id": number,"p_request_id": number,"p_turno_id"?: number }; Returns: Json
                            },
+"agregar_items_orden_v1":
+{ Args: { "p_items": Json,"p_nota_general"?: string,"p_order_id": number,"p_propina"?: number }; Returns: Json
+                           },
+"ajustar_cantidad_item_orden_v1":
+{ Args: { "p_item_id": number,"p_motivo"?: string,"p_nueva_cantidad": number,"p_order_id": number }; Returns: Json
+                           },
+"cancelar_item_orden_v1":
+{ Args: { "p_item_id": number,"p_motivo"?: string,"p_order_id": number }; Returns: Json
+                           },
 "create_public_order_request_v1":
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
                            },
@@ -510,6 +519,8 @@ isOneToOne: false
                            },
 "orders_create_v1":
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_items": Json,"p_metodo_pago_id": number,"p_propina": number,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
+                           } |
+{ Args: { "p_client_request_id": string,"p_cliente_id": number,"p_direccion_entrega": string,"p_items": Json,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_propina": number,"p_referencias": string,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
                            }
           }
           Enums: {

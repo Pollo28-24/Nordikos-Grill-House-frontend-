@@ -4,6 +4,7 @@ import { SupabaseService } from '../../../shared/data-access/supabase.service';
 import { LoggerService } from '../logger.service';
 import { Modifier, ModifierCategory, CreateModifierDto, UpdateModifierDto } from '../../models/product.model';
 import { mapModifierCategory } from '../products.service';
+import { PUBLIC_MODIFIER_COLS } from '../../api/products.api';
 
 @Injectable({
   providedIn: 'root'
@@ -35,13 +36,22 @@ export class ModifiersService {
   private modifiersResource = resource({
     loader: async () => {
       if (!this.isBrowser()) return [];
-      
+
+      let isAuthenticated = false;
+      try {
+        const sessionRes = await this.supabase.auth.getSession();
+        isAuthenticated = Boolean(sessionRes?.data?.session?.user);
+      } catch {
+        isAuthenticated = false;
+      }
+
+      const selectCols = isAuthenticated
+        ? '*, modificador_categorias (*)'
+        : `${PUBLIC_MODIFIER_COLS}, modificador_categorias (*)`;
+
       const { data, error } = await this.supabase
         .from('modificadores')
-        .select(`
-          *,
-          modificador_categorias (*)
-        `)
+        .select(selectCols)
         .order('nombre');
       
       if (error) {

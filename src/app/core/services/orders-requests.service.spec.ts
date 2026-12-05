@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { OrdersRequestsService } from './orders-requests.service';
 import { OrdersRequestsApi } from '../api/orders-requests.api';
 import { LoggerService } from './logger.service';
@@ -9,10 +11,11 @@ import { OrderDatabase } from './order-db.service';
 import { CartState } from '../state/cart.state';
 import { OrdersRepository } from '../repositories/orders.repository';
 import { ProductsService } from './products.service';
-import { ProductsApi } from '../api/products.api';
+import { ProductsApi, PUBLIC_PRODUCT_COLS, PUBLIC_VARIANT_COLS, PUBLIC_MODIFIER_COLS } from '../api/products.api';
 import { AuthService } from '@auth/data-access/auth.services';
 import { SupabaseStorageService } from './supabase-storage.service';
 import { SupabaseService } from '@shared/data-access/supabase.service';
+import { SalesDashboard } from '../../pages/sales-dashboard/sales-dashboard';
 
 describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, ProductsService)', () => {
   describe('OrdersRequestsService.submitRequest (RPC create_public_order_request_v1)', () => {
@@ -199,22 +202,24 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
     });
   });
 
-  describe('OrdersService.addItemsToOrder (variante_id, modificador_id y recalculo autoritativo)', () => {
+  describe('OrdersService.addItemsToOrder (RPC atómica agregar_items_orden_v1)', () => {
     let ordersService: OrdersService;
     let ordersApiSpy: jasmine.SpyObj<OrdersApi>;
 
     beforeEach(() => {
       ordersApiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
-        'insertOrderItem',
-        'insertOrderItemModifiers',
-        'getActiveOrderItems',
-        'updateOrderTotalAndNote'
+        'rpcAddItemsToOrderV1',
+        'rpcCancelOrderItemV1',
       ]);
 
-      ordersApiSpy.insertOrderItem.and.resolveTo({ data: { id: 555 }, error: null } as any);
-      ordersApiSpy.insertOrderItemModifiers.and.resolveTo({ data: null, error: null } as any);
-      ordersApiSpy.getActiveOrderItems.and.resolveTo({ data: [{ total: 100 }, { total: 120 }], error: null } as any);
-      ordersApiSpy.updateOrderTotalAndNote.and.resolveTo({ data: null, error: null } as any);
+      ordersApiSpy.rpcAddItemsToOrderV1.and.resolveTo({
+        data: { status: 'success', order_id: 99, total: 245 },
+        error: null,
+      } as any);
+      ordersApiSpy.rpcCancelOrderItemV1.and.resolveTo({
+        data: { status: 'success', new_quantity: 0, new_order_total: 100 },
+        error: null,
+      } as any);
 
       TestBed.configureTestingModule({
         providers: [
@@ -225,14 +230,14 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
           { provide: CartState, useValue: {} },
           { provide: OrderDatabase, useValue: jasmine.createSpyObj('OrderDatabase', ['save', 'markSynced', 'getPending', 'markFailed']) },
           { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
-          { provide: PLATFORM_ID, useValue: 'browser' }
+          { provide: PLATFORM_ID, useValue: 'server' }
         ]
       });
 
       ordersService = TestBed.inject(OrdersService);
     });
 
-    it('debe incluir variante_id, estado activo, modificador_id saneado y recalcular total con propina', async () => {
+    it('debe invocar agregar_items_orden_v1 en una sola RPC con variante_id, modificador_id saneado y propina', async () => {
       await ordersService.addItemsToOrder(
         99,
         [
@@ -254,39 +259,27 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
         25
       );
 
-      expect(ordersApiSpy.insertOrderItem).toHaveBeenCalledWith(jasmine.objectContaining({
-        order_id: 99,
-        producto_id: 51,
-        variante_id: 65,
-        estado: 'activo'
-      }));
-
-      expect(ordersApiSpy.insertOrderItemModifiers).toHaveBeenCalledTimes(1);
-      const modsArg = ordersApiSpy.insertOrderItemModifiers.calls.mostRecent().args[0];
-      expect(modsArg).toEqual([
-        {
-          order_item_id: 555,
-          modificador_id: 3,
-          nombre_modificador: 'Carne extra',
-          cantidad: 1,
-          precio_unitario: 20
-        },
-        {
-          order_item_id: 555,
-          modificador_id: 7,
-          nombre_modificador: 'Tocino',
-          cantidad: 2,
-          precio_unitario: 15
-        }
-      ]);
-
-      expect(ordersApiSpy.getActiveOrderItems).toHaveBeenCalledOnceWith(99);
-      expect(ordersApiSpy.updateOrderTotalAndNote).toHaveBeenCalledOnceWith(99, 245, 'Nota actualizada', 25);
+      expect(ordersApiSpy.rpcAddItemsToOrderV1).toHaveBeenCalledOnceWith({
+        p_order_id: 99,
+        p_nota_general: 'Nota actualizada',
+        p_propina: 25,
+        p_items: [
+          {
+            producto_id: 51,
+            variante_id: 65,
+            nombre_producto: 'Alitas - BBQ',
+            cantidad: 1,
+            nota: null,
+            modificadores: [
+              { modificador_id: 3, nombre_modificador: 'Carne extra', cantidad: 1 },
+              { modificador_id: 7, nombre_modificador: 'Tocino', cantidad: 2 },
+            ]
+          }
+        ]
+      });
     });
 
     it('debe acotar propina negativa a 0 y persistir variante_id null para producto simple', async () => {
-      ordersApiSpy.getActiveOrderItems.and.resolveTo({ data: [{ total: 90 }], error: null } as any);
-
       await ordersService.addItemsToOrder(
         100,
         [{ producto_id: 41, nombre_producto: 'Hamburguesa', cantidad: 1, precio_unitario: 90, total: 90, nota: null }],
@@ -294,12 +287,21 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
         -15
       );
 
-      expect(ordersApiSpy.insertOrderItem).toHaveBeenCalledWith(jasmine.objectContaining({
-        producto_id: 41,
-        variante_id: null,
-        estado: 'activo'
-      }));
-      expect(ordersApiSpy.updateOrderTotalAndNote).toHaveBeenCalledOnceWith(100, 90, null, 0);
+      expect(ordersApiSpy.rpcAddItemsToOrderV1).toHaveBeenCalledOnceWith({
+        p_order_id: 100,
+        p_nota_general: null,
+        p_propina: 0,
+        p_items: [
+          {
+            producto_id: 41,
+            variante_id: null,
+            nombre_producto: 'Hamburguesa',
+            cantidad: 1,
+            nota: null,
+            modificadores: []
+          }
+        ]
+      });
     });
   });
 
@@ -359,6 +361,160 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect('imagen_url' in updatePayload).toBeFalse();
       expect('images' in updatePayload).toBeFalse();
       expect(updatePayload.nombre).toBe('Hamburguesa Nórdica Clásica Editada');
+    });
+  });
+
+  describe('Fase 0 Contratos Frontend (Catálogo público, Historial variantes, RPCs Repo y SalesDashboard)', () => {
+    it('ProductsApi: columnas públicas omiten costo/sku y hasHistoricalVariantUsage consulta order_items + order_request_items', async () => {
+      expect(PUBLIC_PRODUCT_COLS).not.toContain('costo');
+      expect(PUBLIC_PRODUCT_COLS).not.toContain('sku');
+      expect(PUBLIC_VARIANT_COLS).not.toContain('costo');
+      expect(PUBLIC_VARIANT_COLS).not.toContain('sku');
+      expect(PUBLIC_MODIFIER_COLS).not.toContain('costo');
+
+      const fromCalls: string[] = [];
+      const mockClient = {
+        from: (table: string) => {
+          fromCalls.push(table);
+          const count = table === 'order_items' ? 3 : 0;
+          return {
+            select: () => ({
+              eq: () => ({
+                not: () => Promise.resolve({ count, error: null }),
+              }),
+            }),
+          };
+        },
+      };
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          ProductsApi,
+          { provide: SupabaseService, useValue: { client: mockClient } },
+        ],
+      });
+
+      const api = TestBed.inject(ProductsApi);
+      const hasUsage = await api.hasHistoricalVariantUsage(105);
+
+      expect(hasUsage).toBeTrue();
+      expect(fromCalls).toContain('order_items');
+      expect(fromCalls).toContain('order_request_items');
+    });
+
+    it('OrdersRepository: persistItemQuantityAdjustment y persistItemCancellation usan RPC atómica única', async () => {
+      const apiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
+        'rpcAdjustOrderItemQuantityV1',
+        'rpcCancelOrderItemV1',
+      ]);
+      apiSpy.rpcAdjustOrderItemQuantityV1.and.resolveTo({
+        data: { status: 'success', new_quantity: 3, new_order_total: 420 },
+        error: null,
+      } as any);
+      apiSpy.rpcCancelOrderItemV1.and.resolveTo({
+        data: { status: 'success', new_quantity: 0, new_order_total: 180 },
+        error: null,
+      } as any);
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersRepository,
+          { provide: OrdersApi, useValue: apiSpy },
+          { provide: SupabaseService, useValue: { client: {} } },
+          { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
+        ],
+      });
+
+      const repo = TestBed.inject(OrdersRepository);
+      const adj = await repo.persistItemQuantityAdjustment(10, 55, 3, 300, 390, 'customer_removed', 'cmd-1');
+      expect(adj.success).toBeTrue();
+      expect(adj.data).toEqual({ newQuantity: 3, newOrderTotal: 420 });
+      expect(apiSpy.rpcAdjustOrderItemQuantityV1).toHaveBeenCalledOnceWith({
+        p_order_id: 10,
+        p_item_id: 55,
+        p_nueva_cantidad: 3,
+        p_motivo: 'customer_removed',
+      });
+
+      const canc = await repo.persistItemCancellation(10, 55, 100, 'waiter_error', 'cmd-2');
+      expect(canc.success).toBeTrue();
+      expect(canc.data).toEqual({ cancelledItemId: 55, newOrderTotal: 180 });
+      expect(apiSpy.rpcCancelOrderItemV1).toHaveBeenCalledOnceWith({
+        p_order_id: 10,
+        p_item_id: 55,
+        p_motivo: 'waiter_error',
+      });
+    });
+
+    it('SalesDashboard: inicia en today y separa ingresos cobrados reales (pagado) de cuentas por cobrar (pendiente)', () => {
+      const sampleOrders = signal([
+        {
+          id: 1,
+          fecha_creacion: new Date().toISOString(),
+          total: 250,
+          propina: 25,
+          estado_pedido: 'entregado',
+          estado_pago: 'pagado',
+          metodo_pago_id: 4,
+          tipo_servicio_id: 1,
+          turno_id: null,
+          cliente_nombre: 'Ana',
+          tipo_servicio_nombre: 'En mesa',
+        },
+        {
+          id: 2,
+          fecha_creacion: new Date().toISOString(),
+          total: 180,
+          propina: 0,
+          estado_pedido: 'confirmado',
+          estado_pago: 'pendiente',
+          metodo_pago_id: 4,
+          tipo_servicio_id: 2,
+          turno_id: null,
+          cliente_nombre: 'Luis',
+          tipo_servicio_nombre: 'Para llevar',
+        },
+        {
+          id: 3,
+          fecha_creacion: new Date().toISOString(),
+          total: 900,
+          propina: 0,
+          estado_pedido: 'cancelado',
+          estado_pago: 'reembolsado',
+          metodo_pago_id: 4,
+          tipo_servicio_id: 3,
+          turno_id: null,
+          cliente_nombre: 'X',
+          tipo_servicio_nombre: 'Delivery',
+        },
+      ]);
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          SalesDashboard,
+          {
+            provide: OrdersService,
+            useValue: {
+              loadingOrders: signal(false),
+              orders: sampleOrders,
+              loadOrders: jasmine.createSpy('loadOrders'),
+            },
+          },
+          { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+          { provide: Location, useValue: { back: jasmine.createSpy('back') } },
+        ],
+      });
+
+      const cmp = TestBed.inject(SalesDashboard);
+      expect(cmp.selectedDateRange()).toBe('today');
+      expect(cmp.totalRevenue()).toBe(250);
+      expect(cmp.totalOrdersCount()).toBe(1);
+      expect(cmp.totalTips()).toBe(25);
+      expect(cmp.pendingCollectionAmount()).toBe(180);
+      expect(cmp.pendingCollectionCount()).toBe(1);
     });
   });
 });

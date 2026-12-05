@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(27);
+SELECT plan(29);
 
 -- F0-M1.1: Cero cuentas desechables activas o con rol <> 'pendiente'
 SELECT is(
@@ -428,6 +428,24 @@ SELECT is(
   0,
   'F0-M5: todas las políticas RLS de public usan InitPlan (SELECT privado.*)'
 );
+
+-- F0-M3b.28: anon recibe 42501 al consultar columna sensible 'costo' o 'sku' en productos
+SET LOCAL ROLE anon;
+
+SELECT throws_ok(
+  'SELECT costo FROM public.productos LIMIT 1',
+  '42501',
+  NULL,
+  'F0-M3b: anon recibe 42501 al intentar leer columna costo en public.productos'
+);
+
+-- F0-M3b.29: anon sí puede leer columnas públicas explícitas de productos visibles
+SELECT ok(
+  (SELECT count(*) FROM (SELECT id, nombre, precio, visible FROM public.productos WHERE visible = true) s) > 0,
+  'F0-M3b: anon consulta columnas públicas del catálogo sin costo/sku'
+);
+
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;

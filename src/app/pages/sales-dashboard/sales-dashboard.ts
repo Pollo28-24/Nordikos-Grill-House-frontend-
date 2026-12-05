@@ -8,6 +8,44 @@ import { SalesKpis } from './components/sales-kpis/sales-kpis';
 import { SalesBreakdown } from './components/sales-breakdown/sales-breakdown';
 import { SalesTransactions } from './components/sales-transactions/sales-transactions';
 
+const MEXICO_CITY_TZ = 'America/Mexico_City';
+
+function getMexicoCityDateYmd(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: MEXICO_CITY_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function mexicoCityDayToUtcIso(ymd: string, endOfDay: boolean): string {
+  const [year, month, day] = ymd.split('-').map(Number);
+  const probeUtc = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const tzPart = new Intl.DateTimeFormat('en-US', {
+    timeZone: MEXICO_CITY_TZ,
+    timeZoneName: 'shortOffset',
+  })
+    .formatToParts(probeUtc)
+    .find((p) => p.type === 'timeZoneName')?.value;
+  const match = tzPart?.match(/GMT([+-]\d{1,2})(?::?(\d{2}))?/i);
+  const offsetHours = match ? Number(match[1]) : -6;
+  const offsetMins = match?.[2] ? Math.sign(offsetHours || -1) * Number(match[2]) : 0;
+  const totalOffsetMs = (offsetHours * 60 + offsetMins) * 60 * 1000;
+
+  const targetLocalMs = endOfDay
+    ? Date.UTC(year, month - 1, day, 23, 59, 59, 999)
+    : Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+
+  return new Date(targetLocalMs - totalOffsetMs).toISOString();
+}
+
+function addDaysYmd(ymd: string, deltaDays: number): string {
+  const [year, month, day] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(year, month - 1, day + deltaDays, 12, 0, 0));
+  return dt.toISOString().slice(0, 10);
+}
+
 @Component({
   selector: 'app-sales-dashboard',
   standalone: true,
@@ -26,10 +64,10 @@ export class SalesDashboard {
   private router = inject(Router);
   private location = inject(Location);
   
-  // State
-  selectedDateRange = signal<'today' | 'week' | 'month' | 'custom' | 'all'>('all');
-  customStartDate = signal<string>(new Date().toISOString().split('T')[0]);
-  customEndDate = signal<string>(new Date().toISOString().split('T')[0]);
+  // State (default 'today' evita pedir todo el historial y truncar en .limit)
+  selectedDateRange = signal<'today' | 'week' | 'month' | 'custom' | 'all'>('today');
+  customStartDate = signal<string>(getMexicoCityDateYmd());
+  customEndDate = signal<string>(getMexicoCityDateYmd());
   selectedServiceType = signal<'all' | 'mesa' | 'llevar' | 'delivery'>('all');
   
   // Data from service
@@ -41,10 +79,18 @@ export class SalesDashboard {
     return this.allOrders();
   });
 
-  // Derived state: Valid orders for calculation (excluding cancelled)
-  validOrders = computed(() => {
-    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado');
+  // Órdenes cobradas reales (excluye canceladas y pendientes por cobrar)
+  paidOrders = computed(() => {
+    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && o.estado_pago === 'pagado');
   });
+
+  // Cuentas activas aún pendientes por cobrar
+  pendingCollectionOrders = computed(() => {
+    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && o.estado_pago === 'pendiente');
+  });
+
+  // Retrocompatibilidad interna: ingresos reales basados solo en órdenes cobradas
+  validOrders = computed(() => this.paidOrders());
   
   // Filtered by service type for the UI list
   filteredOrders = computed(() => {
@@ -68,13 +114,25 @@ export class SalesDashboard {
     return [...orders].sort((a, b) => new Date(b.fecha_creacion).getTime() - new Date(a.fecha_creacion).getTime());
   });
   
-  // KPIs - Only based on valid (non-cancelled) orders
+  // KPIs - Ingresos cobrados reales + Propina cobrada + Por cobrar
   totalRevenue = computed(() => {
-    return this.validOrders().reduce((acc, order) => acc + Number(order.total), 0);
+    return this.paidOrders().reduce((acc, order) => acc + Number(order.total || 0), 0);
+  });
+
+  totalTips = computed(() => {
+    return this.paidOrders().reduce((acc, order) => acc + Number(order.propina || 0), 0);
+  });
+
+  pendingCollectionAmount = computed(() => {
+    return this.pendingCollectionOrders().reduce((acc, order) => acc + Number(order.total || 0), 0);
+  });
+
+  pendingCollectionCount = computed(() => {
+    return this.pendingCollectionOrders().length;
   });
   
   totalOrdersCount = computed(() => {
-    return this.validOrders().length;
+    return this.paidOrders().length;
   });
   
   averageTicket = computed(() => {
@@ -82,9 +140,9 @@ export class SalesDashboard {
     return count > 0 ? this.totalRevenue() / count : 0;
   });
   
-  // Breakdown - Only based on valid (non-cancelled) orders
+  // Breakdown - Solo órdenes cobradas reales
   serviceBreakdown = computed(() => {
-    const orders = this.validOrders(); 
+    const orders = this.paidOrders(); 
     const breakdown = {
       mesa: { total: 0, count: 0, percentage: 0 },
       llevar: { total: 0, count: 0, percentage: 0 },
@@ -157,52 +215,35 @@ export class SalesDashboard {
       return;
     }
 
-    let endStr = new Date().toISOString();
-    let startStr = new Date().toISOString();
-    
-    if (range === 'today') {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      startStr = start.toISOString();
-      
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
-      endStr = end.toISOString();
-    } else if (range === 'week') {
-      const start = new Date();
-      const day = start.getDay();
-      const diff = start.getDate() - day + (day == 0 ? -6 : 1);
-      start.setDate(diff);
-      start.setHours(0, 0, 0, 0);
-      startStr = start.toISOString();
-      
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
-      endStr = end.toISOString();
+    const todayYmd = getMexicoCityDateYmd();
+    let startStr = mexicoCityDayToUtcIso(todayYmd, false);
+    let endStr = mexicoCityDayToUtcIso(todayYmd, true);
+
+    if (range === 'week') {
+      const [y, m, d] = todayYmd.split('-').map(Number);
+      const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const mondayYmd = addDaysYmd(todayYmd, diffToMonday);
+      startStr = mexicoCityDayToUtcIso(mondayYmd, false);
+      endStr = mexicoCityDayToUtcIso(todayYmd, true);
     } else if (range === 'month') {
-      const start = new Date();
-      start.setDate(1);
-      start.setHours(0, 0, 0, 0);
-      startStr = start.toISOString();
-      
-      const end = new Date();
-      end.setMonth(end.getMonth() + 1);
-      end.setDate(0);
-      end.setHours(23, 59, 59, 999);
-      endStr = end.toISOString();
+      const [y, m] = todayYmd.split('-').map(Number);
+      const firstOfMonth = `${y}-${String(m).padStart(2, '0')}-01`;
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const lastOfMonth = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      startStr = mexicoCityDayToUtcIso(firstOfMonth, false);
+      endStr = mexicoCityDayToUtcIso(lastOfMonth, true);
     } else if (range === 'custom') {
-      if (this.customStartDate()) {
-        const start = new Date(this.customStartDate() + 'T00:00:00');
-        start.setHours(0, 0, 0, 0);
-        startStr = start.toISOString();
+      const customStart = this.customStartDate();
+      const customEnd = this.customEndDate();
+      if (customStart) {
+        startStr = mexicoCityDayToUtcIso(customStart, false);
       }
-      if (this.customEndDate()) {
-        const end = new Date(this.customEndDate() + 'T00:00:00');
-        end.setHours(23, 59, 59, 999);
-        endStr = end.toISOString();
+      if (customEnd) {
+        endStr = mexicoCityDayToUtcIso(customEnd, true);
       }
     }
-    
+
     this.ordersService.loadOrders({ start: startStr, end: endStr });
   }
 }

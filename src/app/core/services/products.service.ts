@@ -111,11 +111,23 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   private productsResource = resource({
     loader: async () => {
       if (!isPlatformBrowser(this.platformId)) return [];
-      
-      const { data, error } = await this.api.getAll();
+
+      let isAuthenticated = false;
+      try {
+        if (typeof this.authService?.getUser === 'function') {
+          const userRes = await this.authService.getUser();
+          isAuthenticated = Boolean(userRes?.data?.user);
+        }
+      } catch {
+        isAuthenticated = false;
+      }
+
+      const { data, error } = isAuthenticated && typeof this.api.getAllAdmin === 'function'
+        ? await this.api.getAllAdmin()
+        : await this.api.getAll();
 
       if (error) throw error;
-      
+
       return (data || []).map((row: unknown) => this.mapProductRow(row)) as Product[];
     }
   });

@@ -1,4 +1,5 @@
-   import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import {
   FormBuilder,
   FormControl,
@@ -200,6 +201,7 @@ export default class LogIn {
   private authService = inject(AuthService);
   private router = inject(Router);
   private toastService = inject(ToastService);
+  private platformId = inject(PLATFORM_ID);
 
   showPassword = signal(false);
   loading = signal(false);
@@ -280,12 +282,14 @@ export default class LogIn {
     this.lockUntil.set(null);
     this.challenge.set(null);
     this.form.get('challengeAnswer')?.reset();
+    if (!isPlatformBrowser(this.platformId)) return;
     try {
       localStorage.removeItem('auth_throttle');
     } catch {}
   }
 
   private persistThrottling() {
+    if (!isPlatformBrowser(this.platformId)) return;
     try {
       const payload = {
         failedAttempts: this.failedAttempts(),
@@ -298,6 +302,7 @@ export default class LogIn {
   }
 
   private restoreThrottling() {
+    if (!isPlatformBrowser(this.platformId)) return;
     try {
       const raw = localStorage.getItem('auth_throttle');
       if (!raw) return;
@@ -327,6 +332,7 @@ export default class LogIn {
   }
 
   private logAuthEvent(success: boolean, reason?: string) {
+    if (!isPlatformBrowser(this.platformId)) return;
     try {
       const entry = {
         type: 'login_attempt',

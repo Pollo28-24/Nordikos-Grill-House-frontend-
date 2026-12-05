@@ -244,7 +244,16 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
 
       expect(ordersService.isOnline()).toBeTrue();
       expect(apiSpy.rpcCreateOrderV1).toHaveBeenCalledTimes(1);
-      expect(apiSpy.updateOrderNote).toHaveBeenCalledOnceWith(777, 'Sin cebolla');
+      expect(apiSpy.rpcCreateOrderV1).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          p_nota_general: 'Sin cebolla',
+          p_numero_mesa: null,
+          p_direccion_entrega: null,
+          p_referencias: null,
+        })
+      );
+      expect(apiSpy.updateOrderNote).not.toHaveBeenCalled();
+      expect(apiSpy.insertTicket).not.toHaveBeenCalled();
       expect(dbSpy.markSynced).toHaveBeenCalledOnceWith(dto.client_request_id);
       expect(dbSpy.markFailed).not.toHaveBeenCalled();
       expect(toastSpy.show).not.toHaveBeenCalled();

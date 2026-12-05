@@ -126,3 +126,29 @@
   - `npx supabase db reset --yes`: **OK**.
   - `npx supabase test db`: **PASS** (`Files=5, Tests=86`).
   - `supabase_mcp:get_issues`: `0` errores críticos, `11` índices válidos.
+
+---
+
+## Paso 3 — Frontend Angular, Tipos TS, `config.jsonc` y Cierre Local `F0-M3b`
+
+- **Migración de cierre diferido (validada en local, pendiente en remoto post-deploy Vercel):**
+  - `supabase/migrations/20261205101500_f0_m3b_restringir_costo_sku_anon.sql`
+  - Rollback: `supabase/rollbacks/rollback_f0_m3b_restringir_costo_sku_anon.sql`
+  - **Motivo operativo:** Producción Vercel (`nordikos-grill-house-frontend`, commit `84bf3b8` en `main`) ejecutaba `.select('*, ...')` como `anon`. Empujar `REVOKE SELECT ON public.productos FROM anon` antes de desplegar `PUBLIC_PRODUCT_COLS` habría provocado `42501 permission denied` en `/menu`.
+  - **Orden de despliegue final:**
+    1. Mergear `feat/f0-saneamiento-y-seguridad` → `main` y esperar estado `READY` en Vercel.
+    2. Ejecutar `npx supabase db push --remote --yes` para aplicar `20261205101500_f0_m3b_restringir_costo_sku_anon.sql` sin downtime.
+- **Cambios en Angular + configuración:**
+  - `src/app/core/models/database.types.ts`: regenerado con nuevas tablas/columnas (`fecha_operativa`, `expira_en`, `clientes.updated_at`) y RPCs (`orders_create_v1` 7/11 args, `agregar_items_orden_v1`, `ajustar_cantidad_item_orden_v1`, `cancelar_item_orden_v1`).
+  - `src/app/core/api/products.api.ts`, `products.service.ts` y `modifiers.service.ts`: exportadas listas explícitas públicas sin `costo`/`sku` (`PUBLIC_PRODUCT_COLS`, `PUBLIC_VARIANT_COLS`, `PUBLIC_MODIFIER_COLS`) para `anon` y `getAllAdmin()` para staff autenticado; `hasHistoricalVariantUsage()` consulta ahora `order_items` y `order_request_items` en paralelo.
+  - `src/app/core/api/orders.api.ts`, `orders.service.ts`, `orders.repository.ts`, `order.model.ts`, `order-error.utils.ts`: eliminados `insertTicket` (con bug invertido) y `updateOrderNote` post-creación; edición de órdenes migrada 100% a `rpcAddItemsToOrderV1`, `rpcAdjustOrderItemQuantityV1` y `rpcCancelOrderItemV1`; `getOrdersQuery` ampliado a `limit = 200` por defecto.
+  - `src/app/pages/orders/new-order/cart/cart.ts` y `cart.html`: controles condicionales de `numero_mesa` (En mesa) y `direccion_entrega` / `referencias` (Delivery).
+  - `src/app/shared/components/navbar/navbar.ts`: `loadRequests('pending')`.
+  - `src/app/pages/orders/orders-by-service/orders-by-service.ts` y `src/app/auth/features/log-in/log-in.ts`: protección SSR (`isPlatformBrowser` / guard `window` & `localStorage`).
+  - `src/app/pages/sales-dashboard/sales-dashboard.ts`, `sales-dashboard.html`, `sales-kpis.ts`: rango inicial `'today'`, fechas calculadas explícitamente en `America/Mexico_City`, ingresos cobrados reales filtrando `estado_pago === 'pagado'`, y métrica separada de propinas y cuentas por cobrar (`estado_pago === 'pendiente'`).
+  - `supabase/config.jsonc`: `site_url = http://localhost:4200`, `additional_redirect_urls` (`http://localhost:4200/**`, `https://nordikos.vercel.app/**`), `minimum_password_length = 8`, `otp_expiry = 600`.
+- **Resultados Gate Final Completo:**
+  - `npx supabase db reset --yes`: **OK** (todas las migraciones F1..F2 + `F0-M1`..`F0-M5` + `F0-M3b` + `seed.sql`).
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=88`, `29` aserciones en `f0_saneamiento_y_seguridad.test.sql` incluyendo `42501` en `SELECT costo` para `anon`).
+  - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **113 / 113 SUCCESS**.
+  - Auditoría final en vivo (`dbltmjhhukhjrhyvurlo`): `0` descuadres en órdenes, `0` órdenes `cancelado+pagado`, `0` nulos FK servicio/pago, `0` cuentas desechables activas, `0` duplicados email, `0` `timestamp without time zone`, `0` FKs sin `ON DELETE`, `0` RLS sin `InitPlan`, `pg_cron` activo (`expirar-solicitudes-web`), `auth_leaked_password_protection` pendiente de habilitar en Auth Dashboard.

@@ -1,11 +1,34 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 
+export const PUBLIC_PRODUCT_COLS =
+  'id, categoria_id, nombre, descripcion, precio, price_type, descuento, embalaje, disponible, visible, orden, created_at, updated_at';
+export const PUBLIC_VARIANT_COLS =
+  'id, producto_id, nombre, precio, descuento, embalaje, disponible, created_at, updated_at';
+export const PUBLIC_MODIFIER_COLS =
+  'id, categoria_id, nombre, precio, descuento, visible, disponible, cantidad_maxima, created_at, updated_at';
+
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
   private readonly supabase = inject(SupabaseService).client;
 
   async getAll() {
+    return this.supabase
+      .from('productos')
+      .select(`
+        ${PUBLIC_PRODUCT_COLS},
+        producto_variantes(${PUBLIC_VARIANT_COLS}),
+        producto_fotos(*),
+        producto_modificadores(
+          modificador_id,
+          modificadores(${PUBLIC_MODIFIER_COLS}, modificador_categorias(*))
+        )
+      `)
+      .order('orden', { ascending: true })
+      .order('nombre', { ascending: true });
+  }
+
+  async getAllAdmin() {
     return this.supabase
       .from('productos')
       .select(`
@@ -103,15 +126,28 @@ export class ProductsApi {
   }
 
   async hasHistoricalVariantUsage(productId: string | number): Promise<boolean> {
-    const parsed = this.parsedId(productId);
-    const { count, error } = await this.supabase
-      .from('order_request_items')
-      .select('id', { count: 'exact', head: true })
-      .eq('producto_id', parsed)
-      .not('variante_id', 'is', null);
+    const parsed = Number(this.parsedId(productId));
+    if (!Number.isFinite(parsed)) return false;
 
-    if (error) throw error;
-    return (count ?? 0) > 0;
+    const [
+      { count: orderItemsCount, error: orderItemsError },
+      { count: requestItemsCount, error: requestItemsError },
+    ] = await Promise.all([
+      this.supabase
+        .from('order_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('producto_id', parsed)
+        .not('variante_id', 'is', null),
+      this.supabase
+        .from('order_request_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('producto_id', parsed)
+        .not('variante_id', 'is', null),
+    ]);
+
+    if (orderItemsError) throw orderItemsError;
+    if (requestItemsError) throw requestItemsError;
+    return ((orderItemsCount ?? 0) + (requestItemsCount ?? 0)) > 0;
   }
 
   private parsedId(id: string | number) {

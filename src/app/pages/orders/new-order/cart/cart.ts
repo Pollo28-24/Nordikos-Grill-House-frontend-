@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -64,6 +65,13 @@ export class NewOrderCart {
     tipo_servicio_id: this.fb.control<number | null>(null, { validators: [Validators.required] }),
     propina: this.fb.control<number>(0, { validators: [Validators.min(0)] }),
     nota_general: this.fb.control<string>(''),
+    numero_mesa: this.fb.control<string>(''),
+    direccion_entrega: this.fb.control<string>(''),
+    referencias: this.fb.control<string>(''),
+  });
+
+  selectedServiceTypeId = toSignal(this.form.controls.tipo_servicio_id.valueChanges, {
+    initialValue: this.form.controls.tipo_servicio_id.value,
   });
 
   constructor() {
@@ -87,6 +95,9 @@ export class NewOrderCart {
           tipo_servicio_id: order.tipo_servicio_id,
           propina: order.propina || 0,
           nota_general: order.nota_general || '',
+          numero_mesa: order.numero_mesa || '',
+          direccion_entrega: order.direccion_entrega || '',
+          referencias: order.referencias || '',
         });
         this.propina.set(order.propina || 0);
       }
@@ -244,13 +255,21 @@ export class NewOrderCart {
   }
 
   async createNewOrder() {
+    const tipoServicioId = Number(this.form.value.tipo_servicio_id);
+    const numeroMesa = tipoServicioId === 1 ? (this.form.value.numero_mesa?.trim() || null) : null;
+    const direccionEntrega = tipoServicioId === 3 ? (this.form.value.direccion_entrega?.trim() || null) : null;
+    const referencias = tipoServicioId === 3 ? (this.form.value.referencias?.trim() || null) : null;
+
     const dto: OrderCreateDto = {
       cliente_id: this.form.value.cliente_id || null,
       metodo_pago_id: Number(this.form.value.metodo_pago_id || 1),
-      tipo_servicio_id: Number(this.form.value.tipo_servicio_id),
+      tipo_servicio_id: tipoServicioId,
       turno_id: null,
       propina: 0,
       nota_general: this.form.value.nota_general || null,
+      numero_mesa: numeroMesa,
+      direccion_entrega: direccionEntrega,
+      referencias,
       items: this.cart(),
       client_request_id: crypto.randomUUID(),
     };

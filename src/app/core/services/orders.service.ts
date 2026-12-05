@@ -115,6 +115,7 @@ export class OrdersService {
       fecha_creacion: o.fecha_creacion,
       fecha_cierre: o.fecha_cierre,
       total: o.total,
+      propina: Number(o.propina || 0),
       estado_pedido: o.estado_pedido,
       estado_pago: o.estado_pago,
       metodo_pago_id: o.metodo_pago_id,
@@ -141,17 +142,6 @@ export class OrdersService {
           if (res?.status === 'success' || res?.status === 'conflict') { 
             await this.db.markSynced(dto.client_request_id); 
             this.lastOrder.set({ order_id: res.order_id, total: res.total }); 
-            
-            try {
-              await this.api.insertTicket({
-                order_id: res.order_id,
-                tipo: dto.tipo_servicio_id === 1 ? 'ticket_llevar' : 'ticket_cocina',
-                impreso: false
-              });
-            } catch (te: any) {
-              this.logger.error('Error creating ticket', te, 'OrdersService');
-            }
-            
             return res; 
           } 
 
@@ -173,55 +163,40 @@ export class OrdersService {
   }
 
   async addItemsToOrder(orderId: number, items: any[], nota_general: string | null, propina: number) {
-    const itemInsertPromises = items.map(async (item) => {
-      const { data: newItem, error: itemError } = await this.api.insertOrderItem({
-        order_id: orderId,
-        producto_id: item.producto_id,
-        variante_id: item.variante_id ?? null,
-        nombre_producto: item.nombre_producto,
-        cantidad: item.cantidad,
-        nota: item.nota,
-        precio_unitario: item.precio_unitario,
-        total: item.total,
-        estado: 'activo'
-      });
-      if (itemError) throw itemError;
-      return { dbId: newItem.id, modificadores: item.modificadores || [] };
-    });
-
-    const insertedItems = await Promise.all(itemInsertPromises);
-
-    const modsToInsert: any[] = [];
-    for (const { dbId, modificadores } of insertedItems) {
-      if (modificadores.length > 0) {
-        modificadores.forEach((m: any) => {
-          const rawModId = m?.modificador_id ?? m?.id ?? null;
-          const parsedModId = rawModId !== null && rawModId !== '' && Number.isFinite(Number(rawModId))
+    const sanitizedItems = (items || []).map((item) => ({
+      producto_id: item.producto_id ?? null,
+      variante_id: item.variante_id ?? null,
+      nombre_producto: item.nombre_producto,
+      cantidad: item.cantidad,
+      nota: item.nota ?? null,
+      modificadores: (item.modificadores || []).map((m: any) => {
+        const rawModId = m?.modificador_id ?? m?.id ?? null;
+        const parsedModId =
+          rawModId !== null && rawModId !== '' && Number.isFinite(Number(rawModId))
             ? Number(rawModId)
             : null;
-          const parsedQty = Number(m?.cantidad);
-          modsToInsert.push({
-            order_item_id: dbId,
-            modificador_id: parsedModId,
-            nombre_modificador: m.nombre_modificador,
-            cantidad: Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1,
-            precio_unitario: m.precio_unitario || 0
-          });
-        });
-      }
-    }
-
-    if (modsToInsert.length > 0) {
-      await this.api.insertOrderItemModifiers(modsToInsert);
-    }
+        const parsedQty = Number(m?.cantidad);
+        return {
+          modificador_id: parsedModId,
+          nombre_modificador: m.nombre_modificador,
+          cantidad: Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1,
+        };
+      }),
+    }));
 
     const sanitizedPropina = Number.isFinite(Number(propina)) && Number(propina) > 0 ? Number(propina) : 0;
-    const { data: activeItems, error: fetchError } = await this.api.getActiveOrderItems(orderId);
-    if (fetchError) throw fetchError;
+    const { data, error } = await this.api.rpcAddItemsToOrderV1({
+      p_order_id: orderId,
+      p_items: sanitizedItems,
+      p_nota_general: nota_general,
+      p_propina: sanitizedPropina,
+    });
 
-    const activeItemsTotal = (activeItems || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
-    const newTotal = activeItemsTotal + sanitizedPropina;
-    await this.api.updateOrderTotalAndNote(orderId, newTotal, nota_general, sanitizedPropina);
+    if (error) throw error;
+    const res = data as { status?: string; error_code?: string; message?: string } | null;
+    if (res && res.status !== 'success') {
+      throw new Error(translateOrderCreateError(res.error_code, res.message));
+    }
   }
 
   async syncQueue() {
@@ -264,31 +239,35 @@ export class OrdersService {
       : `la orden sin conexión (ref. ${shortRef})`;
   }
 
-  async cancelItemFromOrder(orderId: number, itemId: number, propina: number) {
-    const { error: cancelError } = await this.api.cancelOrderItem(itemId);
-    if (cancelError) throw cancelError;
-
-    const { data: activeItems, error: fetchError } = await this.api.getActiveOrderItems(orderId);
-    if (fetchError) throw fetchError;
-
-    const newItemsTotal = (activeItems || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
-    const newTotal = newItemsTotal + propina;
-
-    const { error: updateTotalError } = await this.api.updateOrderTotal(orderId, newTotal);
-    if (updateTotalError) throw updateTotalError;
+  async cancelItemFromOrder(orderId: number, itemId: number, _propina: number) {
+    const { data, error } = await this.api.rpcCancelOrderItemV1({
+      p_order_id: orderId,
+      p_item_id: itemId,
+      p_motivo: null,
+    });
+    if (error) throw error;
+    const res = data as { status?: string; error_code?: string; message?: string } | null;
+    if (res && res.status !== 'success') {
+      throw new Error(translateOrderCreateError(res.error_code, res.message));
+    }
   }
 
   private async sendToServer(dto: OrderCreateDto) {
-    const { data, error } = await this.api.rpcCreateOrderV1({ 
-      p_client_request_id: dto.client_request_id, p_cliente_id: dto.cliente_id ?? null, p_items: dto.items, 
-      p_metodo_pago_id: dto.metodo_pago_id, p_propina: dto.propina ?? 0, p_tipo_servicio_id: dto.tipo_servicio_id, 
-      p_turno_id: dto.turno_id ?? null 
-    }); 
+    const { data, error } = await this.api.rpcCreateOrderV1({
+      p_client_request_id: dto.client_request_id,
+      p_cliente_id: dto.cliente_id ?? null,
+      p_items: dto.items,
+      p_metodo_pago_id: dto.metodo_pago_id,
+      p_propina: dto.propina ?? 0,
+      p_tipo_servicio_id: dto.tipo_servicio_id,
+      p_turno_id: dto.turno_id ?? null,
+      p_nota_general: dto.nota_general ?? null,
+      p_numero_mesa: dto.numero_mesa ?? null,
+      p_direccion_entrega: dto.direccion_entrega ?? null,
+      p_referencias: dto.referencias ?? null,
+    });
     if (error) throw error;
-    if (data?.status === 'success' && dto.nota_general) {
-      await this.api.updateOrderNote(data.order_id, dto.nota_general);
-    }
-    return data; 
+    return data;
   }
 
   // ==========================================

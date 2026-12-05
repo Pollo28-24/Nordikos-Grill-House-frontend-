@@ -11,6 +11,26 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'La propina no puede ser negativa. Verifica el monto ingresado.',
   IDEMPOTENCY_CONFLICT:
     'Esta orden ya fue registrada previamente en el sistema.',
+  MODIFIER_GROUP_REQUIRED:
+    'Falta seleccionar una opción en un grupo de modificadores obligatorio.',
+  MODIFIER_MIN_NOT_MET:
+    'No se cumplió el mínimo requerido de opciones en un grupo de modificadores.',
+  MODIFIER_RADIO_EXCEEDED:
+    'Solo puedes elegir una opción en grupos de selección única.',
+  MODIFIER_MAX_EXCEEDED:
+    'La cantidad de modificadores seleccionados excede el máximo permitido.',
+  MODIFIER_NOT_AVAILABLE:
+    'Uno de los modificadores seleccionados no está disponible o no pertenece al producto.',
+  INVALID_QUANTITY:
+    'La cantidad ingresada no es válida.',
+  EMPTY_ORDER:
+    'La orden debe contener al menos un producto.',
+  CLIENT_NOT_FOUND:
+    'El cliente seleccionado no existe.',
+  ORDER_ALREADY_PAID:
+    'La orden ya fue cobrada; solicita apoyo de gerencia para modificarla.',
+  ORDER_CANCELLED:
+    'No se pueden modificar órdenes canceladas.',
 };
 
 /** Traduce un `error_code` del RPC `orders_create_v1` a un mensaje claro en español para el cajero. */
