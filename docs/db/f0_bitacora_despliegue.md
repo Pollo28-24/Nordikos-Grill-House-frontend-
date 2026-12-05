@@ -182,3 +182,26 @@
   - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **PASS** (`115 / 115 SUCCESS`).
   - **Despliegue selectivo remoto:** `npx supabase db push --remote --yes` aplicó `20261205101000_f0_m6_cierre_validaciones_rpcs_y_concurrencia.sql` sobre `dbltmjhhukhjrhyvurlo` reteniendo `20261205101500_f0_m3b_restringir_costo_sku_anon.sql` en local hasta confirmar `READY` de Vercel en `main`.
   - `supabase_mcp:get_issues`: `0` issues críticos; solo advertencias esperadas `0028`/`0029` (`SECURITY DEFINER` RPCs públicas/staff) y `auth_leaked_password_protection` pendiente en Auth Dashboard.
+
+---
+
+### Paso 5 — Cierre de Fase 0 en producción: merge PR #3, limpieza de tickets, `F0-M3b` y fix de `CategoriesApi` (`2026-12-05`)
+
+- **Merge y deploy inicial de PR #3 (`feat/f0-saneamiento-y-seguridad` -> `main`)**:
+  - Commit de merge: `c63c6a4421dec9a02539add8f58d4f28c21f0d0a`.
+  - Deployment de Producción en Vercel: `dpl_7i1FdMNyad83dzpJrzXvgZHsdPos` (`READY`) en `https://nordikos-grill-house-frontend.vercel.app`.
+- **Respaldo previo y limpieza de tickets duplicados (`#1300..#1317`)**:
+  - Respaldo fresco generado: `backups/20261205_post_vercel_pre_cleanup.sql` (`1,096,528` bytes, `npx supabase db dump --remote --data-only`).
+  - Pre-verificación en BD remota: `max_order_id = 1317`, `max_ticket_id = 1282`, `0` órdenes posteriores a `#1317`, `18` tickets duplicados/invertidos en `#1300..#1317`.
+  - `DELETE` ejecutado sobre los `18` tickets invertidos (`1248, 1250, 1252, 1254, 1256, 1258, 1260, 1261, 1264, 1266, 1268, 1270, 1272, 1274, 1276, 1277, 1280, 1282`). Post-verificación: `18` tickets en `#1300..#1317`, `0` invertidos y `0` órdenes duplicadas globales.
+- **Despliegue de `F0-M3b` y verificación de privilegios**:
+  - Migración `20261205101500_f0_m3b_restringir_costo_sku_anon.sql` aplicada en remoto (`local === remote` en las 23 migraciones).
+  - Privilegios verificados para `anon`: sin `SELECT` a nivel de tabla ni sobre `costo`/`sku` en `productos`, `producto_variantes` y `modificadores`; lectura permitida en columnas públicas.
+- **Hotfix detectado en verificación en vivo de `/menu` como `anon`**:
+  - Tras aplicar `F0-M3b`, `GET /rest/v1/categorias?select=*,productos(count)` devolvió HTTP `401` (`42501 permission denied for table productos`) porque PostgREST exige `SELECT` de tabla para resolver `productos(count)`.
+  - Corrección aplicada en [`src/app/core/api/categories.api.ts`](../src/app/core/api/categories.api.ts) (`getAll()` sin embed para `anon` y `getAllAdmin()` con `productos(count)` para personal autenticado), [`src/app/core/services/categories.service.ts`](../src/app/core/services/categories.service.ts) (selección reactiva según sesión vía `AuthService`) y [`src/app/core/services/categories.service.spec.ts`](../src/app/core/services/categories.service.spec.ts) (`4` pruebas unitarias nuevas).
+- **Verificación de cierre**:
+  - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: `119 SUCCESS` (`0 FAILED`).
+  - `supabase_mcp:get_issues`: `0` issues críticos (solo advertencias esperadas `0028`/`0029` y `auth_leaked_password_protection`).
+  - Verificación en vivo pendiente de reconfirmar sobre `https://nordikos-grill-house-frontend.vercel.app/menu` tras despliegue del commit de cierre en `main`.
+- **Estado de cierre**: **Fase 0 completada. Detenido antes de Fase 1.** Recordatorio operativo vigente: `SEC-02` (RLS granular de `orders`/`order_items` por rol) queda como primera tarea de Fase 1; no crear cuentas `mesero` ni `cocinero` en remoto hasta cerrarlo.

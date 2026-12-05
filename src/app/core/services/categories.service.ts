@@ -9,6 +9,7 @@ import { ProductsService } from './products.service';
 import { LoggerService } from './logger.service';
 import { CategoriesApi } from '@core/api/categories.api';
 import { Category } from '@core/models/category.model';
+import { AuthService } from '@auth/data-access/auth.services';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { SupabaseStorageService } from '@core/services/supabase-storage.service';
 
@@ -17,6 +18,7 @@ import { SupabaseStorageService } from '@core/services/supabase-storage.service'
 })
 export class CategoriesService { // Actúa como el STATE / FACADE
   private readonly api = inject(CategoriesApi);
+  private readonly authService = inject(AuthService, { optional: true });
   private readonly supabase = inject(SupabaseService).client; // temporalmente para queries cross-domain
   private readonly supabaseStorage = inject(SupabaseStorageService);
   private readonly toastService = inject(ToastService);
@@ -24,11 +26,43 @@ export class CategoriesService { // Actúa como el STATE / FACADE
   private readonly platformId = inject(PLATFORM_ID);
   private readonly logger = inject(LoggerService);
 
+  private resolveAuthScopeKey(): string {
+    const isAuth =
+      typeof this.authService?.isAuthenticated === 'function'
+        ? this.authService.isAuthenticated() === true
+        : false;
+    if (!isAuth) return 'anon';
+    const userId =
+      typeof this.authService?.user === 'function'
+        ? this.authService.user()?.id ?? 'authenticated'
+        : 'authenticated';
+    return `user:${userId}`;
+  }
+
   private readonly categoriesResource = resource({
-    loader: async () => {
+    params: () => this.resolveAuthScopeKey(),
+    loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
       try {
-        const { data, error } = await this.api.getAll();
+        let isAuthenticated = authScopeKey !== 'anon';
+        if (!isAuthenticated) {
+          const authStateSettled =
+            typeof this.authService?.isAuthenticated === 'function' &&
+            this.authService.isAuthenticated() !== null;
+          if (!authStateSettled && typeof this.supabase?.auth?.getSession === 'function') {
+            try {
+              const sessionRes = await this.supabase.auth.getSession();
+              isAuthenticated = Boolean(sessionRes?.data?.session?.user);
+            } catch {
+              isAuthenticated = false;
+            }
+          }
+        }
+
+        const { data, error } =
+          isAuthenticated && typeof this.api.getAllAdmin === 'function'
+            ? await this.api.getAllAdmin()
+            : await this.api.getAll();
 
         if (error) {
           this.logger.error('Error loading categories', error, 'CategoriesService');

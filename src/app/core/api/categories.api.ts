@@ -6,7 +6,17 @@ import { Category } from '@core/models/category.model';
 export class CategoriesApi {
   private readonly supabase = inject(SupabaseService).client;
 
+  /** Consulta pública sin embeds a `productos` (F0-M3b restringe SELECT tabla a anon). */
   async getAll() {
+    return this.supabase
+      .from('categorias')
+      .select('*')
+      .order('orden', { ascending: true })
+      .order('nombre', { ascending: true });
+  }
+
+  /** Consulta administrativa con conteo de productos para personal autenticado. */
+  async getAllAdmin() {
     return this.supabase
       .from('categorias')
       .select('*, productos(count)')
