@@ -61,3 +61,20 @@
   - `npx supabase test db`: **PASS** (`Files=5, Tests=64`, incluye `f0_saneamiento_y_seguridad.test.sql` con 5 aserciones).
   - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **110 / 110 SUCCESS**.
   - `supabase_mcp:get_issues`: `0` errores críticos; `0` descuadres, `0` nulos FK, `0` duplicados email, `0` placeholders en Storage.
+
+---
+
+## Paso 2.1 — `F0-M2` (`20261205091500_f0_m2_ddl_timestamptz_fks_y_checks.sql`)
+
+- **Rollback:** `supabase/rollbacks/rollback_f0_m2_ddl_timestamptz_fks_y_checks.sql`
+- **Cambios ejecutados en `dbltmjhhukhjrhyvurlo`:**
+  1. Convertidas `16` columnas `timestamp without time zone` → `timestamptz` (UTC) en `categorias`, `productos`, `producto_variantes`, `modificador_categorias`, `modificadores`, `producto_modificadores`, `clientes`, `metodos_pago` y `tickets`.
+  2. Añadido `clientes.updated_at timestamptz NOT NULL DEFAULT now()` + trigger `trg_updated_at_clientes`.
+  3. Añadida columna generada `orders.fecha_operativa date` (`America/Mexico_City`) + índice único parcial `uq_orders_fecha_operativa_numero` (`WHERE numero_orden IS NOT NULL`).
+  4. Añadida columna `order_requests.expira_en timestamptz NOT NULL DEFAULT (now() + interval '2 hours')`.
+  5. Normalizadas las `7` FKs huérfanas (`confdeltype = 'a'`): `ON DELETE RESTRICT` (`productos.categoria_id`, `modificadores.categoria_id`, `orders.metodo_pago_id`, `orders.tipo_servicio_id`), `ON DELETE SET NULL` (`orders.cliente_id`, `orders.turno_id`), `ON DELETE CASCADE` (`tickets.order_id`).
+  6. Añadidos `9` `CHECK` constraints de dominio (`chk_productos_montos_no_negativos`, `chk_producto_variantes_montos_no_negativos`, `chk_modificadores_montos_y_max`, `chk_modificador_categorias_rango_selecciones`, `chk_orders_total_no_negativo`, `chk_order_items_valores_validos`, `chk_order_item_modificadores_valores_validos`, `chk_order_requests_total_no_negativo`, `chk_order_request_items_valores_validos`).
+- **Resultados del Gate `F0-M2`:**
+  - `npx supabase db reset --yes`: **OK**.
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=70`, incluye `6` nuevas aserciones DDL/CHECK/unique en `f0_saneamiento_y_seguridad.test.sql`).
+  - `supabase_mcp:get_issues`: `0` errores críticos; `0` columnas `timestamp without time zone`; `0` FKs con `confdeltype = 'a'`.
