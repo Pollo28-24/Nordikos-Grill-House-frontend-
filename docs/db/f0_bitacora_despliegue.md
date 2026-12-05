@@ -111,3 +111,18 @@
   - `npx supabase db reset --yes`: **OK**.
   - `npx supabase test db`: **PASS** (`Files=5, Tests=83`, incluye `7` nuevas aserciones de modificadores, ausencia de huecos en `order_daily_counter` y RPCs atómicas en `f0_saneamiento_y_seguridad.test.sql`).
   - `supabase_mcp:get_issues`: `0` errores críticos; todas las funciones nuevas con `search_path = ''`.
+
+---
+
+## Paso 2.4 — `F0-M5` (`20261205100000_f0_m5_extensiones_indices_y_rls_initplan.sql`)
+
+- **Rollback:** `supabase/rollbacks/rollback_f0_m5_extensiones_indices_y_rls_initplan.sql`
+- **Cambios ejecutados en `dbltmjhhukhjrhyvurlo`:**
+  1. Instaladas extensiones `pg_trgm` y `unaccent` en esquema `extensions`, y activada/programada `pg_cron` (`jobid = 1`, `'expirar-solicitudes-web'` cada `*/15 * * * *` → `SELECT privado.expirar_solicitudes_web_vencidas()`, `active = true`).
+  2. Creados los `11` índices de alto impacto (`idx_orders_fecha_creacion_desc`, `idx_orders_activos_operacion`, `idx_order_requests_pendientes`, `idx_order_requests_created_at_desc`, `idx_tickets_pendientes_impresion`, `idx_productos_catalogo_orden`, `idx_categorias_catalogo_orden`, `idx_order_items_order_activos`, `idx_clientes_nombre_asc`, `idx_clientes_busqueda_trgm`, `idx_productos_nombre_trgm`), retirando `idx_order_requests_estado_created`.
+  3. Envolvimiento `InitPlan` `(SELECT privado.*)` aplicado en `100%` de políticas RLS (`unwrapped_public_policies = 0`, `unwrapped_storage_policies = 0`).
+- **Telemetría y Gate `F0-M5`:**
+  - `EXPLAIN (ANALYZE, BUFFERS)` de `SELECT id, numero_orden, fecha_creacion, total FROM public.orders ORDER BY fecha_creacion DESC LIMIT 100`: **`Index Scan using idx_orders_fecha_creacion_desc`**, `Actual Total Time: 2.57 ms`, `Execution Time: 3.262 ms` (`35` Shared Hit Blocks + `2` Read Blocks).
+  - `npx supabase db reset --yes`: **OK**.
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=86`).
+  - `supabase_mcp:get_issues`: `0` errores críticos, `11` índices válidos.

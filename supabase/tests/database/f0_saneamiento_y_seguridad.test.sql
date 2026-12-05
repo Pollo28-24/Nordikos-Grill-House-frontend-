@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(24);
+SELECT plan(27);
 
 -- F0-M1.1: Cero cuentas desechables activas o con rol <> 'pendiente'
 SELECT is(
@@ -379,6 +379,55 @@ SELECT is(
   'F0-M4: agregar -> ajustar -> cancelar recalculan orders.total atómicamente (155 + 10 propina = 165)'
 );
 RESET ROLE;
+
+-- F0-M5.25: Extensiones pg_trgm y unaccent instaladas en esquema extensions
+SELECT ok(
+  EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')
+  AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'unaccent'),
+  'F0-M5: extensiones pg_trgm y unaccent instaladas'
+);
+
+-- F0-M5.26: Todos los 11 índices de rendimiento creados en F0-M5 existen y son válidos
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_index i ON i.indexrelid = c.oid
+    WHERE n.nspname = 'public'
+      AND i.indisvalid = true
+      AND c.relname IN (
+        'idx_orders_fecha_creacion_desc',
+        'idx_orders_activos_operacion',
+        'idx_order_requests_pendientes',
+        'idx_order_requests_created_at_desc',
+        'idx_tickets_pendientes_impresion',
+        'idx_productos_catalogo_orden',
+        'idx_categorias_catalogo_orden',
+        'idx_order_items_order_activos',
+        'idx_clientes_nombre_asc',
+        'idx_clientes_busqueda_trgm',
+        'idx_productos_nombre_trgm'
+      )
+  ),
+  11,
+  'F0-M5: los 11 índices de alto impacto existen y son válidos'
+);
+
+-- F0-M5.27: Cero políticas RLS en public sin envolver privado.* en subconsulta InitPlan
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND (
+        COALESCE(qual, '') ~ '(?<!SELECT )privado\.(es_staff_activo|tiene_rol)\('
+        OR COALESCE(with_check, '') ~ '(?<!SELECT )privado\.(es_staff_activo|tiene_rol)\('
+      )
+  ),
+  0,
+  'F0-M5: todas las políticas RLS de public usan InitPlan (SELECT privado.*)'
+);
 
 SELECT * FROM finish();
 ROLLBACK;
