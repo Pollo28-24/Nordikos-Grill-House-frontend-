@@ -230,11 +230,12 @@ export class OrderDetail implements OnInit {
     if (!id) return;
 
     try {
-      await this.ordersService.updateOrderStatus(id, 'confirmado', null);
+      const { error } = await this.ordersService.updateOrderStatus(id, 'confirmado', null);
+      if (error) throw error;
       await this.loadOrder(String(id));
       this.feedback.showSuccess('Comanda confirmada con éxito');
     } catch (err: any) {
-      this.feedback.showError('Error al confirmar comanda');
+      this.feedback.showError(err?.message || 'Error al confirmar comanda');
     }
   }
 
@@ -247,7 +248,8 @@ export class OrderDetail implements OnInit {
       message: 'La comanda pasará a estado entregado y registrará su hora de cierre.',
       confirmText: 'Sí, marcar entregado',
       action: async () => {
-        await this.ordersService.updateOrderStatus(id, 'entregado', new Date().toISOString());
+        const { error } = await this.ordersService.updateOrderStatus(id, 'entregado', new Date().toISOString());
+        if (error) throw error;
         await this.loadOrder(String(id));
       },
       successMsg: 'Comanda marcada como entregada',
@@ -267,7 +269,8 @@ export class OrderDetail implements OnInit {
       confirmText: 'Cobro recibido',
       cancelText: 'Cancelar',
       action: async () => {
-        await this.ordersService.updatePaymentStatus(id, 'pagado');
+        const { error } = await this.ordersService.updatePaymentStatus(id, 'pagado');
+        if (error) throw error;
         await this.loadOrder(String(id));
       },
       successMsg: 'Pago registrado con éxito',

@@ -161,7 +161,7 @@ export class OrdersRepository {
   }
 
   /**
-   * Persiste la anulación de la comanda completa con motivo tipado.
+   * Persiste la anulación de la comanda completa mediante RPC atómica con validación de rol.
    */
   async persistOrderCancellation(
     orderId: number,
@@ -169,19 +169,16 @@ export class OrdersRepository {
     commandId: string
   ): Promise<RepositoryExecutionResult<{ orderId: number }>> {
     return this.executeWithRetry(async () => {
-      const { order } = await this.api.getOrderById(orderId);
-      const currentNote = order?.nota_general || '';
-
-      const { error } = await this.api.cancelOrder(orderId, currentNote, reason);
+      const { error } = await this.api.cancelOrder(orderId, reason);
       if (error) throw error;
 
-      this.logger.info('Comanda cancelada en Supabase', { orderId, reason, commandId }, 'OrdersRepository');
+      this.logger.info('Comanda cancelada vía RPC en Supabase', { orderId, reason, commandId }, 'OrdersRepository');
       return { orderId };
     }, commandId);
   }
 
   /**
-   * Persiste el registro de cobro/pago de la comanda.
+   * Persiste el registro de cobro/pago de la comanda calculando total en servidor vía RPC.
    */
   async persistPaymentRegistration(
     orderId: number,
@@ -191,18 +188,12 @@ export class OrdersRepository {
     commandId: string
   ): Promise<RepositoryExecutionResult<{ orderId: number; total: number }>> {
     return this.executeWithRetry(async () => {
-      const { error: payError } = await this.api.updatePaymentStatus(orderId, 'pagado');
-      if (payError) throw payError;
+      const { data, error } = await this.api.registerPayment(orderId, paymentMethodId, propina);
+      if (error) throw error;
 
-      const { error: orderError } = await this.supabase
-        .from('orders')
-        .update({ metodo_pago_id: paymentMethodId, propina, total })
-        .eq('id', orderId);
-
-      if (orderError) throw orderError;
-
-      this.logger.info('Pago de comanda registrado con éxito', { orderId, paymentMethodId, propina, total, commandId }, 'OrdersRepository');
-      return { orderId, total };
+      const authoritativeTotal = Number(data?.['total'] ?? total);
+      this.logger.info('Pago de comanda registrado vía RPC', { orderId, paymentMethodId, propina, total: authoritativeTotal, commandId }, 'OrdersRepository');
+      return { orderId, total: authoritativeTotal };
     }, commandId);
   }
 
