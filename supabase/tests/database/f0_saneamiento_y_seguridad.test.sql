@@ -1,14 +1,14 @@
 -- ======================================================================================
 -- pgTAP TEST SUITE: Fase 0 — Saneamiento, Integridad, Seguridad Base y RPCs Atómicas
 -- Archivo: supabase/tests/database/f0_saneamiento_y_seguridad.test.sql
--- Crecimiento incremental por migración (F0-M1 -> F0-M5).
+-- Crecimiento incremental por migración (F0-M1 -> F0-M5 + F0-M3b).
 -- ======================================================================================
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(11);
+SELECT plan(17);
 
 -- F0-M1.1: Cero cuentas desechables activas o con rol <> 'pendiente'
 SELECT is(
@@ -148,6 +148,86 @@ SELECT throws_ok(
   '23514',
   NULL,
   'F0-M2: chk_modificador_categorias_rango_selecciones rechaza min_selections > max_selections'
+);
+
+-- F0-M3.12: Cero privilegios TRUNCATE, TRIGGER, REFERENCES para anon/authenticated en public
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND grantee IN ('anon', 'authenticated')
+      AND privilege_type IN ('TRUNCATE', 'TRIGGER', 'REFERENCES')
+  ),
+  0,
+  'F0-M3: anon y authenticated sin privilegios TRUNCATE/TRIGGER/REFERENCES en public'
+);
+
+-- F0-M3.13: authenticated no puede ejecutar get_next_order_number ni mutar order_daily_counter directamente
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.get_next_order_number()', 'EXECUTE')
+  AND NOT EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND table_name = 'order_daily_counter'
+      AND grantee IN ('anon', 'authenticated')
+      AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE')
+  ),
+  'F0-M3: order_daily_counter y get_next_order_number() blindados frente a llamadas directas'
+);
+
+-- F0-M3.14: anon NO ve variantes, fotos ni vínculos de productos ocultos (visible = false, id=104)
+INSERT INTO public.producto_variantes (id, producto_id, nombre, precio, costo, descuento, disponible)
+OVERRIDING SYSTEM VALUE
+VALUES (299, 104, 'Variante Oculta Test', 50, 0, 0, true);
+INSERT INTO public.producto_fotos (producto_id, url)
+VALUES (104, 'https://example.com/oculta.webp');
+INSERT INTO public.producto_modificadores (producto_id, modificador_id, cantidad_maxima)
+VALUES (104, 3, 1);
+
+SET LOCAL ROLE anon;
+SELECT is(
+  (
+    (SELECT count(*)::int FROM public.producto_variantes WHERE producto_id = 104)
+    + (SELECT count(*)::int FROM public.producto_fotos WHERE producto_id = 104)
+    + (SELECT count(*)::int FROM public.producto_modificadores WHERE producto_id = 104)
+  ),
+  0,
+  'F0-M3: anon no recibe variantes, fotos ni modificadores de productos con visible = false'
+);
+RESET ROLE;
+
+-- F0-M3.15: registros_auditoria es append-only incluso para el dueño (UPDATE prohibido 42501)
+INSERT INTO public.registros_auditoria (tabla, registro_id, accion, datos_nuevos)
+VALUES ('test_append_only', '1', 'INSERT', '{"test":true}'::jsonb);
+
+SELECT throws_ok(
+  $sql$UPDATE public.registros_auditoria SET accion = 'DELETE' WHERE tabla = 'test_append_only';$sql$,
+  '42501',
+  NULL,
+  'F0-M3: registros_auditoria rechaza UPDATE con 42501 (append-only real)'
+);
+
+-- F0-M3.16: eventos_pedido rechaza DELETE directo con 42501 mientras exista la orden padre
+INSERT INTO public.eventos_pedido (order_id, tipo_evento, estado_nuevo)
+VALUES (1, 'test_append_only', 'confirmado');
+
+SELECT throws_ok(
+  $sql$DELETE FROM public.eventos_pedido WHERE order_id = 1 AND tipo_evento = 'test_append_only';$sql$,
+  '42501',
+  NULL,
+  'F0-M3: eventos_pedido rechaza DELETE directo con 42501 (append-only real)'
+);
+
+-- F0-M3.17: Bucket imagenes configurado con 5 MB y MIME types seguros de imagen
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id = 'imagenes'
+      AND file_size_limit = 5242880
+      AND allowed_mime_types @> ARRAY['image/webp', 'image/jpeg', 'image/png', 'image/avif']
+  ),
+  'F0-M3: bucket imagenes limita uploads a 5 MB y formatos de imagen válidos'
 );
 
 SELECT * FROM finish();

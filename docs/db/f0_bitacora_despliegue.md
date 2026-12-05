@@ -78,3 +78,20 @@
   - `npx supabase db reset --yes`: **OK**.
   - `npx supabase test db`: **PASS** (`Files=5, Tests=70`, incluye `6` nuevas aserciones DDL/CHECK/unique en `f0_saneamiento_y_seguridad.test.sql`).
   - `supabase_mcp:get_issues`: `0` errores críticos; `0` columnas `timestamp without time zone`; `0` FKs con `confdeltype = 'a'`.
+
+---
+
+## Paso 2.2 — `F0-M3` (`20261205093000_f0_m3_seguridad_grants_append_only_y_storage.sql`)
+
+- **Rollback:** `supabase/rollbacks/rollback_f0_m3_seguridad_grants_append_only_y_storage.sql`
+- **Nota operativa de despliegue sin corte:** El Bloque 3 (`REVOKE SELECT` sobre columnas `costo`/`sku` para `anon`) queda separado en `F0-M3b` para aplicarse en remoto inmediatamente después de desplegar las listas explícitas de columnas en Vercel (`main`), evitando `42501` en `/menu`.
+- **Cambios ejecutados en `dbltmjhhukhjrhyvurlo`:**
+  1. Revocados `TRUNCATE, TRIGGER, REFERENCES` de `PUBLIC`, `anon` y `authenticated` en todas las tablas de `public`, más `ALTER DEFAULT PRIVILEGES` endurecido.
+  2. Blindaje de `order_daily_counter` (revocados `INSERT, UPDATE, DELETE` directos y políticas de escritura) y `SECURITY DEFINER` con `search_path = ''` + `REVOKE EXECUTE` para clientes en `get_next_order_number()`, `set_numero_orden_diario()`, `confirmar_orden_al_agregar_item()`, `set_updated_at()` y `generate_request_code()`.
+  3. Políticas `anon_read_producto_variantes`, `anon_read_producto_fotos` y `anon_read_producto_modificadores` restringidas a productos padre con `visible = true`.
+  4. Inmutabilidad real *append-only* mediante trigger `privado.bloquear_mutacion_append_only()` (`BEFORE UPDATE OR DELETE`, `42501`) en `public.registros_auditoria` y `public.eventos_pedido`, y auditoría extendida a `costo`, `modificador_categorias` y `order_items`.
+  5. Bucket público `imagenes` configurado con límite de `5 MB` (`5242880` bytes) y `allowed_mime_types` (`image/webp`, `image/jpeg`, `image/png`, `image/avif`).
+- **Resultados del Gate `F0-M3`:**
+  - `npx supabase db reset --yes`: **OK**.
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=76`, incluye `6` nuevas aserciones de privilegios, append-only y Storage en `f0_saneamiento_y_seguridad.test.sql`).
+  - `supabase_mcp:get_issues`: `0` errores críticos; `0` privilegios peligrosos `anon/authenticated`; `2` triggers append-only activos.
