@@ -95,3 +95,19 @@
   - `npx supabase db reset --yes`: **OK**.
   - `npx supabase test db`: **PASS** (`Files=5, Tests=76`, incluye `6` nuevas aserciones de privilegios, append-only y Storage en `f0_saneamiento_y_seguridad.test.sql`).
   - `supabase_mcp:get_issues`: `0` errores críticos; `0` privilegios peligrosos `anon/authenticated`; `2` triggers append-only activos.
+
+---
+
+## Paso 2.3 — `F0-M4` (`20261205094500_f0_m4_rpcs_atomicas_modificadores_y_recalculo.sql`)
+
+- **Rollback:** `supabase/rollbacks/rollback_f0_m4_rpcs_atomicas_modificadores_y_recalculo.sql`
+- **Cambios ejecutados en `dbltmjhhukhjrhyvurlo`:**
+  1. Creado motor central `privado.validar_modificadores_item(p_producto_id, p_modificadores, p_exigir_visibles)` con validación de pertenencia a `producto_modificadores`, disponibilidad/visibilidad, `cantidad_maxima`, obligatoriedad (`obligatorio`), exclusividad `RADIO` y límites `min_selections`/`max_selections`.
+  2. Instalado trigger defensivo `trg_recalcular_total_orden_items` (`AFTER UPDATE OF estado, cantidad, total OR DELETE ON public.order_items`) y optimizado `trigger_confirmar_orden` (`WHEN (COALESCE(NEW.estado, 'activo') = 'activo')`).
+  3. Refactorizado `public.orders_create_v1` (sobrecarga limpia de 11 argumentos para `nota_general`/`numero_mesa`/`direccion_entrega`/`referencias` + wrapper retrocompatible de 7 argumentos para payloads offline y tests previos): pre-validación completa en memoria antes de `INSERT INTO public.orders` (cero huecos en `order_daily_counter`, `1` evento limpio `'orden_creada'`, `0` falsos `UPDATE` en auditoría, e inserción transaccional del ticket correcto).
+  4. Endurecidos `create_public_order_request_v1` (delega modificadores al validador central, lectura única de catálogo y lookup de teléfono por dígitos normalizados) y `accept_order_request` (valida `metodo_pago_id` e inserta ticket).
+  5. Creadas RPCs atómicas de edición `agregar_items_orden_v1`, `ajustar_cantidad_item_orden_v1`, `cancelar_item_orden_v1` y función de expiración `privado.expirar_solicitudes_web_vencidas()`.
+- **Resultados del Gate `F0-M4`:**
+  - `npx supabase db reset --yes`: **OK**.
+  - `npx supabase test db`: **PASS** (`Files=5, Tests=83`, incluye `7` nuevas aserciones de modificadores, ausencia de huecos en `order_daily_counter` y RPCs atómicas en `f0_saneamiento_y_seguridad.test.sql`).
+  - `supabase_mcp:get_issues`: `0` errores críticos; todas las funciones nuevas con `search_path = ''`.

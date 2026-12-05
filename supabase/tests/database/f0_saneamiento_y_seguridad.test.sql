@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(17);
+SELECT plan(24);
 
 -- F0-M1.1: Cero cuentas desechables activas o con rol <> 'pendiente'
 SELECT is(
@@ -229,6 +229,156 @@ SELECT ok(
   ),
   'F0-M3: bucket imagenes limita uploads a 5 MB y formatos de imagen válidos'
 );
+
+-- F0-M4: Setup de grupo obligatorio y RADIO para probar validaciones de modificadores
+INSERT INTO public.modificador_categorias (id, nombre, descripcion, visible, tipo_seleccion, min_selections, max_selections, obligatorio, orden_visual)
+OVERRIDING SYSTEM VALUE
+VALUES (90, 'Término Carne Test', 'Obligatorio RADIO', true, 'RADIO', 1, 1, true, 1);
+
+INSERT INTO public.modificadores (id, categoria_id, nombre, precio, costo, descuento, visible, disponible, cantidad_maxima)
+OVERRIDING SYSTEM VALUE VALUES
+  (901, 90, 'Medio', 0, 0, 0, true, true, 1),
+  (902, 90, 'Bien cocido', 0, 0, 0, true, true, 1);
+
+INSERT INTO public.producto_modificadores (producto_id, modificador_id, cantidad_maxima)
+VALUES (102, 901, 1), (102, 902, 1);
+
+-- Snapshot inicial de order_daily_counter
+CREATE TEMP TABLE _f0m4_counter_before AS
+SELECT COALESCE(MAX(last_value), 0) AS prev_val
+FROM public.order_daily_counter
+WHERE fecha = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::date;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+-- F0-M4.18: orders_create_v1 rechaza omitir grupo obligatorio (MODIFIER_GROUP_REQUIRED)
+SELECT is(
+  public.orders_create_v1(
+    NULL, 4, 1, NULL, 0,
+    '[{"producto_id":102,"cantidad":1}]'::jsonb,
+    'f0m4-req-missing'
+  )->>'error_code',
+  'MODIFIER_GROUP_REQUIRED',
+  'F0-M4: orders_create_v1 rechaza producto 102 sin grupo de modificador obligatorio'
+);
+
+-- F0-M4.19: orders_create_v1 rechaza >1 opción en grupo RADIO (MODIFIER_RADIO_EXCEEDED)
+SELECT is(
+  public.orders_create_v1(
+    NULL, 4, 1, NULL, 0,
+    '[{"producto_id":102,"cantidad":1,"modificadores":[{"modificador_id":901,"cantidad":1},{"modificador_id":902,"cantidad":1}]}]'::jsonb,
+    'f0m4-radio-exceeded'
+  )->>'error_code',
+  'MODIFIER_RADIO_EXCEEDED',
+  'F0-M4: orders_create_v1 rechaza 2 opciones en grupo tipo RADIO'
+);
+
+-- F0-M4.20: orders_create_v1 rechaza modificador no vinculado a producto 102
+SELECT is(
+  public.orders_create_v1(
+    NULL, 4, 1, NULL, 0,
+    '[{"producto_id":102,"cantidad":1,"modificadores":[{"modificador_id":901,"cantidad":1},{"modificador_id":8,"cantidad":1}]}]'::jsonb,
+    'f0m4-unlinked-mod'
+  )->>'error_code',
+  'MODIFIER_NOT_AVAILABLE',
+  'F0-M4: orders_create_v1 rechaza modificador no vinculado en producto_modificadores'
+);
+
+RESET ROLE;
+
+-- F0-M4.21: Ninguno de los 3 rechazos consumió numero_orden ni incrementó order_daily_counter
+SELECT is(
+  COALESCE((SELECT last_value FROM public.order_daily_counter WHERE fecha = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::date), 0),
+  (SELECT prev_val FROM _f0m4_counter_before),
+  'F0-M4: validaciones fallidas de orders_create_v1 no generan huecos en order_daily_counter'
+);
+
+SET LOCAL ROLE authenticated;
+
+-- F0-M4.22: orders_create_v1 exitoso crea 1 orden limpia (1 evento 'orden_creada', 0 UPDATE en auditoría, 1 ticket)
+SELECT is(
+  (
+    public.orders_create_v1(
+      NULL, 4, 1, NULL, 10,
+      '[{"producto_id":102,"cantidad":1,"modificadores":[{"modificador_id":901,"cantidad":1}]}]'::jsonb,
+      'f0m4-ok-create',
+      'Sin cebolla', 'Mesa 8', NULL, NULL
+    )->>'status'
+  ),
+  'success',
+  'F0-M4: orders_create_v1 exitoso con modificador obligatorio y campos completos'
+);
+
+RESET ROLE;
+
+-- F0-M4.23: Verificar exactamente 1 evento 'orden_creada', 0 falsos UPDATE en auditoría y 1 ticket_cocina
+SELECT ok(
+  (
+    SELECT count(*) = 1
+    FROM public.eventos_pedido ep
+    JOIN public.orders o ON o.id = ep.order_id
+    WHERE o.client_request_id = 'f0m4-ok-create'
+      AND ep.tipo_evento = 'orden_creada'
+  ) AND (
+    SELECT count(*) = 0
+    FROM public.registros_auditoria ra
+    JOIN public.orders o ON o.id::text = ra.registro_id
+    WHERE o.client_request_id = 'f0m4-ok-create'
+      AND ra.tabla = 'orders'
+      AND ra.accion = 'UPDATE'
+  ) AND (
+    SELECT count(*) = 1
+    FROM public.tickets t
+    JOIN public.orders o ON o.id = t.order_id
+    WHERE o.client_request_id = 'f0m4-ok-create'
+      AND t.tipo = 'ticket_cocina'
+  ),
+  'F0-M4: orders_create_v1 genera exactamente 1 evento orden_creada, 0 falsos UPDATE y 1 ticket_cocina'
+);
+
+-- F0-M4.24: RPCs atómicas agregar -> ajustar -> cancelar recalculan orders.total en sentencias separadas
+SET LOCAL ROLE authenticated;
+
+CREATE TEMP TABLE _f0m4_target AS
+SELECT id AS order_id
+FROM public.orders
+WHERE client_request_id = 'f0m4-ok-create'
+LIMIT 1;
+
+SELECT public.agregar_items_orden_v1(
+  (SELECT order_id FROM _f0m4_target),
+  '[{"producto_id":101,"cantidad":1}]'::jsonb,
+  NULL, NULL
+);
+
+CREATE TEMP TABLE _f0m4_item AS
+SELECT oi.id AS item_id, oi.order_id
+FROM public.order_items oi
+JOIN _f0m4_target t ON t.order_id = oi.order_id
+WHERE oi.producto_id = 101
+LIMIT 1;
+
+SELECT public.ajustar_cantidad_item_orden_v1(
+  (SELECT order_id FROM _f0m4_item),
+  (SELECT item_id FROM _f0m4_item),
+  2,
+  'Cliente pidió doble'
+);
+
+SELECT is(
+  (
+    SELECT public.cancelar_item_orden_v1(
+      (SELECT order_id FROM _f0m4_item),
+      (SELECT item_id FROM _f0m4_item),
+      'Cancelado prueba'
+    )->>'new_order_total'
+  )::numeric,
+  165.00::numeric,
+  'F0-M4: agregar -> ajustar -> cancelar recalculan orders.total atómicamente (155 + 10 propina = 165)'
+);
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;
