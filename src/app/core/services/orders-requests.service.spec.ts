@@ -10,6 +10,12 @@ import { OrdersApi } from '../api/orders.api';
 import { OrderDatabase } from './order-db.service';
 import { CartState } from '../state/cart.state';
 import { OrdersRepository } from '../repositories/orders.repository';
+import { translateOrderCreateError } from '../utils/order-error.utils';
+import { OrdersByService } from '../../pages/orders/orders-by-service/orders-by-service';
+import { UserFeedbackService } from './user-feedback.service';
+import { OverlayLockService } from './overlay-lock.service';
+import { TicketService } from '@features/tickets/services/ticket.service';
+import { TickService } from './tick.service';
 import { ProductsService } from './products.service';
 import { ModifiersService } from './modifiers/modifiers.service';
 import { ProductsApi, PUBLIC_PRODUCT_COLS, PUBLIC_VARIANT_COLS, PUBLIC_MODIFIER_COLS } from '../api/products.api';
@@ -716,6 +722,104 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       });
       expect(res.error).toBeTruthy();
       expect((res.error as Error).message).toContain('ya fue procesada o expiró');
+    });
+
+    it('OrdersRepository.persistServiceTypeChange falla sin reintentar si RLS/update devuelve 0 filas', async () => {
+      const selectSpy = jasmine.createSpy('select').and.resolveTo({ data: [], error: null });
+      const eqSpy = jasmine.createSpy('eq').and.returnValue({ select: selectSpy });
+      const updateSpy = jasmine.createSpy('update').and.returnValue({ eq: eqSpy });
+      const fromSpy = jasmine.createSpy('from').and.returnValue({ update: updateSpy });
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersRepository,
+          { provide: OrdersApi, useValue: jasmine.createSpyObj<OrdersApi>('OrdersApi', ['registerPayment', 'cancelOrder']) },
+          { provide: SupabaseService, useValue: { client: { from: fromSpy } } },
+          { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
+        ],
+      });
+
+      const repo = TestBed.inject(OrdersRepository);
+      const failRes = await repo.persistServiceTypeChange(22, 2, 'llevar', null, null, 'cmd-srv-0');
+
+      expect(failRes.success).toBeFalse();
+      expect(failRes.error).toContain('requiere permisos de gerencia');
+      expect(fromSpy).toHaveBeenCalledTimes(1);
+
+      selectSpy.and.resolveTo({ data: [{ id: 22 }], error: null });
+      const okRes = await repo.persistServiceTypeChange(22, 2, 'llevar', null, null, 'cmd-srv-ok');
+      expect(okRes.success).toBeTrue();
+      expect(okRes.data).toEqual({ serviceCode: 'llevar' });
+    });
+
+    it('OrdersByService.bulkUpdateStatus envía solo órdenes elegibles y actualiza únicamente updated_ids', async () => {
+      const ordersSignal = signal<any[]>([
+        { id: 1, estado_pedido: 'confirmado', estado_pago: 'pendiente', tipo_servicio_id: 1 },
+        { id: 2, estado_pedido: 'confirmado', estado_pago: 'pendiente', tipo_servicio_id: 1 },
+        { id: 3, estado_pedido: 'entregado', estado_pago: 'pagado', tipo_servicio_id: 1 },
+        { id: 4, estado_pedido: 'cancelado', estado_pago: 'pendiente', tipo_servicio_id: 1 },
+      ]);
+
+      const ordersServiceMock = {
+        orders: ordersSignal,
+        loadingOrders: signal(false),
+        bulkUpdateOrderStatus: jasmine.createSpy('bulkUpdateOrderStatus').and.resolveTo({
+          data: { status: 'success', updated_count: 1, updated_ids: [1] },
+          error: null,
+        }),
+        bulkUpdatePaymentStatus: jasmine.createSpy('bulkUpdatePaymentStatus').and.resolveTo({
+          data: { status: 'success', updated_count: 1, updated_ids: [2] },
+          error: null,
+        }),
+        loadOrders: jasmine.createSpy('loadOrders').and.resolveTo(),
+        getServiceTypes: jasmine.createSpy('getServiceTypes').and.resolveTo({ data: [], error: null }),
+        subscribeRealtime: jasmine.createSpy('subscribeRealtime'),
+        unsubscribeRealtime: jasmine.createSpy('unsubscribeRealtime'),
+      };
+
+      const feedbackSpy = jasmine.createSpyObj<UserFeedbackService>('UserFeedbackService', ['showSuccess', 'showError']);
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          { provide: OrdersService, useValue: ordersServiceMock },
+          { provide: OrdersRequestsService, useValue: { pendingCount: signal(0), loadRequests: jasmine.createSpy('loadRequests'), subscribeRealtime: jasmine.createSpy('subscribeRealtime'), unsubscribeRealtime: jasmine.createSpy('unsubscribeRealtime') } },
+          { provide: OverlayLockService, useValue: { lock: jasmine.createSpy('lock'), unlock: jasmine.createSpy('unlock'), isLocked: jasmine.createSpy('isLocked').and.returnValue(false) } },
+          { provide: UserFeedbackService, useValue: feedbackSpy },
+          { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+          { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
+          { provide: TicketService, useValue: { getTicketData: jasmine.createSpy('getTicketData'), printTicket: jasmine.createSpy('printTicket') } },
+          { provide: TickService, useValue: { currentTime: signal(Date.now()) } },
+        ],
+      }).overrideComponent(OrdersByService, {
+        set: { imports: [], template: '' },
+      });
+
+      const fixture = TestBed.createComponent(OrdersByService);
+      const cmp = fixture.componentInstance;
+      cmp.selectedTypeId.set(null);
+      cmp.statusFilter.set(['all']);
+      cmp.paymentStatusFilter.set(['all']);
+
+      await cmp.bulkUpdateStatus('pedido', 'entregado');
+
+      expect(ordersServiceMock.bulkUpdateOrderStatus).toHaveBeenCalledOnceWith([1, 2], 'entregado', jasmine.any(String));
+      expect(ordersSignal().find(o => o.id === 1)?.estado_pedido).toBe('entregado');
+      expect(ordersSignal().find(o => o.id === 2)?.estado_pedido).toBe('confirmado');
+      expect(ordersSignal().find(o => o.id === 4)?.estado_pedido).toBe('cancelado');
+      expect(feedbackSpy.showSuccess).toHaveBeenCalledWith('Actualización parcial: 1 de 2 órdenes actualizadas.');
+
+      await cmp.bulkUpdateStatus('pago', 'pagado');
+      expect(ordersServiceMock.bulkUpdatePaymentStatus).toHaveBeenCalledOnceWith([1, 2], 'pagado');
+      expect(ordersSignal().find(o => o.id === 1)?.estado_pago).toBe('pendiente');
+      expect(ordersSignal().find(o => o.id === 2)?.estado_pago).toBe('pagado');
+    });
+
+    it('translateOrderCreateError traduce ORDER_REFUNDED, INVALID_ORDER_IDS y CANCELLATION_REASON_REQUIRED', () => {
+      expect(translateOrderCreateError('ORDER_REFUNDED')).toContain('reembolsada');
+      expect(translateOrderCreateError('INVALID_ORDER_IDS')).toContain('formato inválido');
+      expect(translateOrderCreateError('CANCELLATION_REASON_REQUIRED')).toContain('motivo de la cancelación');
     });
   });
 });

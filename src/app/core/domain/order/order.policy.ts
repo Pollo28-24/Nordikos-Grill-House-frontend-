@@ -1,18 +1,25 @@
 import { OrderItemSnapshot, OrderSnapshot, UserRole } from './order.types';
 
+const POS_ROLES: readonly UserRole[] = ['admin', 'gerente', 'cajero', 'mesero'];
+const MANAGER_ROLES: readonly UserRole[] = ['admin', 'gerente'];
+
 export class OrderPolicy {
   /**
    * Determina si se pueden agregar, incrementar o decrementar líneas en la orden.
    * Regla de negocio: Permitido en estados 'pendiente' y 'confirmado' mientras el pago
-   * esté pendiente. Si ya fue pagado, únicamente supervisor o administrador pueden modificar.
+   * esté pendiente. Si ya fue pagado, únicamente gerente o admin pueden modificar.
    */
   static canModifyItems(order: OrderSnapshot, role: UserRole = 'mesero'): boolean {
+    if (!POS_ROLES.includes(role)) {
+      return false;
+    }
+
     if (order.estado_pedido === 'cancelado' || order.estado_pedido === 'entregado') {
       return false;
     }
 
     if (order.estado_pago === 'pagado') {
-      return role === 'supervisor' || role === 'administrador';
+      return MANAGER_ROLES.includes(role);
     }
 
     return order.estado_pedido === 'pendiente' || order.estado_pedido === 'confirmado';
@@ -21,21 +28,34 @@ export class OrderPolicy {
   /**
    * Determina si se puede alternar el tipo de servicio (Mesa / Llevar / Domicilio).
    */
-  static canChangeServiceType(order: OrderSnapshot, _role: UserRole = 'mesero'): boolean {
+  static canChangeServiceType(order: OrderSnapshot, role: UserRole = 'mesero'): boolean {
+    if (!POS_ROLES.includes(role)) {
+      return false;
+    }
+
     if (order.estado_pedido === 'cancelado' || order.estado_pedido === 'entregado') {
       return false;
     }
+
+    if (order.estado_pago === 'pagado') {
+      return MANAGER_ROLES.includes(role);
+    }
+
     return true;
   }
 
   /**
    * Determina si la orden completa puede ser cancelada.
-   * Regla de negocio: Permitido en cualquier estado mientras no esté ya cancelada
-   * (incluyendo órdenes completadas/entregadas y con pago registrado).
+   * Regla de negocio: Gerencia o administración pueden cancelar en cualquier estado
+   * no cancelado; mesero o cajero solo mientras el pago y la entrega sigan pendientes.
    */
-  static canCancelOrder(order: OrderSnapshot, _role: UserRole = 'mesero'): boolean {
-    if (order.estado_pedido === 'cancelado') {
+  static canCancelOrder(order: OrderSnapshot, role: UserRole = 'mesero'): boolean {
+    if (!POS_ROLES.includes(role) || order.estado_pedido === 'cancelado') {
       return false;
+    }
+
+    if (order.estado_pedido === 'entregado' || order.estado_pago === 'pagado') {
+      return MANAGER_ROLES.includes(role);
     }
 
     return true;
@@ -54,8 +74,8 @@ export class OrderPolicy {
   /**
    * Determina si se puede registrar el pago de la comanda.
    */
-  static canRegisterPayment(order: OrderSnapshot, _role: UserRole = 'cajero'): boolean {
-    if (order.estado_pedido === 'cancelado') {
+  static canRegisterPayment(order: OrderSnapshot, role: UserRole = 'cajero'): boolean {
+    if (!POS_ROLES.includes(role) || order.estado_pedido === 'cancelado') {
       return false;
     }
     return order.estado_pago !== 'pagado';

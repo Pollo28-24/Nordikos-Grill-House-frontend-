@@ -148,12 +148,20 @@ export class OrdersRepository {
       }
 
       // Actualizar en BD usando Supabase directamente
-      const { error } = await this.supabase
+      const { data, error } = await this.supabase
         .from('orders')
         .update(updatePayload)
-        .eq('id', orderId);
+        .eq('id', orderId)
+        .select('id');
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        const noRowsError: any = new Error(
+          'No se pudo actualizar el tipo de servicio (la orden no existe o requiere permisos de gerencia).'
+        );
+        noRowsError.nonRetryable = true;
+        throw noRowsError;
+      }
 
       this.logger.info('Tipo de servicio actualizado en Supabase', { orderId, serviceCode, numeroMesa, commandId }, 'OrdersRepository');
       return { serviceCode };
@@ -226,6 +234,17 @@ export class OrdersRepository {
             success: false,
             error: 'Conflicto de concurrencia. La orden fue modificada por otro usuario.',
             syncStatus: 'CONFLICT',
+          };
+        }
+
+        if (err?.nonRetryable === true || err?.code === '42501') {
+          this.logger.warn(`Operación rechazada sin reintentos para command ${commandId}`, err, 'OrdersRepository');
+          return {
+            success: false,
+            error: err?.code === '42501'
+              ? 'No tienes permisos suficientes para realizar esta operación.'
+              : (err?.message || 'Operación no permitida.'),
+            syncStatus: 'FAILED',
           };
         }
 

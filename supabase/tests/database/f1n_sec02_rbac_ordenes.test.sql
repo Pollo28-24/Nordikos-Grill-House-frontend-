@@ -10,7 +10,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(53);
+SELECT plan(85);
 
 -- --------------------------------------------------------------------------------------
 -- 1. INVARIANTES DE SEGURIDAD (0006, 0008, 0011, InitPlan y privilegios ACL)
@@ -117,6 +117,12 @@ c_deliv AS (
 ),
 c_canc AS (
   SELECT (public.orders_create_v1(NULL, 4, 1, 1, 0, '[{"producto_id":101,"cantidad":1}]'::jsonb, 'sec02-canc', NULL, 'Mesa 4', NULL, NULL)->>'order_id')::bigint AS oid
+),
+c_refund AS (
+  SELECT (public.orders_create_v1(NULL, 4, 1, 1, 0, '[{"producto_id":101,"cantidad":1}]'::jsonb, 'sec02-refund', NULL, 'Mesa 5', NULL, NULL)->>'order_id')::bigint AS oid
+),
+c_paid_adv AS (
+  SELECT (public.orders_create_v1(NULL, 4, 1, 1, 0, '[{"producto_id":101,"cantidad":1}]'::jsonb, 'sec02-paid-adv', NULL, 'Mesa 6', NULL, NULL)->>'order_id')::bigint AS oid
 )
 INSERT INTO _sec02_fx (tag, order_id, item_id)
 SELECT 'open', c_open.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_open.oid LIMIT 1) FROM c_open
@@ -125,11 +131,19 @@ SELECT 'paid', c_paid.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.ord
 UNION ALL
 SELECT 'deliv', c_deliv.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_deliv.oid LIMIT 1) FROM c_deliv
 UNION ALL
-SELECT 'canc', c_canc.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_canc.oid LIMIT 1) FROM c_canc;
+SELECT 'canc', c_canc.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_canc.oid LIMIT 1) FROM c_canc
+UNION ALL
+SELECT 'refund', c_refund.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_refund.oid LIMIT 1) FROM c_refund
+UNION ALL
+SELECT 'paid_adv', c_paid_adv.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_paid_adv.oid LIMIT 1) FROM c_paid_adv;
 
+SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'confirmado');
 SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'pagado', 4, 10);
 SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'deliv'), 'entregado');
 SELECT public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'canc'), 'Cancelada fixture');
+SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'reembolsado', 4, 0);
+SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'confirmado');
+SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'pagado', 4, 0);
 
 RESET ROLE;
 
@@ -301,6 +315,79 @@ SELECT is(
   'SEC-02 mesero: cancelar_orden_v1 en orden ya cancelada devuelve ORDER_ALREADY_CANCELLED'
 );
 
+-- Validaciones adicionales de hardening F1-M-A (NaN, retrocesos en pagada, reembolsada, arrays 2D, >200 y motivo vacío)
+SELECT is(
+  public.orders_create_v1(NULL, 4, 1, NULL, 'NaN'::numeric, '[{"producto_id":101,"cantidad":1}]'::jsonb, 'sec02-nan-create')->>'error_code',
+  'INVALID_TIP',
+  'SEC-02 mesero: orders_create_v1 rechaza p_propina NaN con INVALID_TIP'
+);
+
+SELECT is(
+  public.agregar_items_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), '[{"producto_id":101,"cantidad":1}]'::jsonb, NULL, 'NaN'::numeric)->>'error_code',
+  'INVALID_TIP',
+  'SEC-02 mesero: agregar_items_orden_v1 rechaza p_propina NaN con INVALID_TIP'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), 'pagado', NULL, 'NaN'::numeric)->>'error_code',
+  'INVALID_TIP',
+  'SEC-02 mesero: actualizar_estado_pago_orden_v1 rechaza p_propina NaN con INVALID_TIP'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'pendiente')->>'error_code',
+  'ORDER_ALREADY_PAID',
+  'SEC-02 mesero: retroceso de pagada (confirmado -> pendiente) devuelve ORDER_ALREADY_PAID'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'paid')], 'pendiente')->>'error_code',
+  'ORDER_ALREADY_PAID',
+  'SEC-02 mesero: retroceso masivo de pagada a pendiente devuelve ORDER_ALREADY_PAID'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'pagado', NULL, NULL)->>'error_code',
+  'ORDER_REFUNDED',
+  'SEC-02 mesero: pasar orden reembolsada a pagado devuelve ORDER_REFUNDED'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'refund')], 'pagado')->>'error_code',
+  'ORDER_REFUNDED',
+  'SEC-02 mesero: masivo de reembolsada a pagado devuelve ORDER_REFUNDED'
+);
+
+SELECT is(
+  public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), '   ', NULL)->>'error_code',
+  'CANCELLATION_REASON_REQUIRED',
+  'SEC-02 mesero: cancelar_orden_v1 exige motivo no vacío (CANCELLATION_REASON_REQUIRED)'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_masivo_v1(ARRAY[[1, 2], [3, 4]]::bigint[], 'pagado')->>'error_code',
+  'INVALID_ORDER_IDS',
+  'SEC-02 mesero: actualizar_estado_pago_masivo_v1 rechaza arreglos 2D (INVALID_ORDER_IDS)'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_masivo_v1(ARRAY[[1, 2], [3, 4]]::bigint[], 'confirmado')->>'error_code',
+  'INVALID_ORDER_IDS',
+  'SEC-02 mesero: actualizar_estado_pedido_masivo_v1 rechaza arreglos 2D (INVALID_ORDER_IDS)'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_masivo_v1((SELECT pg_catalog.array_agg(g::bigint) FROM generate_series(1, 201) g), 'pagado')->>'error_code',
+  'ORDER_IDS_LIMIT_EXCEEDED',
+  'SEC-02 mesero: actualizar_estado_pago_masivo_v1 rechaza >200 IDs (ORDER_IDS_LIMIT_EXCEEDED)'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'entregado')->>'status',
+  'success',
+  'SEC-02 mesero: avanzar orden pagada (confirmado -> entregado) sigue permitido sin regresión'
+);
+
 -- --------------------------------------------------------------------------------------
 -- 4. PRUEBAS DE ABUSO Y VISIBILIDAD COMO COCINERO (...0005)
 -- --------------------------------------------------------------------------------------
@@ -423,10 +510,150 @@ SELECT throws_ok(
 );
 
 -- --------------------------------------------------------------------------------------
+-- 4b. PRUEBAS DE CAJERO (...0003) CONTRA LAS 6 RPCS NUEVAS
+-- --------------------------------------------------------------------------------------
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000003', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated"}', true);
+
+SELECT is(
+  public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'pagado', NULL, NULL)->>'error_code',
+  'ORDER_REFUNDED',
+  'SEC-02 cajero: pasar reembolsado a pagado devuelve ORDER_REFUNDED'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'paid')], 'pagado')->>'error_code',
+  'ORDER_ALREADY_PAID',
+  'SEC-02 cajero: actualizar_estado_pago_masivo_v1 sobre pagada devuelve ORDER_ALREADY_PAID'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'pendiente')->>'error_code',
+  'ORDER_ALREADY_PAID',
+  'SEC-02 cajero: retroceder pagada a pendiente devuelve ORDER_ALREADY_PAID'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'deliv')], 'confirmado')->>'error_code',
+  'ORDER_ALREADY_DELIVERED',
+  'SEC-02 cajero: reabrir entregada masivo devuelve ORDER_ALREADY_DELIVERED'
+);
+
+SELECT is(
+  public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'Intento cajero')->>'error_code',
+  'ORDER_ALREADY_PAID',
+  'SEC-02 cajero: cancelar_orden_v1 en pagada devuelve ORDER_ALREADY_PAID'
+);
+
+SELECT is(
+  public.rechazar_solicitud_pedido_v1(999999, 'Prueba acceso')->>'error_code',
+  'REQUEST_NOT_FOUND',
+  'SEC-02 cajero: rechazar_solicitud_pedido_v1 permite acceso POS autorizado (REQUEST_NOT_FOUND en ID inexistente)'
+);
+
+-- --------------------------------------------------------------------------------------
+-- 4c. AISLAMIENTO TOTAL DE PENDIENTE (...0006) Y ANON CONTRA LAS 6 RPCS NUEVAS
+-- --------------------------------------------------------------------------------------
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000006', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000006","role":"authenticated"}', true);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), 'pagado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: actualizar_estado_pago_orden_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pago_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'open')], 'pagado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: actualizar_estado_pago_masivo_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), 'confirmado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: actualizar_estado_pedido_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pedido_masivo_v1(ARRAY[(SELECT order_id FROM _sec02_fx WHERE tag = 'open')], 'confirmado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: actualizar_estado_pedido_masivo_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), 'Hack pendiente')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: cancelar_orden_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.rechazar_solicitud_pedido_v1(1, 'Hack pendiente')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 pendiente: rechazar_solicitud_pedido_v1 falla con 42501'
+);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{}', true);
+SET LOCAL ROLE anon;
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pago_orden_v1(1, 'pagado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: actualizar_estado_pago_orden_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pago_masivo_v1(ARRAY[1]::bigint[], 'pagado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: actualizar_estado_pago_masivo_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pedido_v1(1, 'confirmado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: actualizar_estado_pedido_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.actualizar_estado_pedido_masivo_v1(ARRAY[1]::bigint[], 'confirmado')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: actualizar_estado_pedido_masivo_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.cancelar_orden_v1(1, 'Hack anon')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: cancelar_orden_v1 falla con 42501'
+);
+
+SELECT throws_ok(
+  $sql$SELECT public.rechazar_solicitud_pedido_v1(1, 'Hack anon')$sql$,
+  '42501',
+  NULL,
+  'SEC-02 anon: rechazar_solicitud_pedido_v1 falla con 42501'
+);
+
+RESET ROLE;
+
+-- --------------------------------------------------------------------------------------
 -- 5. CERO REGRESIONES POS: MESERO (...0004), GERENTE (...0002) Y ADMIN (...0001)
 -- --------------------------------------------------------------------------------------
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
 
 SELECT is(
   (
@@ -504,6 +731,18 @@ SELECT is(
   )::int,
   1,
   'SEC-02 admin: actualizar_estado_pedido_masivo_v1 marca entregado correctamente'
+);
+
+SELECT is(
+  public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'pagado', 4, 0)->>'status',
+  'success',
+  'SEC-02 admin: puede pasar orden reembolsada a pagado'
+);
+
+SELECT is(
+  public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'open'), 'pendiente')->>'status',
+  'success',
+  'SEC-02 admin: puede retroceder orden pagada/entregada a pendiente'
 );
 
 RESET ROLE;

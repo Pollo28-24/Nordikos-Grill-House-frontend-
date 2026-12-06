@@ -159,8 +159,4 @@ export class OrdersApi {
   removeRealtimeChannel(channel: any) {
     this.supabase.removeChannel(channel);
   }
-
-  updateOrderItemQuantity(itemId: number, cantidad: number, total: number) {
-    return this.supabase.from('order_items').update({ cantidad, total }).eq('id', itemId);
-  }
 }

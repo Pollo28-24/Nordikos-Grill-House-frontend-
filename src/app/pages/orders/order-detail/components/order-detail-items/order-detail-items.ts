@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderPolicy } from '@core/domain/order/order.policy';
-import { SyncStatus } from '@core/domain/order/order.types';
+import { SyncStatus, UserRole } from '@core/domain/order/order.types';
 
 @Component({
   selector: 'app-order-detail-items',
@@ -182,6 +182,7 @@ export class OrderDetailItems {
   order = input.required<any>();
   items = input.required<any[]>();
   syncStatusMap = input<Record<number, SyncStatus>>({});
+  role = input<UserRole>('mesero');
 
   addProducts = output<void>();
   incrementItem = output<any>();
@@ -191,13 +192,13 @@ export class OrderDetailItems {
   canAdjustItem(item: any): boolean {
     const o = this.order();
     if (!o) return false;
-    return OrderPolicy.canAdjustItem(o, item);
+    return OrderPolicy.canAdjustItem(o, item, this.role());
   }
 
   canAddMoreProducts(): boolean {
     const o = this.order();
     if (!o) return false;
-    return OrderPolicy.canModifyItems(o);
+    return OrderPolicy.canModifyItems(o, this.role());
   }
 
   getItemSyncStatus(itemId: number): SyncStatus | null {

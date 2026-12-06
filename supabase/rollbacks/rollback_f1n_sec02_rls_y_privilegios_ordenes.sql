@@ -35,6 +35,10 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rbac_insert_%I ON public.%I;', v_tbl, v_tbl);
     EXECUTE format('DROP POLICY IF EXISTS rbac_update_%I ON public.%I;', v_tbl, v_tbl);
     EXECUTE format('DROP POLICY IF EXISTS rbac_delete_%I ON public.%I;', v_tbl, v_tbl);
+    EXECUTE format('DROP POLICY IF EXISTS rbac_select_staff_%I ON public.%I;', v_tbl, v_tbl);
+    EXECUTE format('DROP POLICY IF EXISTS rbac_insert_staff_%I ON public.%I;', v_tbl, v_tbl);
+    EXECUTE format('DROP POLICY IF EXISTS rbac_update_staff_%I ON public.%I;', v_tbl, v_tbl);
+    EXECUTE format('DROP POLICY IF EXISTS rbac_delete_manager_%I ON public.%I;', v_tbl, v_tbl);
 
     EXECUTE format(
       'CREATE POLICY rbac_select_staff_%I ON public.%I AS PERMISSIVE FOR SELECT TO authenticated USING ((SELECT privado.es_staff_activo()));',
@@ -56,6 +60,7 @@ BEGIN
 END $$;
 
 DROP POLICY IF EXISTS eventos_pedido_select_pos ON public.eventos_pedido;
+DROP POLICY IF EXISTS eventos_pedido_select_staff ON public.eventos_pedido;
 CREATE POLICY eventos_pedido_select_staff ON public.eventos_pedido
   AS PERMISSIVE FOR SELECT TO authenticated
   USING ((SELECT privado.es_staff_activo()));

@@ -10,6 +10,7 @@ import { OrderCreateDto, OrderCreateResponse, OrderCreateItem, OrderListItem, Or
 import { translateOrderCreateError } from '@core/utils/order-error.utils';
 
 import { OrdersApi } from '@core/api/orders.api';
+import { AuthService } from '@auth/data-access/auth.services';
 import { CartState } from '@core/state/cart.state';
 import { OrdersRepository } from '@core/repositories/orders.repository';
 import { OrderAggregate } from '@core/domain/order/order.aggregate';
@@ -23,11 +24,13 @@ import {
   RegisterPaymentCommand,
   ServiceTypeCode,
   SyncStatus,
+  UserRole,
 } from '@core/domain/order/order.types';
 
 @Injectable({ providedIn: 'root' })
 export class OrdersService {
   private readonly api = inject(OrdersApi);
+  private readonly authService = inject(AuthService, { optional: true });
   private readonly repository = inject(OrdersRepository);
   private readonly cartState = inject(CartState);
   private readonly db = inject(OrderDatabase);
@@ -386,7 +389,10 @@ export class OrdersService {
     };
 
     // 1. Ejecución PURA en Aggregate (Validación de invariantes)
-    const { aggregate: nextAggregate, result } = aggregate.execute<{ newQuantity: number; newTotal: number }>(cmd);
+    const { aggregate: nextAggregate, result } = aggregate.execute<{ newQuantity: number; newTotal: number }>(
+      cmd,
+      this.resolveActorRole()
+    );
     if (!result.success) {
       return result;
     }
@@ -452,7 +458,10 @@ export class OrdersService {
       reasonNotes,
     };
 
-    const { aggregate: nextAggregate, result } = aggregate.execute<{ cancelledItemId: number; newTotal: number }>(cmd);
+    const { aggregate: nextAggregate, result } = aggregate.execute<{ cancelledItemId: number; newTotal: number }>(
+      cmd,
+      this.resolveActorRole()
+    );
     if (!result.success) {
       return result;
     }
@@ -514,7 +523,10 @@ export class OrdersService {
       direccion_entrega: options?.direccion_entrega,
     };
 
-    const { aggregate: nextAggregate, result } = aggregate.execute<{ newServiceType: string }>(cmd);
+    const { aggregate: nextAggregate, result } = aggregate.execute<{ newServiceType: string }>(
+      cmd,
+      this.resolveActorRole()
+    );
     if (!result.success) {
       return result;
     }
@@ -596,7 +608,7 @@ export class OrdersService {
           newStatus: 'cancelado',
           reason,
         };
-        const { aggregate: nextAggregate } = aggregate.execute(cmd);
+        const { aggregate: nextAggregate } = aggregate.execute(cmd, this.resolveActorRole());
         this.currentOrderAggregate.set(nextAggregate);
       }
 
@@ -613,6 +625,13 @@ export class OrdersService {
   async incrementOrderItem(orderId: number, itemId: number, currentQty: number, unitPrice: number, propina: number) {
     const result = await this.adjustItemQuantity(orderId, itemId, { delta: 1, reason: 'courtesy_modification' });
     if (!result.success) throw new Error(result.error || 'Error al incrementar producto');
+  }
+
+  private resolveActorRole(): UserRole {
+    if (this.authService?.isAuthenticated() === true && this.authService?.profileLoaded()) {
+      return this.authService.role();
+    }
+    return 'mesero';
   }
 
   // ==========================================

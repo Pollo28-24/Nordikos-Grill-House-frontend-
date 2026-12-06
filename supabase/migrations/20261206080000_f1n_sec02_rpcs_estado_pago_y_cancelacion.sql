@@ -57,7 +57,12 @@ BEGIN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'INVALID_PAYMENT_STATUS', 'message', 'Estado de pago inválido.');
   END IF;
 
-  IF p_propina IS NOT NULL AND p_propina < 0 THEN
+  IF p_propina IS NOT NULL AND (
+    p_propina = 'NaN'::numeric
+    OR p_propina = 'Infinity'::numeric
+    OR p_propina = '-Infinity'::numeric
+    OR p_propina < 0
+  ) THEN
     RETURN jsonb_build_object('status', 'validation_error', 'error_code', 'INVALID_TIP', 'message', 'La propina no puede ser negativa.');
   END IF;
 
@@ -88,6 +93,14 @@ BEGIN
         'status', 'error',
         'error_code', 'ORDER_ALREADY_PAID',
         'message', 'La orden ya está cobrada; solicita apoyo de gerencia para modificar o revertir el pago.'
+      );
+    END IF;
+
+    IF v_order.estado_pago = 'reembolsado' THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'error_code', 'ORDER_REFUNDED',
+        'message', 'La orden fue reembolsada; solo gerencia o administración pueden modificar su estado de pago.'
       );
     END IF;
 
@@ -144,6 +157,7 @@ DECLARE
   v_updated_count int := 0;
   v_skipped_cancelled int := 0;
   v_skipped_paid int := 0;
+  v_skipped_refunded int := 0;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
      OR NOT (SELECT privado.tiene_rol(ARRAY['admin', 'gerente', 'cajero', 'mesero'])) THEN
@@ -151,11 +165,15 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_order_ids IS NULL OR COALESCE(pg_catalog.array_length(p_order_ids, 1), 0) = 0 THEN
+  IF p_order_ids IS NULL OR COALESCE(pg_catalog.cardinality(p_order_ids), 0) = 0 THEN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'EMPTY_ORDER_IDS', 'message', 'Debes seleccionar al menos una orden.');
   END IF;
 
-  IF pg_catalog.array_length(p_order_ids, 1) > 200 THEN
+  IF pg_catalog.array_ndims(p_order_ids) <> 1 THEN
+    RETURN jsonb_build_object('status', 'error', 'error_code', 'INVALID_ORDER_IDS', 'message', 'La lista de órdenes debe ser un arreglo unidimensional.');
+  END IF;
+
+  IF pg_catalog.cardinality(p_order_ids) > 200 THEN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_IDS_LIMIT_EXCEEDED', 'message', 'Se excedió el límite de órdenes por operación masiva.');
   END IF;
 
@@ -190,6 +208,11 @@ BEGIN
       CONTINUE;
     END IF;
 
+    IF v_order.estado_pago = 'reembolsado' AND NOT v_es_supervisor THEN
+      v_skipped_refunded := v_skipped_refunded + 1;
+      CONTINUE;
+    END IF;
+
     UPDATE public.orders
     SET estado_pago = p_estado_pago
     WHERE id = v_order.id;
@@ -203,6 +226,8 @@ BEGIN
       RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_CANCELLED', 'message', 'Las órdenes seleccionadas están canceladas y no pueden cobrarse.');
     ELSIF v_skipped_paid > 0 THEN
       RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_ALREADY_PAID', 'message', 'Las órdenes seleccionadas ya fueron cobradas previamente.');
+    ELSIF v_skipped_refunded > 0 THEN
+      RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_REFUNDED', 'message', 'Las órdenes seleccionadas fueron reembolsadas; solo gerencia o administración pueden modificar su pago.');
     END IF;
     RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_NOT_FOUND', 'message', 'No se encontraron órdenes válidas para actualizar.');
   END IF;
@@ -212,7 +237,8 @@ BEGIN
     'updated_count', v_updated_count,
     'updated_ids', v_updated_ids,
     'skipped_cancelled', v_skipped_cancelled,
-    'skipped_paid', v_skipped_paid
+    'skipped_paid', v_skipped_paid,
+    'skipped_refunded', v_skipped_refunded
   );
 END;
 $function$;
@@ -275,6 +301,21 @@ BEGIN
     );
   END IF;
 
+  IF NOT v_es_supervisor AND v_order.estado_pago = 'pagado' AND (
+    p_estado_pedido = 'pendiente'
+    OR (
+      CASE v_order.estado_pedido WHEN 'pendiente' THEN 1 WHEN 'confirmado' THEN 2 WHEN 'entregado' THEN 3 ELSE 0 END
+      >
+      CASE p_estado_pedido WHEN 'pendiente' THEN 1 WHEN 'confirmado' THEN 2 WHEN 'entregado' THEN 3 ELSE 0 END
+    )
+  ) THEN
+    RETURN jsonb_build_object(
+      'status', 'error',
+      'error_code', 'ORDER_ALREADY_PAID',
+      'message', 'La orden ya está cobrada; solo gerencia o administración pueden retroceder su estado.'
+    );
+  END IF;
+
   UPDATE public.orders
   SET estado_pedido = p_estado_pedido,
       fecha_cierre = CASE
@@ -308,6 +349,7 @@ DECLARE
   v_updated_count int := 0;
   v_skipped_cancelled int := 0;
   v_skipped_delivered int := 0;
+  v_skipped_paid int := 0;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
      OR NOT (SELECT privado.tiene_rol(ARRAY['admin', 'gerente', 'cajero', 'mesero'])) THEN
@@ -315,11 +357,15 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_order_ids IS NULL OR COALESCE(pg_catalog.array_length(p_order_ids, 1), 0) = 0 THEN
+  IF p_order_ids IS NULL OR COALESCE(pg_catalog.cardinality(p_order_ids), 0) = 0 THEN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'EMPTY_ORDER_IDS', 'message', 'Debes seleccionar al menos una orden.');
   END IF;
 
-  IF pg_catalog.array_length(p_order_ids, 1) > 200 THEN
+  IF pg_catalog.array_ndims(p_order_ids) <> 1 THEN
+    RETURN jsonb_build_object('status', 'error', 'error_code', 'INVALID_ORDER_IDS', 'message', 'La lista de órdenes debe ser un arreglo unidimensional.');
+  END IF;
+
+  IF pg_catalog.cardinality(p_order_ids) > 200 THEN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_IDS_LIMIT_EXCEEDED', 'message', 'Se excedió el límite de órdenes por operación masiva.');
   END IF;
 
@@ -354,6 +400,18 @@ BEGIN
       CONTINUE;
     END IF;
 
+    IF NOT v_es_supervisor AND v_order.estado_pago = 'pagado' AND (
+      p_estado_pedido = 'pendiente'
+      OR (
+        CASE v_order.estado_pedido WHEN 'pendiente' THEN 1 WHEN 'confirmado' THEN 2 WHEN 'entregado' THEN 3 ELSE 0 END
+        >
+        CASE p_estado_pedido WHEN 'pendiente' THEN 1 WHEN 'confirmado' THEN 2 WHEN 'entregado' THEN 3 ELSE 0 END
+      )
+    ) THEN
+      v_skipped_paid := v_skipped_paid + 1;
+      CONTINUE;
+    END IF;
+
     UPDATE public.orders
     SET estado_pedido = p_estado_pedido,
         fecha_cierre = CASE
@@ -372,6 +430,8 @@ BEGIN
       RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_CANCELLED', 'message', 'Las órdenes seleccionadas están canceladas.');
     ELSIF v_skipped_delivered > 0 THEN
       RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_ALREADY_DELIVERED', 'message', 'Las órdenes entregadas solo pueden reabrirse por gerencia o administración.');
+    ELSIF v_skipped_paid > 0 THEN
+      RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_ALREADY_PAID', 'message', 'Las órdenes ya cobradas solo pueden retrocederse por gerencia o administración.');
     END IF;
     RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_NOT_FOUND', 'message', 'No se encontraron órdenes válidas para actualizar.');
   END IF;
@@ -381,7 +441,8 @@ BEGIN
     'updated_count', v_updated_count,
     'updated_ids', v_updated_ids,
     'skipped_cancelled', v_skipped_cancelled,
-    'skipped_delivered', v_skipped_delivered
+    'skipped_delivered', v_skipped_delivered,
+    'skipped_paid', v_skipped_paid
   );
 END;
 $function$;
@@ -412,6 +473,16 @@ BEGIN
   IF p_order_id IS NULL THEN
     RETURN jsonb_build_object('status', 'error', 'error_code', 'ORDER_NOT_FOUND', 'message', 'Orden inválida.');
   END IF;
+
+  v_motivo := NULLIF(pg_catalog.left(pg_catalog.btrim(COALESCE(p_motivo_cancelacion, '')), 250), '');
+  IF v_motivo IS NULL THEN
+    RETURN jsonb_build_object(
+      'status', 'validation_error',
+      'error_code', 'CANCELLATION_REASON_REQUIRED',
+      'message', 'Debes indicar el motivo de la cancelación.'
+    );
+  END IF;
+  v_nota := NULLIF(pg_catalog.btrim(COALESCE(p_nota_general, '')), '');
 
   SELECT * INTO v_order
   FROM public.orders
@@ -446,9 +517,6 @@ BEGIN
     END IF;
   END IF;
 
-  v_motivo := NULLIF(pg_catalog.left(pg_catalog.btrim(COALESCE(p_motivo_cancelacion, '')), 250), '');
-  v_nota := NULLIF(pg_catalog.btrim(COALESCE(p_nota_general, '')), '');
-
   -- Mantener coherencia contable evitando recrear órdenes en estado cancelado + pagado
   v_nuevo_estado_pago := CASE
     WHEN v_order.estado_pago = 'pagado' AND COALESCE(v_order.total, 0) > 0 THEN 'reembolsado'
@@ -460,7 +528,7 @@ BEGIN
   SET estado_pedido = 'cancelado',
       estado_pago = v_nuevo_estado_pago,
       fecha_cierre = COALESCE(v_order.fecha_cierre, now()),
-      motivo_cancelacion = COALESCE(v_motivo, v_order.motivo_cancelacion),
+      motivo_cancelacion = v_motivo,
       nota_general = COALESCE(v_nota, v_order.nota_general)
   WHERE id = p_order_id;
 
@@ -597,10 +665,15 @@ BEGIN
     END IF;
   END IF;
 
-  v_propina := COALESCE(p_propina, 0);
-  IF v_propina < 0 THEN
+  IF p_propina IS NOT NULL AND (
+    p_propina = 'NaN'::numeric
+    OR p_propina = 'Infinity'::numeric
+    OR p_propina = '-Infinity'::numeric
+    OR p_propina < 0
+  ) THEN
     RETURN jsonb_build_object('status', 'validation_error', 'error_code', 'INVALID_TIP', 'message', 'La propina no puede ser negativa.');
   END IF;
+  v_propina := COALESCE(p_propina, 0);
 
   IF p_metodo_pago_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.metodos_pago mp WHERE mp.id = p_metodo_pago_id) THEN
     RETURN jsonb_build_object('status', 'validation_error', 'error_code', 'PAYMENT_METHOD_INVALID', 'message', 'Método de pago inválido.');
@@ -917,7 +990,12 @@ BEGIN
     RETURN jsonb_build_object('status', 'validation_error', 'error_code', 'EMPTY_ITEMS', 'message', 'Debes incluir al menos un producto.');
   END IF;
 
-  IF p_propina IS NOT NULL AND p_propina < 0 THEN
+  IF p_propina IS NOT NULL AND (
+    p_propina = 'NaN'::numeric
+    OR p_propina = 'Infinity'::numeric
+    OR p_propina = '-Infinity'::numeric
+    OR p_propina < 0
+  ) THEN
     RETURN jsonb_build_object('status', 'validation_error', 'error_code', 'INVALID_TIP', 'message', 'La propina no puede ser negativa.');
   END IF;
 

@@ -2,6 +2,8 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } 
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '@auth/data-access/auth.services';
+import { UserRole } from '@core/domain/order/order.types';
 import { OrdersService } from '@core/services/orders.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
 import { LoggerService } from '@core/services/logger.service';
@@ -38,6 +40,14 @@ export class OrderDetail implements OnInit {
   private logger = inject(LoggerService);
   private ticketService = inject(TicketService);
   private tickService = inject(TickService);
+  private authService = inject(AuthService, { optional: true });
+
+  readonly userRole = computed<UserRole>(() => {
+    if (this.authService?.isAuthenticated() === true && this.authService?.profileLoaded()) {
+      return this.authService.role();
+    }
+    return 'mesero';
+  });
 
   orderId = signal<string | null>(null);
   orderIdNumber = computed(() => {

@@ -4,7 +4,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { OrderRequestLocation } from '@core/models/order.model';
 import { parseLocationMetadata, getGoogleMapsUrl, getDeliveryWhatsAppShareUrl } from '@core/utils/order-location.utils';
 import { OrderPolicy } from '@core/domain/order/order.policy';
-import { ServiceTypeCode } from '@core/domain/order/order.types';
+import { ServiceTypeCode, UserRole } from '@core/domain/order/order.types';
 import { validateServiceTypePrerequisites } from '@core/domain/order/order.state-machine';
 
 export interface ServiceTypeChangeEvent {
@@ -279,6 +279,7 @@ export interface ServiceTypeChangeEvent {
 export class OrderDetailSummary {
   order = input.required<any>();
   currentTime = input.required<number>();
+  role = input<UserRole>('mesero');
 
   changeServiceType = output<ServiceTypeChangeEvent>();
 
@@ -291,7 +292,7 @@ export class OrderDetailSummary {
   canChangeService(): boolean {
     const o = this.order();
     if (!o) return false;
-    return OrderPolicy.canChangeServiceType(o);
+    return OrderPolicy.canChangeServiceType(o, this.role());
   }
 
   startEditingService() {

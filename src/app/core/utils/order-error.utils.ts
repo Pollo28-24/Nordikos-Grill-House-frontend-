@@ -29,12 +29,16 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'El cliente seleccionado no existe.',
   ORDER_ALREADY_PAID:
     'La orden ya fue cobrada; solicita apoyo de gerencia para modificarla.',
+  ORDER_REFUNDED:
+    'La orden fue reembolsada; solo gerencia o administración pueden modificar su estado de pago.',
   ORDER_ALREADY_DELIVERED:
     'La orden ya fue entregada; solicita apoyo de gerencia para modificarla.',
   ORDER_CANCELLED:
     'No se pueden modificar órdenes canceladas.',
   ORDER_ALREADY_CANCELLED:
     'Esta orden ya fue cancelada previamente.',
+  CANCELLATION_REASON_REQUIRED:
+    'Debes indicar el motivo de la cancelación.',
   ORDER_NOT_FOUND:
     'No se encontró la orden solicitada.',
   ITEM_ALREADY_CANCELLED:
@@ -49,6 +53,8 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'Para cancelar la orden usa la acción Cancelar Orden e indica el motivo.',
   EMPTY_ORDER_IDS:
     'Debes seleccionar al menos una orden para actualizar.',
+  INVALID_ORDER_IDS:
+    'La lista de órdenes seleccionada tiene un formato inválido.',
   ORDER_IDS_LIMIT_EXCEEDED:
     'La selección supera el límite máximo de órdenes por operación.',
   REQUEST_NOT_FOUND:
