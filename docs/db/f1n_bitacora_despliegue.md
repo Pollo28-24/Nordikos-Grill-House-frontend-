@@ -181,8 +181,8 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
 - **Rollback idempotente (`psql -v ON_ERROR_STOP=1`):** `rollback_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql` ejecutado **2 veces consecutivas** (`COMMIT` -> `COMMIT`), además verificado con datos vivos creados por el flujo 2B dejando esquema, `GRANT`s y trigger idénticos a PR #5.
 - **`npx supabase db reset --yes`:** Exit **`0`** (`26` migraciones + `seed.sql`).
 - **`npx supabase test db`:** **PASS (`Files=7, Tests=223`)**, incluyendo `44` aserciones en `f1_2b_personal_y_cambio_clave.test.sql`.
-- **`npx tsc --noEmit -p tsconfig.app.json` y `tsconfig.spec.json`:** Exit **`0`**.
-- **`npx ng test --no-watch --browsers=ChromeHeadless --progress=false`:** **`138 SUCCESS` (`0 FAILED`)**.
+- **`npx ngc --noEmit -p tsconfig.app.json` y `tsc --noEmit -p tsconfig.spec.json`:** Exit **`0`**.
+- **`npx ng test --no-watch --browsers=ChromeHeadless --progress=false`:** **`140 SUCCESS` (`0 FAILED`)**.
 - **Suite E2E local contra Edge Functions (`npx supabase functions serve`):** PASS completo (`OPTIONS`/`POST` CORS y `403 FORBIDDEN_ORIGIN`, `401`, `403`, `400` roles prohibidos y `%`, `201` con correo `_` tras `a1b`/`a2b`, `413 PAYLOAD_TOO_LARGE` en body `> 16 KB`, duplicado `409`, onboarding completo, cambio de rol, auto-protección `409`, desactivación + revocación inmediata de `refreshSession`, aborto atómico `500 MANAGE_STAFF_TRANSACTION_FAILED` al fallar auditoría conservando `activo=true` y sesiones, carrera concurrente HTTP + SQL paralelo de 2 admins dejando exactamente `1` admin activo, y compensación `deleteUser` con `0` huérfanos en `crear-cuenta-personal`).
 
 ### 7.4 Reglas Operativas, CORS y Secuencia de Despliegue 2B

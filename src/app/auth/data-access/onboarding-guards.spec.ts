@@ -1,4 +1,4 @@
-import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { importProvidersFrom, PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, provideRouter } from '@angular/router';
 import { routes } from '@app/app.routes';
@@ -7,7 +7,10 @@ import {
   POS_ROLES,
   type UserProfile,
 } from '@auth/data-access/auth.services';
+import ChangePasswordComponent from '@auth/features/change-password/change-password';
 import { LoggerService } from '@core/services/logger.service';
+import { ToastService } from '@core/services/toast.service';
+import { ManageStaffPage } from '@pages/manage-staff/manage-staff';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import {
   changePasswordGuard,
@@ -15,6 +18,32 @@ import {
   publicGuard,
   roleGuard,
 } from '@shared/guards/auth-guard';
+import {
+  AlertCircle,
+  Bell,
+  BookOpen,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  Home,
+  KeyRound,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Menu,
+  Phone,
+  PlusCircle,
+  RefreshCw,
+  Search,
+  Shield,
+  TrendingUp,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-angular';
+import { LucideAngularModule } from 'lucide-angular';
 
 describe('Fase 1 Bloque 2 — Guards, Onboarding y POS_ROLES RBAC', () => {
   let router: Router;
@@ -280,5 +309,102 @@ describe('Fase 1 Bloque 2 — Guards, Onboarding y POS_ROLES RBAC', () => {
     expect(ordersByService?.canActivate?.length).toBe(2);
     expect(ordersRequests?.canActivate?.length).toBe(2);
     expect(ordersDetail?.canActivate?.length).toBe(2);
+  });
+});
+
+describe('Componentes UI 2B (compilación AOT y controles)', () => {
+  beforeEach(() => {
+    const supabaseMock = {
+      supabaseClient: {
+        auth: {
+          getSession: jasmine.createSpy('getSession').and.resolveTo({
+            data: { session: null },
+            error: null,
+          }),
+          onAuthStateChange: jasmine.createSpy('onAuthStateChange').and.returnValue({
+            data: { subscription: { unsubscribe: jasmine.createSpy('unsubscribe') } },
+          }),
+        },
+        from: jasmine.createSpy('from').and.returnValue({
+          select: jasmine.createSpy('select').and.returnValue({
+            eq: jasmine.createSpy('eq').and.returnValue({
+              order: jasmine.createSpy('orderFirst').and.returnValue({
+                order: jasmine.createSpy('orderSecond').and.resolveTo({ data: [], error: null }),
+              }),
+              maybeSingle: jasmine.createSpy('maybeSingle').and.resolveTo({ data: null, error: null }),
+            }),
+          }),
+        }),
+      },
+    };
+
+    const toastSpy = jasmine.createSpyObj<ToastService>('ToastService', ['show']);
+    const loggerSpy = jasmine.createSpyObj<LoggerService>('LoggerService', ['info', 'warn', 'error']);
+
+    TestBed.configureTestingModule({
+      imports: [ChangePasswordComponent, ManageStaffPage],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: SupabaseService, useValue: supabaseMock },
+        { provide: ToastService, useValue: toastSpy },
+        { provide: LoggerService, useValue: loggerSpy },
+        importProvidersFrom(
+          LucideAngularModule.pick({
+            AlertCircle,
+            Bell,
+            BookOpen,
+            Check,
+            Copy,
+            Eye,
+            EyeOff,
+            Home,
+            KeyRound,
+            Loader2,
+            Lock,
+            LogOut,
+            Mail,
+            Menu,
+            Phone,
+            PlusCircle,
+            RefreshCw,
+            Search,
+            Shield,
+            TrendingUp,
+            UserPlus,
+            Users,
+            X,
+          })
+        ),
+      ],
+    });
+  });
+
+  it('ChangePasswordComponent alterna visibilidad de contraseña sin errores de template', () => {
+    const fixture = TestBed.createComponent(ChangePasswordComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    expect(cmp.showPassword()).toBeFalse();
+    expect(cmp.showConfirm()).toBeFalse();
+
+    cmp.toggleShowPassword();
+    cmp.toggleShowConfirm();
+    fixture.detectChanges();
+
+    expect(cmp.showPassword()).toBeTrue();
+    expect(cmp.showConfirm()).toBeTrue();
+  });
+
+  it('ManageStaffPage compila su template y alterna formulario de alta', () => {
+    const fixture = TestBed.createComponent(ManageStaffPage);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    expect(cmp.showCreateForm()).toBeFalse();
+    cmp.toggleCreateForm();
+    fixture.detectChanges();
+    expect(cmp.showCreateForm()).toBeTrue();
   });
 });

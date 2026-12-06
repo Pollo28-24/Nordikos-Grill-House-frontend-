@@ -62,7 +62,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
               />
               <button
                 type="button"
-                (click)="showPassword.update(v => !v)"
+                (click)="toggleShowPassword()"
                 class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
                 [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
               >
@@ -99,7 +99,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
               />
               <button
                 type="button"
-                (click)="showConfirm.update(v => !v)"
+                (click)="toggleShowConfirm()"
                 class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
                 [attr.aria-label]="showConfirm() ? 'Ocultar confirmación' : 'Ver confirmación'"
               >
@@ -184,6 +184,14 @@ export default class ChangePasswordComponent {
       .subscribe((value) => {
         this.passwordDraft.set(value);
       });
+  }
+
+  toggleShowPassword(): void {
+    this.showPassword.update((visible) => !visible);
+  }
+
+  toggleShowConfirm(): void {
+    this.showConfirm.update((visible) => !visible);
   }
 
   async submit(): Promise<void> {
