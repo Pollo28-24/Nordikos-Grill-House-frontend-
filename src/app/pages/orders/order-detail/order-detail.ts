@@ -2,6 +2,8 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } 
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '@auth/data-access/auth.services';
+import { UserRole } from '@core/domain/order/order.types';
 import { OrdersService } from '@core/services/orders.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
 import { LoggerService } from '@core/services/logger.service';
@@ -38,6 +40,14 @@ export class OrderDetail implements OnInit {
   private logger = inject(LoggerService);
   private ticketService = inject(TicketService);
   private tickService = inject(TickService);
+  private authService = inject(AuthService, { optional: true });
+
+  readonly userRole = computed<UserRole>(() => {
+    if (this.authService?.isAuthenticated() === true && this.authService?.profileLoaded()) {
+      return this.authService.role();
+    }
+    return 'mesero';
+  });
 
   orderId = signal<string | null>(null);
   orderIdNumber = computed(() => {
@@ -230,11 +240,12 @@ export class OrderDetail implements OnInit {
     if (!id) return;
 
     try {
-      await this.ordersService.updateOrderStatus(id, 'confirmado', null);
+      const { error } = await this.ordersService.updateOrderStatus(id, 'confirmado', null);
+      if (error) throw error;
       await this.loadOrder(String(id));
       this.feedback.showSuccess('Comanda confirmada con éxito');
     } catch (err: any) {
-      this.feedback.showError('Error al confirmar comanda');
+      this.feedback.showError(err?.message || 'Error al confirmar comanda');
     }
   }
 
@@ -247,7 +258,8 @@ export class OrderDetail implements OnInit {
       message: 'La comanda pasará a estado entregado y registrará su hora de cierre.',
       confirmText: 'Sí, marcar entregado',
       action: async () => {
-        await this.ordersService.updateOrderStatus(id, 'entregado', new Date().toISOString());
+        const { error } = await this.ordersService.updateOrderStatus(id, 'entregado', new Date().toISOString());
+        if (error) throw error;
         await this.loadOrder(String(id));
       },
       successMsg: 'Comanda marcada como entregada',
@@ -267,7 +279,8 @@ export class OrderDetail implements OnInit {
       confirmText: 'Cobro recibido',
       cancelText: 'Cancelar',
       action: async () => {
-        await this.ordersService.updatePaymentStatus(id, 'pagado');
+        const { error } = await this.ordersService.updatePaymentStatus(id, 'pagado');
+        if (error) throw error;
         await this.loadOrder(String(id));
       },
       successMsg: 'Pago registrado con éxito',

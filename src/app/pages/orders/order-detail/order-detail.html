@@ -5,6 +5,7 @@
     <app-order-detail-header 
       [order]="order()"
       [orderId]="orderId()"
+      [role]="userRole()"
       (goBack)="goBack()"
       (openTicket)="openTicket($event)"
       (shareTicketPDF)="shareTicketPDF()"
@@ -22,6 +23,7 @@
         <app-order-detail-summary
           [order]="order()"
           [currentTime]="currentTime()"
+          [role]="userRole()"
           (changeServiceType)="onChangeServiceType($event)"
         />
 
@@ -30,6 +32,7 @@
           [order]="order()"
           [items]="items()"
           [syncStatusMap]="syncStatusMap()"
+          [role]="userRole()"
           (addProducts)="addMoreProducts()"
           (incrementItem)="onIncrementItem($event)"
           (decrementItem)="onDecrementItem($event)"

@@ -9,6 +9,7 @@ import {
   OrderItemSnapshot,
   OrderSnapshot,
   RegisterPaymentCommand,
+  UserRole,
 } from './order.types';
 import {
   OrderItemQuantityAdjustedEvent,
@@ -85,18 +86,18 @@ export class OrderAggregate {
   /**
    * Punto de entrada formal e inmutable para ejecutar cualquier comando de dominio.
    */
-  public execute<T = unknown>(command: OrderCommand): ExecutionResult<T> {
+  public execute<T = unknown>(command: OrderCommand, role: UserRole = 'mesero'): ExecutionResult<T> {
     switch (command.type) {
       case 'ADJUST_ITEM_QUANTITY':
-        return this.handleAdjustItemQuantity(command) as unknown as ExecutionResult<T>;
+        return this.handleAdjustItemQuantity(command, role) as unknown as ExecutionResult<T>;
       case 'CANCEL_ITEM':
-        return this.handleCancelItem(command) as unknown as ExecutionResult<T>;
+        return this.handleCancelItem(command, role) as unknown as ExecutionResult<T>;
       case 'CHANGE_SERVICE_TYPE':
-        return this.handleChangeServiceType(command) as unknown as ExecutionResult<T>;
+        return this.handleChangeServiceType(command, role) as unknown as ExecutionResult<T>;
       case 'CHANGE_ORDER_STATUS':
         return this.handleChangeOrderStatus(command) as unknown as ExecutionResult<T>;
       case 'REGISTER_PAYMENT':
-        return this.handleRegisterPayment(command) as unknown as ExecutionResult<T>;
+        return this.handleRegisterPayment(command, role) as unknown as ExecutionResult<T>;
       default:
         throw new Error(`Comando no soportado: ${(command as any).type}`);
     }
@@ -107,9 +108,10 @@ export class OrderAggregate {
   // ------------------------------------------------------------------------
 
   private handleAdjustItemQuantity(
-    cmd: AdjustItemQuantityCommand
+    cmd: AdjustItemQuantityCommand,
+    role: UserRole = 'mesero'
   ): ExecutionResult<{ newQuantity: number; newTotal: number }> {
-    if (!OrderPolicy.canModifyItems(this.snapshot)) {
+    if (!OrderPolicy.canModifyItems(this.snapshot, role)) {
       return this.failureResult(
         cmd.commandId,
         `No se puede modificar la orden en estado "${this.snapshot.estado_pedido}" o cuando ya está pagada.`
@@ -227,7 +229,8 @@ export class OrderAggregate {
   }
 
   private handleCancelItem(
-    cmd: CancelItemCommand
+    cmd: CancelItemCommand,
+    role: UserRole = 'mesero'
   ): ExecutionResult<{ cancelledItemId: number; newTotal: number }> {
     const itemIndex = this.snapshot.items.findIndex((i) => i.id === cmd.itemId);
     if (itemIndex === -1) {
@@ -235,7 +238,7 @@ export class OrderAggregate {
     }
 
     const currentItem = this.snapshot.items[itemIndex];
-    if (!OrderPolicy.canAdjustItem(this.snapshot, currentItem)) {
+    if (!OrderPolicy.canAdjustItem(this.snapshot, currentItem, role)) {
       return this.failureResult(
         cmd.commandId,
         `No se puede anular el producto en el estado actual de la orden o ítem ya cancelado.`
@@ -300,9 +303,10 @@ export class OrderAggregate {
   }
 
   private handleChangeServiceType(
-    cmd: ChangeServiceTypeCommand
+    cmd: ChangeServiceTypeCommand,
+    role: UserRole = 'mesero'
   ): ExecutionResult<{ newServiceType: string }> {
-    if (!OrderPolicy.canChangeServiceType(this.snapshot)) {
+    if (!OrderPolicy.canChangeServiceType(this.snapshot, role)) {
       return this.failureResult(cmd.commandId, 'No se permite cambiar el servicio en el estado actual.');
     }
 
@@ -442,9 +446,10 @@ export class OrderAggregate {
   }
 
   private handleRegisterPayment(
-    cmd: RegisterPaymentCommand
+    cmd: RegisterPaymentCommand,
+    role: UserRole = 'cajero'
   ): ExecutionResult<{ totalPaid: number }> {
-    if (!OrderPolicy.canRegisterPayment(this.snapshot)) {
+    if (!OrderPolicy.canRegisterPayment(this.snapshot, role)) {
       return this.failureResult(
         cmd.commandId,
         `No se puede registrar pago para una orden en estado "${this.snapshot.estado_pedido}" o que ya fue pagada.`

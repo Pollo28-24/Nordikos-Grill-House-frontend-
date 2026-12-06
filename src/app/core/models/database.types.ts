@@ -502,6 +502,18 @@ isOneToOne: false
             "accept_order_request":
 { Args: { "p_metodo_pago_id": number,"p_request_id": number,"p_turno_id"?: number }; Returns: Json
                            },
+"actualizar_estado_pago_masivo_v1":
+{ Args: { "p_estado_pago": string,"p_order_ids": number[] }; Returns: Json
+                           },
+"actualizar_estado_pago_orden_v1":
+{ Args: { "p_estado_pago": string,"p_metodo_pago_id"?: number | null,"p_order_id": number,"p_propina"?: number | null }; Returns: Json
+                           },
+"actualizar_estado_pedido_masivo_v1":
+{ Args: { "p_estado_pedido": string,"p_order_ids": number[] }; Returns: Json
+                           },
+"actualizar_estado_pedido_v1":
+{ Args: { "p_estado_pedido": string,"p_order_id": number }; Returns: Json
+                           },
 "agregar_items_orden_v1":
 { Args: { "p_items": Json,"p_nota_general"?: string,"p_order_id": number,"p_propina"?: number }; Returns: Json
                            },
@@ -510,6 +522,9 @@ isOneToOne: false
                            },
 "cancelar_item_orden_v1":
 { Args: { "p_item_id": number,"p_motivo"?: string,"p_order_id": number }; Returns: Json
+                           },
+"cancelar_orden_v1":
+{ Args: { "p_motivo_cancelacion"?: string | null,"p_nota_general"?: string | null,"p_order_id": number }; Returns: Json
                            },
 "create_public_order_request_v1":
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
@@ -521,6 +536,9 @@ isOneToOne: false
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_items": Json,"p_metodo_pago_id": number,"p_propina": number,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
                            } |
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_direccion_entrega": string,"p_items": Json,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_propina": number,"p_referencias": string,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
+                           },
+"rechazar_solicitud_pedido_v1":
+{ Args: { "p_motivo_rechazo"?: string | null,"p_request_id": number }; Returns: Json
                            }
           }
           Enums: {

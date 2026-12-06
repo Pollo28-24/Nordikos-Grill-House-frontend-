@@ -428,7 +428,7 @@ export class OrdersByService implements OnInit, OnDestroy {
       order.estado_pedido = oldStatus;
       order.fecha_cierre = oldCloseDate;
       this.orders.set([...this.orders()]);
-      this.feedback.showError('Error al actualizar pedido');
+      this.feedback.showError(err?.message || 'Error al actualizar pedido');
       this.logger.error('Error updating status', err, 'OrdersByService');
     }
   }
@@ -445,7 +445,7 @@ export class OrdersByService implements OnInit, OnDestroy {
     } catch (err: any) {
       order.estado_pago = oldStatus;
       this.orders.set([...this.orders()]);
-      this.feedback.showError('Error al actualizar pago');
+      this.feedback.showError(err?.message || 'Error al actualizar pago');
       this.logger.error('Error updating payment', err, 'OrdersByService');
     }
   }
@@ -490,36 +490,65 @@ export class OrdersByService implements OnInit, OnDestroy {
     }
   }
 
+  private filterBulkEligibleOrders<T extends { id: number; estado_pedido: string; estado_pago: string }>(
+    orders: T[],
+    type: 'pedido' | 'pago',
+    status: OrderStatus | PaymentStatus
+  ): T[] {
+    if (type === 'pedido') {
+      if (status === 'entregado') {
+        return orders.filter(o => o.estado_pedido !== 'entregado' && o.estado_pedido !== 'cancelado');
+      }
+      return orders.filter(o => o.estado_pedido !== 'cancelado');
+    }
+
+    if (status === 'pagado') {
+      return orders.filter(o => o.estado_pago === 'pendiente' && o.estado_pedido !== 'cancelado');
+    }
+
+    return orders.filter(o => o.estado_pedido !== 'cancelado');
+  }
+
   async bulkUpdateStatus(type: 'pedido' | 'pago', status: OrderStatus | PaymentStatus) {
-    const filteredOrders = this.filtered();
-    if (filteredOrders.length === 0) return;
+    const eligibleOrders = this.filterBulkEligibleOrders(this.filtered(), type, status);
+    if (eligibleOrders.length === 0) return;
 
-    const ids = filteredOrders.map(o => o.id);
-    const oldVal = [...this.orders()];
-
+    const ids = eligibleOrders.map(o => o.id);
     const newCloseDate = status === 'entregado' ? new Date().toISOString() : undefined;
 
-    this.orders.update(all => all.map(o => {
-      if (ids.includes(o.id)) {
-        if (type === 'pedido') {
-          return { ...o, estado_pedido: status as OrderStatus, fecha_cierre: newCloseDate };
-        } else {
-          return { ...o, estado_pago: status as PaymentStatus };
-        }
-      }
-      return o;
-    }));
-
     try {
-      const error = type === 'pedido'
-        ? (await this.ordersService.bulkUpdateOrderStatus(ids, status as OrderStatus, newCloseDate ?? null)).error
-        : (await this.ordersService.bulkUpdatePaymentStatus(ids, status as PaymentStatus)).error;
-        
-      if (error) throw error;
-      this.feedback.showSuccess('Actualización masiva completada');
+      const response = type === 'pedido'
+        ? await this.ordersService.bulkUpdateOrderStatus(ids, status as OrderStatus, newCloseDate ?? null)
+        : await this.ordersService.bulkUpdatePaymentStatus(ids, status as PaymentStatus);
+
+      if (response.error) throw response.error;
+
+      const updatedIds = Array.isArray(response.data?.['updated_ids'])
+        ? response.data['updated_ids'].map((id: unknown) => Number(id))
+        : [];
+
+      if (updatedIds.length > 0) {
+        const updatedSet = new Set(updatedIds);
+        this.orders.update(all => all.map(o => {
+          if (!updatedSet.has(o.id)) {
+            return o;
+          }
+          if (type === 'pedido') {
+            return { ...o, estado_pedido: status as OrderStatus, fecha_cierre: newCloseDate ?? o.fecha_cierre };
+          }
+          return { ...o, estado_pago: status as PaymentStatus };
+        }));
+      }
+
+      if (updatedIds.length < ids.length) {
+        this.feedback.showSuccess(
+          `Actualización parcial: ${updatedIds.length} de ${ids.length} órdenes actualizadas.`
+        );
+      } else {
+        this.feedback.showSuccess('Actualización masiva completada');
+      }
     } catch (err: any) {
-      this.orders.set(oldVal);
-      this.feedback.showError('Error en actualización masiva');
+      this.feedback.showError(err?.message || 'Error en actualización masiva');
     }
   }
 

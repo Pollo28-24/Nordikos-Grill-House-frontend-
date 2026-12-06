@@ -148,12 +148,20 @@ export class OrdersRepository {
       }
 
       // Actualizar en BD usando Supabase directamente
-      const { error } = await this.supabase
+      const { data, error } = await this.supabase
         .from('orders')
         .update(updatePayload)
-        .eq('id', orderId);
+        .eq('id', orderId)
+        .select('id');
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        const noRowsError: any = new Error(
+          'No se pudo actualizar el tipo de servicio (la orden no existe o requiere permisos de gerencia).'
+        );
+        noRowsError.nonRetryable = true;
+        throw noRowsError;
+      }
 
       this.logger.info('Tipo de servicio actualizado en Supabase', { orderId, serviceCode, numeroMesa, commandId }, 'OrdersRepository');
       return { serviceCode };
@@ -161,7 +169,7 @@ export class OrdersRepository {
   }
 
   /**
-   * Persiste la anulación de la comanda completa con motivo tipado.
+   * Persiste la anulación de la comanda completa mediante RPC atómica con validación de rol.
    */
   async persistOrderCancellation(
     orderId: number,
@@ -169,19 +177,16 @@ export class OrdersRepository {
     commandId: string
   ): Promise<RepositoryExecutionResult<{ orderId: number }>> {
     return this.executeWithRetry(async () => {
-      const { order } = await this.api.getOrderById(orderId);
-      const currentNote = order?.nota_general || '';
-
-      const { error } = await this.api.cancelOrder(orderId, currentNote, reason);
+      const { error } = await this.api.cancelOrder(orderId, reason);
       if (error) throw error;
 
-      this.logger.info('Comanda cancelada en Supabase', { orderId, reason, commandId }, 'OrdersRepository');
+      this.logger.info('Comanda cancelada vía RPC en Supabase', { orderId, reason, commandId }, 'OrdersRepository');
       return { orderId };
     }, commandId);
   }
 
   /**
-   * Persiste el registro de cobro/pago de la comanda.
+   * Persiste el registro de cobro/pago de la comanda calculando total en servidor vía RPC.
    */
   async persistPaymentRegistration(
     orderId: number,
@@ -191,18 +196,12 @@ export class OrdersRepository {
     commandId: string
   ): Promise<RepositoryExecutionResult<{ orderId: number; total: number }>> {
     return this.executeWithRetry(async () => {
-      const { error: payError } = await this.api.updatePaymentStatus(orderId, 'pagado');
-      if (payError) throw payError;
+      const { data, error } = await this.api.registerPayment(orderId, paymentMethodId, propina);
+      if (error) throw error;
 
-      const { error: orderError } = await this.supabase
-        .from('orders')
-        .update({ metodo_pago_id: paymentMethodId, propina, total })
-        .eq('id', orderId);
-
-      if (orderError) throw orderError;
-
-      this.logger.info('Pago de comanda registrado con éxito', { orderId, paymentMethodId, propina, total, commandId }, 'OrdersRepository');
-      return { orderId, total };
+      const authoritativeTotal = Number(data?.['total'] ?? total);
+      this.logger.info('Pago de comanda registrado vía RPC', { orderId, paymentMethodId, propina, total: authoritativeTotal, commandId }, 'OrdersRepository');
+      return { orderId, total: authoritativeTotal };
     }, commandId);
   }
 
@@ -235,6 +234,17 @@ export class OrdersRepository {
             success: false,
             error: 'Conflicto de concurrencia. La orden fue modificada por otro usuario.',
             syncStatus: 'CONFLICT',
+          };
+        }
+
+        if (err?.nonRetryable === true || err?.code === '42501') {
+          this.logger.warn(`Operación rechazada sin reintentos para command ${commandId}`, err, 'OrdersRepository');
+          return {
+            success: false,
+            error: err?.code === '42501'
+              ? 'No tienes permisos suficientes para realizar esta operación.'
+              : (err?.message || 'Operación no permitida.'),
+            syncStatus: 'FAILED',
           };
         }
 

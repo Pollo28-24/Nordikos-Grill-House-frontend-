@@ -1,4 +1,5 @@
 import { OrderAggregate } from './order.aggregate';
+import { OrderPolicy } from './order.policy';
 import { OrderSnapshot, OrderItemSnapshot, AdjustItemQuantityCommand, CancelItemCommand, ChangeServiceTypeCommand, ChangeOrderStatusCommand, RegisterPaymentCommand } from './order.types';
 
 describe('OrderAggregate (Pure Functional Domain Root)', () => {
@@ -308,6 +309,49 @@ describe('OrderAggregate (Pure Functional Domain Root)', () => {
       const { result } = aggregate.execute(cmd);
       expect(result.success).toBe(false);
       expect(result.error).toContain('inferior');
+    });
+  });
+
+  describe('OrderPolicy & RBAC roles (admin/gerente/cajero/mesero/cocinero/pendiente)', () => {
+    const paidSnapshot: OrderSnapshot = {
+      ...mockInitialSnapshot,
+      estado_pago: 'pagado',
+    };
+
+    it('restringe canModifyItems y canChangeServiceType en orden pagada a gerente y admin', () => {
+      expect(OrderPolicy.canModifyItems(paidSnapshot, 'mesero')).toBe(false);
+      expect(OrderPolicy.canModifyItems(paidSnapshot, 'cajero')).toBe(false);
+      expect(OrderPolicy.canModifyItems(paidSnapshot, 'gerente')).toBe(true);
+      expect(OrderPolicy.canModifyItems(paidSnapshot, 'admin')).toBe(true);
+
+      expect(OrderPolicy.canChangeServiceType(paidSnapshot, 'mesero')).toBe(false);
+      expect(OrderPolicy.canChangeServiceType(paidSnapshot, 'cajero')).toBe(false);
+      expect(OrderPolicy.canChangeServiceType(paidSnapshot, 'gerente')).toBe(true);
+      expect(OrderPolicy.canChangeServiceType(paidSnapshot, 'admin')).toBe(true);
+    });
+
+    it('bloquea a cocinero y pendiente todas las acciones POS sobre el snapshot', () => {
+      for (const role of ['cocinero', 'pendiente'] as const) {
+        expect(OrderPolicy.canModifyItems(mockInitialSnapshot, role)).toBe(false);
+        expect(OrderPolicy.canChangeServiceType(mockInitialSnapshot, role)).toBe(false);
+        expect(OrderPolicy.canCancelOrder(mockInitialSnapshot, role)).toBe(false);
+        expect(OrderPolicy.canRegisterPayment(mockInitialSnapshot, role)).toBe(false);
+      }
+    });
+
+    it('OrderAggregate.execute respeta el rol para CHANGE_SERVICE_TYPE en orden pagada', () => {
+      const aggregate = OrderAggregate.create(paidSnapshot);
+      const cmd: ChangeServiceTypeCommand = {
+        type: 'CHANGE_SERVICE_TYPE',
+        commandId: 'cmd-rbac-serv',
+        orderId: 101,
+        newServiceTypeId: 2,
+        newServiceCode: 'llevar',
+      };
+
+      expect(aggregate.execute(cmd, 'mesero').result.success).toBe(false);
+      expect(aggregate.execute(cmd, 'gerente').result.success).toBe(true);
+      expect(aggregate.execute(cmd, 'admin').result.success).toBe(true);
     });
   });
 });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { CommonModule, NgClass } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderPolicy } from '@core/domain/order/order.policy';
+import { UserRole } from '@core/domain/order/order.types';
 
 @Component({
   selector: 'app-order-detail-header',
@@ -155,6 +156,7 @@ import { OrderPolicy } from '@core/domain/order/order.policy';
 export class OrderDetailHeader {
   order = input<any>();
   orderId = input.required<string | null>();
+  role = input<UserRole>('mesero');
 
   goBack = output<void>();
   openTicket = output<'kitchen' | 'account'>();
@@ -175,6 +177,6 @@ export class OrderDetailHeader {
   canCancelOrder(): boolean {
     const o = this.order();
     if (!o) return false;
-    return OrderPolicy.canCancelOrder(o);
+    return OrderPolicy.canCancelOrder(o, this.role());
   }
 }
