@@ -42,46 +42,12 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const { data: target, error: targetErr } = await adminClient
-    .from('perfiles')
-    .select('usuario_id, nombre_completo, email, telefono, rol, tipo_cuenta, activo, debe_cambiar_clave')
-    .eq('usuario_id', targetUserId)
-    .maybeSingle();
-
-  if (targetErr) {
-    return jsonResponse(
-      { error_code: 'PROFILE_FETCH_FAILED', error: 'Error al consultar el perfil destino.' },
-      500,
-      corsHeaders
-    );
-  }
-
-  if (!target) {
-    return jsonResponse(
-      { error_code: 'PROFILE_NOT_FOUND', error: 'No se encontró el perfil indicado.' },
-      404,
-      corsHeaders
-    );
-  }
-
-  if (target.tipo_cuenta !== 'personal') {
-    return jsonResponse(
-      {
-        error_code: 'INVALID_ACCOUNT_TYPE',
-        error: 'Solo cuentas de personal pueden administrarse desde este módulo.',
-      },
-      400,
-      corsHeaders
-    );
-  }
-
-  // Validar parámetros por acción
-  let nextRol = target.rol;
-  let nextActivo = target.activo;
+  let requestedRol: AssignableStaffRole | null = null;
+  let requestedActivo: boolean | null = null;
 
   if (accion === 'cambiar_rol') {
-    const requestedRol = typeof body.rol === 'string' ? body.rol.trim() : '';
-    if (!ASSIGNABLE_STAFF_ROLES.includes(requestedRol as AssignableStaffRole)) {
+    const rawRol = typeof body.rol === 'string' ? body.rol.trim() : '';
+    if (!ASSIGNABLE_STAFF_ROLES.includes(rawRol as AssignableStaffRole)) {
       return jsonResponse(
         {
           error_code: 'INVALID_ROLE',
@@ -91,17 +57,7 @@ Deno.serve(async (req: Request) => {
         corsHeaders
       );
     }
-    if (target.usuario_id === caller.id) {
-      return jsonResponse(
-        {
-          error_code: 'SELF_ROLE_CHANGE_FORBIDDEN',
-          error: 'No puedes cambiar o degradar tu propio rol administrativo.',
-        },
-        409,
-        corsHeaders
-      );
-    }
-    nextRol = requestedRol;
+    requestedRol = rawRol as AssignableStaffRole;
   }
 
   if (accion === 'cambiar_estado') {
@@ -112,104 +68,71 @@ Deno.serve(async (req: Request) => {
         corsHeaders
       );
     }
-    if (target.usuario_id === caller.id && body.activo === false) {
-      return jsonResponse(
-        {
-          error_code: 'SELF_DEACTIVATION_FORBIDDEN',
-          error: 'No puedes desactivar tu propia cuenta administrativa.',
-        },
-        409,
-        corsHeaders
-      );
-    }
-    nextActivo = body.activo;
+    requestedActivo = body.activo;
   }
 
-  // Bloqueo explícito de último administrador activo (service_role bypasses auth.uid() en trigger)
-  const touchesActiveAdmin = target.rol === 'admin' && target.activo === true;
-  const removesAdminPower = nextRol !== 'admin' || nextActivo === false;
+  // Transacción atómica en BD: bloqueo FOR UPDATE de admins activos, validación último admin/self,
+  // UPDATE en public.perfiles, revocación de sesiones y registro obligatorio en registros_auditoria.
+  const { data: rpcData, error: rpcError } = await adminClient.rpc('admin_gestionar_personal_v1', {
+    p_actor_id: caller.id,
+    p_target_id: targetUserId,
+    p_accion: accion,
+    p_rol: requestedRol,
+    p_activo: requestedActivo,
+  });
 
-  if (touchesActiveAdmin && removesAdminPower) {
-    const { count: otherAdminsCount, error: countErr } = await adminClient
-      .from('perfiles')
-      .select('usuario_id', { count: 'exact', head: true })
-      .eq('rol', 'admin')
-      .eq('activo', true)
-      .neq('usuario_id', target.usuario_id);
-
-    if (countErr) {
-      return jsonResponse(
-        { error_code: 'ADMIN_COUNT_FAILED', error: 'No se pudo verificar administradores activos.' },
-        500,
-        corsHeaders
-      );
-    }
-
-    if ((otherAdminsCount ?? 0) < 1) {
-      return jsonResponse(
-        {
-          error_code: 'LAST_ADMIN_PROTECTED',
-          error: 'No se puede desactivar ni degradar al último administrador activo del sistema.',
-        },
-        409,
-        corsHeaders
-      );
-    }
-  }
-
-  const updateFields =
-    accion === 'cambiar_rol' ? { rol: nextRol } : { activo: nextActivo };
-
-  const { data: updatedProfile, error: updateErr } = await adminClient
-    .from('perfiles')
-    .update(updateFields)
-    .eq('usuario_id', target.usuario_id)
-    .select('usuario_id, nombre_completo, email, telefono, rol, tipo_cuenta, activo, debe_cambiar_clave, created_at')
-    .single();
-
-  if (updateErr || !updatedProfile) {
+  if (rpcError) {
     return jsonResponse(
       {
-        error_code: 'PROFILE_UPDATE_FAILED',
-        error: updateErr?.message || 'No se pudo actualizar el perfil del empleado.',
+        error_code: 'MANAGE_STAFF_TRANSACTION_FAILED',
+        error: 'No se pudo completar la operación administrativa de forma atómica.',
       },
       500,
       corsHeaders
     );
   }
 
-  let sessionRevoked: boolean | null = null;
-  if (accion === 'cambiar_estado' && nextActivo === false) {
-    const { error: revokeErr } = await adminClient.rpc('revocar_sesiones_usuario_v1', {
-      p_usuario_id: target.usuario_id,
-    });
-    sessionRevoked = !revokeErr;
-  }
+  const result = (rpcData ?? null) as {
+    status?: string;
+    http_status?: number;
+    error_code?: string;
+    error?: string;
+    usuario?: Record<string, unknown>;
+    session_revoked?: boolean;
+  } | null;
 
-  const { error: auditErr } = await adminClient.from('registros_auditoria').insert({
-    tabla: 'perfiles',
-    registro_id: target.usuario_id,
-    accion: 'UPDATE',
-    actor_usuario_id: caller.id,
-    datos_anteriores: {
-      rol: target.rol,
-      activo: target.activo,
-      tipo_cuenta: target.tipo_cuenta,
-    },
-    datos_nuevos: {
-      rol: updatedProfile.rol,
-      activo: updatedProfile.activo,
-      tipo_cuenta: updatedProfile.tipo_cuenta,
-      accion_admin: accion,
-      ...(sessionRevoked !== null ? { session_revoked: sessionRevoked } : {}),
-    },
-  });
-
-  if (auditErr) {
+  if (!result) {
     return jsonResponse(
       {
-        error_code: 'AUDIT_INSERT_FAILED',
-        error: 'El perfil se actualizó pero falló el registro obligatorio en auditoría.',
+        error_code: 'EMPTY_RPC_RESPONSE',
+        error: 'Respuesta vacía al gestionar la cuenta de personal.',
+      },
+      500,
+      corsHeaders
+    );
+  }
+
+  if (result.status === 'error') {
+    const status = typeof result.http_status === 'number' ? result.http_status : 400;
+    return jsonResponse(
+      {
+        error_code: result.error_code ?? 'MANAGE_STAFF_ERROR',
+        error: result.error ?? 'Error al gestionar la cuenta de personal.',
+      },
+      status,
+      corsHeaders
+    );
+  }
+
+  if (
+    result.status !== 'updated' ||
+    !result.usuario ||
+    (accion === 'cambiar_estado' && requestedActivo === false && result.session_revoked !== true)
+  ) {
+    return jsonResponse(
+      {
+        error_code: 'SESSION_REVOCATION_UNCONFIRMED',
+        error: 'La actualización no confirmó la revocación obligatoria de sesiones.',
       },
       500,
       corsHeaders
@@ -219,8 +142,10 @@ Deno.serve(async (req: Request) => {
   return jsonResponse(
     {
       status: 'updated',
-      usuario: updatedProfile,
-      ...(sessionRevoked !== null ? { session_revoked: sessionRevoked } : {}),
+      usuario: result.usuario,
+      ...(typeof result.session_revoked === 'boolean'
+        ? { session_revoked: result.session_revoked }
+        : {}),
     },
     200,
     corsHeaders

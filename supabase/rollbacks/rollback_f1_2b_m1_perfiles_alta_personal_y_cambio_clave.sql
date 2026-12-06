@@ -4,6 +4,8 @@
 
 BEGIN;
 
+DROP FUNCTION IF EXISTS public.admin_gestionar_personal_v1(uuid, uuid, text, text, boolean);
+DROP FUNCTION IF EXISTS public.admin_existe_email_perfil_v1(text);
 DROP FUNCTION IF EXISTS public.revocar_sesiones_usuario_v1(uuid);
 DROP FUNCTION IF EXISTS public.completar_primer_cambio_clave_v1();
 

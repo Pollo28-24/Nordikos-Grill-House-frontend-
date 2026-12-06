@@ -51,6 +51,9 @@ const STAFF_ERROR_MESSAGES: Record<string, string> = {
   SELF_DEACTIVATION_FORBIDDEN: 'No puedes desactivar tu propia cuenta administrativa.',
   LAST_ADMIN_PROTECTED: 'No se puede desactivar ni degradar al último administrador activo.',
   AUDIT_INSERT_FAILED: 'No se pudo completar el registro obligatorio en auditoría.',
+  PAYLOAD_TOO_LARGE: 'La solicitud excede el tamaño máximo permitido.',
+  MANAGE_STAFF_TRANSACTION_FAILED: 'No se pudo completar la operación administrativa de forma atómica.',
+  SESSION_REVOCATION_UNCONFIRMED: 'No se pudo confirmar la revocación obligatoria de sesiones.',
 };
 
 const STAFF_SELECT_COLUMNS =

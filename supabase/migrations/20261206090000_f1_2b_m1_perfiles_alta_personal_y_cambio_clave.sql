@@ -169,8 +169,8 @@ BEGIN
     );
   END IF;
 
-  IF NOT v_perfil.activo OR v_perfil.rol = 'pendiente' THEN
-    RAISE EXCEPTION 'Solo cuentas activas pueden completar el cambio de contraseña inicial.'
+  IF NOT v_perfil.activo OR v_perfil.rol = 'pendiente' OR v_perfil.tipo_cuenta IS DISTINCT FROM 'personal' THEN
+    RAISE EXCEPTION 'Solo cuentas activas de personal pueden completar el cambio de contraseña inicial.'
       USING ERRCODE = '42501';
   END IF;
 
@@ -225,6 +225,222 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.revocar_sesiones_usuario_v1(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.revocar_sesiones_usuario_v1(uuid) TO service_role;
+
+-- 4c. RPC exclusiva para service_role: verificación exacta de email en perfiles sin wildcards ILIKE
+CREATE OR REPLACE FUNCTION public.admin_existe_email_perfil_v1(p_email text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.perfiles p
+    WHERE p.email IS NOT NULL
+      AND pg_catalog.lower(pg_catalog.btrim(p.email)) =
+          pg_catalog.lower(pg_catalog.btrim(COALESCE(p_email, '')))
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_existe_email_perfil_v1(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_existe_email_perfil_v1(text) TO service_role;
+
+-- 4d. RPC exclusiva para service_role: gestión atómica de personal con bloqueo FOR UPDATE contra carrera de último admin
+CREATE OR REPLACE FUNCTION public.admin_gestionar_personal_v1(
+  p_actor_id uuid,
+  p_target_id uuid,
+  p_accion text,
+  p_rol text DEFAULT NULL,
+  p_activo boolean DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_actor public.perfiles%ROWTYPE;
+  v_target public.perfiles%ROWTYPE;
+  v_updated public.perfiles%ROWTYPE;
+  v_next_rol text;
+  v_next_activo boolean;
+  v_touches_active_admin boolean;
+  v_removes_admin_power boolean;
+  v_other_admins integer;
+  v_session_revoked boolean := NULL;
+  v_datos_nuevos jsonb;
+BEGIN
+  IF p_actor_id IS NULL OR p_target_id IS NULL THEN
+    RAISE EXCEPTION 'p_actor_id y p_target_id son obligatorios.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- Serializar en orden determinístico de usuario_id todas las filas implicadas + admins activos
+  PERFORM 1
+  FROM public.perfiles
+  WHERE usuario_id IN (p_actor_id, p_target_id)
+     OR (rol = 'admin' AND activo = true)
+  ORDER BY usuario_id
+  FOR UPDATE;
+
+  SELECT * INTO v_actor
+  FROM public.perfiles
+  WHERE usuario_id = p_actor_id;
+
+  IF NOT FOUND
+     OR v_actor.activo IS NOT TRUE
+     OR v_actor.tipo_cuenta IS DISTINCT FROM 'personal'
+     OR v_actor.rol IS DISTINCT FROM 'admin' THEN
+    RETURN jsonb_build_object(
+      'status', 'error',
+      'http_status', 403,
+      'error_code', 'FORBIDDEN_ADMIN_ONLY',
+      'error', 'Acceso denegado: solo el Administrador activo puede ejecutar esta operación.'
+    );
+  END IF;
+
+  SELECT * INTO v_target
+  FROM public.perfiles
+  WHERE usuario_id = p_target_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'status', 'error',
+      'http_status', 404,
+      'error_code', 'PROFILE_NOT_FOUND',
+      'error', 'No se encontró el perfil indicado.'
+    );
+  END IF;
+
+  IF v_target.tipo_cuenta IS DISTINCT FROM 'personal' THEN
+    RETURN jsonb_build_object(
+      'status', 'error',
+      'http_status', 400,
+      'error_code', 'INVALID_ACCOUNT_TYPE',
+      'error', 'Solo cuentas de personal pueden administrarse desde este módulo.'
+    );
+  END IF;
+
+  IF p_accion = 'cambiar_rol' THEN
+    IF p_rol IS NULL OR pg_catalog.btrim(p_rol) NOT IN ('gerente', 'cajero', 'mesero') THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'http_status', 400,
+        'error_code', 'INVALID_ROLE',
+        'error', 'Rol no permitido. Roles asignables: gerente, cajero, mesero.'
+      );
+    END IF;
+    IF v_target.usuario_id = p_actor_id THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'http_status', 409,
+        'error_code', 'SELF_ROLE_CHANGE_FORBIDDEN',
+        'error', 'No puedes cambiar o degradar tu propio rol administrativo.'
+      );
+    END IF;
+    v_next_rol := pg_catalog.btrim(p_rol);
+    v_next_activo := v_target.activo;
+  ELSIF p_accion = 'cambiar_estado' THEN
+    IF p_activo IS NULL THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'http_status', 400,
+        'error_code', 'INVALID_STATUS',
+        'error', 'El campo activo debe ser booleano.'
+      );
+    END IF;
+    IF v_target.usuario_id = p_actor_id AND p_activo = false THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'http_status', 409,
+        'error_code', 'SELF_DEACTIVATION_FORBIDDEN',
+        'error', 'No puedes desactivar tu propia cuenta administrativa.'
+      );
+    END IF;
+    v_next_rol := v_target.rol;
+    v_next_activo := p_activo;
+  ELSE
+    RETURN jsonb_build_object(
+      'status', 'error',
+      'http_status', 400,
+      'error_code', 'INVALID_ACTION',
+      'error', 'Acción inválida. Acciones permitidas: cambiar_rol, cambiar_estado.'
+    );
+  END IF;
+
+  v_touches_active_admin := (v_target.rol = 'admin' AND v_target.activo = true);
+  v_removes_admin_power := (v_next_rol IS DISTINCT FROM 'admin' OR v_next_activo = false);
+
+  IF v_touches_active_admin AND v_removes_admin_power THEN
+    SELECT pg_catalog.count(*)::integer INTO v_other_admins
+    FROM public.perfiles
+    WHERE rol = 'admin'
+      AND activo = true
+      AND usuario_id <> v_target.usuario_id;
+
+    IF COALESCE(v_other_admins, 0) < 1 THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'http_status', 409,
+        'error_code', 'LAST_ADMIN_PROTECTED',
+        'error', 'No se puede desactivar ni degradar al último administrador activo del sistema.'
+      );
+    END IF;
+  END IF;
+
+  UPDATE public.perfiles
+  SET rol = v_next_rol,
+      activo = v_next_activo
+  WHERE usuario_id = v_target.usuario_id
+  RETURNING * INTO v_updated;
+
+  IF p_accion = 'cambiar_estado' AND v_next_activo = false THEN
+    PERFORM public.revocar_sesiones_usuario_v1(v_target.usuario_id);
+    v_session_revoked := true;
+  END IF;
+
+  v_datos_nuevos := jsonb_build_object(
+    'rol', v_updated.rol,
+    'activo', v_updated.activo,
+    'tipo_cuenta', v_updated.tipo_cuenta,
+    'accion_admin', p_accion
+  );
+  IF v_session_revoked IS NOT NULL THEN
+    v_datos_nuevos := v_datos_nuevos || jsonb_build_object('session_revoked', v_session_revoked);
+  END IF;
+
+  INSERT INTO public.registros_auditoria (
+    tabla, registro_id, accion, actor_usuario_id, datos_anteriores, datos_nuevos
+  )
+  VALUES (
+    'perfiles',
+    v_target.usuario_id::text,
+    'UPDATE',
+    p_actor_id,
+    jsonb_build_object('rol', v_target.rol, 'activo', v_target.activo, 'tipo_cuenta', v_target.tipo_cuenta),
+    v_datos_nuevos
+  );
+
+  RETURN jsonb_build_object(
+    'status', 'updated',
+    'usuario', jsonb_build_object(
+      'usuario_id', v_updated.usuario_id,
+      'nombre_completo', v_updated.nombre_completo,
+      'email', v_updated.email,
+      'telefono', v_updated.telefono,
+      'rol', v_updated.rol,
+      'tipo_cuenta', v_updated.tipo_cuenta,
+      'activo', v_updated.activo,
+      'debe_cambiar_clave', v_updated.debe_cambiar_clave,
+      'created_at', v_updated.created_at
+    )
+  ) || CASE WHEN v_session_revoked IS NOT NULL THEN jsonb_build_object('session_revoked', v_session_revoked) ELSE '{}'::jsonb END;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_gestionar_personal_v1(uuid, uuid, text, text, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_gestionar_personal_v1(uuid, uuid, text, text, boolean) TO service_role;
 
 -- 5. Ampliar trigger de auditoría de perfiles para registrar también tipo_cuenta
 CREATE OR REPLACE FUNCTION privado.registrar_auditoria_perfiles()

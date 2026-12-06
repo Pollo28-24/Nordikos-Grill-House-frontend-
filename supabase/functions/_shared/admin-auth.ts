@@ -56,12 +56,112 @@ export function jsonResponse(
   });
 }
 
+const MAX_JSON_BODY_BYTES = 16 * 1024; // 16 KB
+
+async function readBoundedText(
+  req: Request,
+  corsHeaders: Record<string, string>
+): Promise<{ text: string | null; errorResponse: Response | null }> {
+  const rawLength = req.headers.get('Content-Length');
+  if (rawLength !== null && rawLength.trim() !== '') {
+    const parsedLength = Number(rawLength.trim());
+    if (!Number.isInteger(parsedLength) || parsedLength < 0) {
+      return {
+        text: null,
+        errorResponse: jsonResponse(
+          { error_code: 'INVALID_JSON', error: 'Cabecera Content-Length inválida.' },
+          400,
+          corsHeaders
+        ),
+      };
+    }
+    if (parsedLength > MAX_JSON_BODY_BYTES) {
+      return {
+        text: null,
+        errorResponse: jsonResponse(
+          { error_code: 'PAYLOAD_TOO_LARGE', error: 'La solicitud excede el límite máximo de 16 KB.' },
+          413,
+          corsHeaders
+        ),
+      };
+    }
+  }
+
+  if (!req.body) {
+    return { text: '', errorResponse: null };
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_JSON_BODY_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // Ignorar error de cancelación del stream
+        }
+        return {
+          text: null,
+          errorResponse: jsonResponse(
+            { error_code: 'PAYLOAD_TOO_LARGE', error: 'La solicitud excede el límite máximo de 16 KB.' },
+            413,
+            corsHeaders
+          ),
+        };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return {
+      text: null,
+      errorResponse: jsonResponse(
+        { error_code: 'INVALID_JSON', error: 'No se pudo leer el cuerpo de la solicitud.' },
+        400,
+        corsHeaders
+      ),
+    };
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return { text: new TextDecoder().decode(merged), errorResponse: null };
+}
+
 export async function parseJsonBody(
   req: Request,
   corsHeaders: Record<string, string>
 ): Promise<{ data: Record<string, unknown> | null; errorResponse: Response | null }> {
+  const { text, errorResponse: readError } = await readBoundedText(req, corsHeaders);
+  if (readError || text === null) {
+    return { data: null, errorResponse: readError };
+  }
+
+  if (!text.trim()) {
+    return {
+      data: null,
+      errorResponse: jsonResponse(
+        { error_code: 'INVALID_JSON', error: 'El cuerpo de la solicitud no puede estar vacío.' },
+        400,
+        corsHeaders
+      ),
+    };
+  }
+
   try {
-    const raw = await req.json();
+    const raw = JSON.parse(text);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return {
         data: null,

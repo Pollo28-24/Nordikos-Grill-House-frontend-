@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -178,9 +179,11 @@ export default class ChangePasswordComponent {
   );
 
   constructor() {
-    this.form.controls.newPassword.valueChanges.subscribe((value) => {
-      this.passwordDraft.set(value);
-    });
+    this.form.controls.newPassword.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((value) => {
+        this.passwordDraft.set(value);
+      });
   }
 
   async submit(): Promise<void> {

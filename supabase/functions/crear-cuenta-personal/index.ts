@@ -6,7 +6,7 @@ import {
   verifyAdminRequest,
 } from '../_shared/admin-auth.ts';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@%\\]+@[^\s@%\\]+\.[^\s@%\\]+$/;
 const PHONE_FORMAT_REGEX = /^[+0-9() -]{7,20}$/;
 
 const UPPER_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -145,12 +145,11 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // Verificar duplicado en public.perfiles antes de tocar Auth
-  const { data: existingProfile, error: existingErr } = await adminClient
-    .from('perfiles')
-    .select('usuario_id')
-    .ilike('email', email)
-    .maybeSingle();
+  // Verificar duplicado exacto en public.perfiles (lower/trim, sin wildcards LIKE) antes de tocar Auth
+  const { data: emailExists, error: existingErr } = await adminClient.rpc(
+    'admin_existe_email_perfil_v1',
+    { p_email: email }
+  );
 
   if (existingErr) {
     return jsonResponse(
@@ -160,7 +159,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  if (existingProfile) {
+  if (emailExists === true) {
     return jsonResponse(
       { error_code: 'EMAIL_ALREADY_EXISTS', error: 'Ya existe una cuenta registrada con ese correo.' },
       409,

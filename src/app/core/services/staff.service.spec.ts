@@ -112,6 +112,8 @@ describe('StaffService', () => {
       ['FORBIDDEN_ADMIN_ONLY', 'Solo un administrador activo puede realizar esta operación.'],
       ['LAST_ADMIN_PROTECTED', 'No se puede desactivar ni degradar al último administrador activo.'],
       ['SELF_DEACTIVATION_FORBIDDEN', 'No puedes desactivar tu propia cuenta administrativa.'],
+      ['PAYLOAD_TOO_LARGE', 'La solicitud excede el tamaño máximo permitido.'],
+      ['MANAGE_STAFF_TRANSACTION_FAILED', 'No se pudo completar la operación administrativa de forma atómica.'],
     ];
 
     for (const [code, expectedMsg] of errorCodes) {
