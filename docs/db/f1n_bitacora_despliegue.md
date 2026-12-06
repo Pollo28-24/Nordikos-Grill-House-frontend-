@@ -1,10 +1,10 @@
 # Bitácora de Despliegue — Fase 1 (Plan Maestro): Bloque 1 (`SEC-02`)
 
 > **Proyecto Supabase:** `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`, región `us-east-2`, PostgreSQL `17.6.1.063`)  
-> **Rama de trabajo:** `feat/f1-identidad-rbac-sec02`  
+> **Rama de cierre:** `docs/f1-b1-cierre-f1mb` (base `main` en `71b8660`)  
 > **Plan de referencia:** `docs/db/plan_maestro_escalamiento/02_FASE_1_IDENTIDAD_RBAC_PBAC_CLIENTE_OTP_Y_EDGE_FUNCTIONS.md`  
-> **Fecha de ejecución local y saneamiento operativo:** `2026-12-05` / `2026-12-06` (`America/Mexico_City`)  
-> **Estado:** Correcciones post-revisión de Claude Code aplicadas y verificadas en Gate local; **`F1-M-A` (`20261206080000`) aplicada en remoto**; PR `#4` mergeado a `main`; **`F1-M-B` (`20261206081500`) RETENIDA en local hasta confirmar deploy `READY` en Vercel Producción**.
+> **Fecha de cierre en producción:** `2026-12-06` (`America/Mexico_City`)  
+> **Estado:** **Bloque 1 (`SEC-02`) CERRADO en Producción** (`F1-M-A` y `F1-M-B` aplicadas en remoto tras deploy `READY` de Vercel sobre `71b8660`). **Detenido antes del Bloque 2.**
 
 ---
 
@@ -114,7 +114,7 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
 
 ---
 
-## 5. Resultados del Gate Local y Estado Remoto (`F1-M-A` Aplicada / `F1-M-B` Retenida)
+## 5. Resultados del Gate Local y Despliegue Completo en Remoto (`F1-M-A` + `F1-M-B`)
 
 - **Rollback verificado en PostgreSQL local (`psql -v ON_ERROR_STOP=1`):**
   - `supabase/rollbacks/rollback_f1n_sec02_rls_y_privilegios_ordenes.sql`: ejecutado **2 veces consecutivas** en local (idempotencia verificada, ambas en **`COMMIT`**).
@@ -123,15 +123,35 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
 - **`npx supabase test db`:** **PASS (`Files=6, Tests=179`)**, incluyendo [`supabase/tests/database/f1n_sec02_rbac_ordenes.test.sql`](../tests/database/f1n_sec02_rbac_ordenes.test.sql) con `85` aserciones (`NaN`, retroceso `pagado -> pendiente`, `reembolsado -> pagado`, arrays 2D, `> 200`, motivo vacío, `cajero`/`pendiente`/`anon` contra las `6` RPCs nuevas, `UPDATE/INSERT ... RETURNING`, `SELECT` limitado de `cocinero` y flujos sin regresión para `mesero`, `gerente` y `admin`).
 - **`npx tsc --noEmit -p tsconfig.spec.json`:** Exit **`0`**.
 - **`npx ng test --no-watch --browsers=ChromeHeadless --progress=false`:** **`128 SUCCESS` (`0 FAILED`)**.
-- **Aplicación remota (`dbltmjhhukhjrhyvurlo`):**
-  - `20261206080000_f1n_sec02_rpcs_estado_pago_y_cancelacion.sql` (`F1-M-A`): **APLICADA** (`npx supabase migration list --remote`).
-  - `20261206081500_f1n_sec02_rls_y_privilegios_ordenes.sql` (`F1-M-B`): **RETENIDA en local** (`"remote": ""`).
-- **`supabase_mcp:get_issues` post-`F1-M-A` (remoto `dbltmjhhukhjrhyvurlo`):** `0` issues críticos (`security`, `performance`, `health` en `complete`). Avisos reales: `0028 = 1`, `auth_leaked_password_protection = 1`, **`0029 = 13`** (subió de `7` a `13` por las 6 nuevas RPCs protegidas de `F1-M-A`), `0005_unused_index = 17`.
+- **Precondiciones y backups pre-`F1-M-B` (`2026-12-06`):**
+  - Verificado `origin/main` en `71b86609d4d58607da25760860387bb314c2bd60` (`Merge pull request #4`), deploy Vercel en `READY` y `20261206080000` (`F1-M-A`) aplicada en remoto.
+  - Generados backups frescos fuera de Git (ignorados por `.gitignore`): `backups/20261206_pre_f1mb.sql` (`1,096,642` bytes, `--data-only`) y `backups/20261206_pre_f1mb_schema.sql` (`166,915` bytes, esquema/RLS/ACL previos a `F1-M-B`).
+- **Aplicación remota de `F1-M-B` (`dbltmjhhukhjrhyvurlo`):**
+  - `npx supabase db push --remote --dry-run` confirmó únicamente `20261206081500_f1n_sec02_rls_y_privilegios_ordenes.sql`; aplicada con `npx supabase db push --remote --yes`.
+  - `npx supabase migration list --remote`: todas las `25` migraciones (`20260127000000` .. `20261206081500`) coinciden local = remoto.
+- **`supabase_mcp:get_issues` post-`F1-M-B` (remoto `dbltmjhhukhjrhyvurlo`):**
+  - Checks `security`, `performance`, `health` en `complete`; **`0` issues críticos**.
+  - Invariantes SQL en vivo: **`0006` (`dup_policies_0006`) = `0`**, **`0008` (`missing_policies_0008`) = `0`**.
+  - Avisos esperados sin cambios: `0028 = 1`, `auth_leaked_password_protection = 1`, `0029 = 13`, `0005_unused_index = 17`.
+- **Verificación ACL en vivo (`information_schema.column_privileges` / `table_privileges`):**
+  - `public.orders` (`authenticated`): privilegio de tabla únicamente `["SELECT"]` (`INSERT`/`DELETE` revocados); `UPDATE` limitado exclusivamente a `["accuracy","direccion_entrega","latitude","longitude","nota_general","numero_mesa","referencias","tipo_servicio_id"]` (sin `total`, `propina`, `estado_pago`, `estado_pedido`, `subtotal`, `fecha_creacion`, `fecha_cierre`, `client_request_id`, etc.).
+  - `order_items`, `order_item_modificadores`, `tickets`, `order_requests`, `order_request_items`, `order_request_item_modificadores` (`authenticated`): `0` privilegios de escritura directa (`INSERT`/`UPDATE`/`DELETE`).
+- **Validación transaccional en vivo post-`F1-M-B` (remoto dentro de `BEGIN ... ROLLBACK` sin datos residuales):**
+  - Flujo POS con sesión `admin` simulada (`ed9c43a2-914a-4bf4-9b01-c009a98d096e`, `SET LOCAL ROLE authenticated`):
+    - `orders_create_v1`: `success` (`total: 55`)
+    - `actualizar_estado_pago_orden_v1`: `success` (`estado_pago: "pagado"`, `total: 60`, `propina: 5`)
+    - `cancelar_orden_v1`: `success` (`estado_pedido: "cancelado"`, `estado_pago: "reembolsado"`)
+    - `rechazar_solicitud_pedido_v1`: `success` (`estado: "rejected"`)
+    - **`0` errores `42501`** en todo el flujo POS de `admin`.
+  - Intento directo `PATCH`/`UPDATE` como rol `mesero` simulado (`0683cfae-3b9e-45b4-be22-b10ecf806467`, `SET LOCAL ROLE authenticated`) sobre orden abierta:
+    - `UPDATE public.orders SET total = 1`: rechazado con **`SQLSTATE 42501`** (`permission denied for table orders`).
+    - `UPDATE public.orders SET estado_pago = 'pagado'`: rechazado con **`SQLSTATE 42501`** (`permission denied for table orders`).
+  - Verificación post-`ROLLBACK`: `0` órdenes sintéticas persistidas, `0` solicitudes sintéticas persistidas, perfil auxiliar intacto (`pendiente:false`) y exactamente `2` admins activos en remoto.
 
 ---
 
-## 6. Siguiente Paso Operativo
+## 6. Siguiente Paso Operativo (Detenido antes del Bloque 2)
 
-1. Esperar deploy **`READY`** en Vercel Producción tras el merge del PR `#4` (`feat/f1-identidad-rbac-sec02` → `main`).
-2. Con confirmación explícita del dueño sobre el deploy `READY`: empujar **`F1-M-B`** (`20261206081500_f1n_sec02_rls_y_privilegios_ordenes.sql`) a remoto (`dbltmjhhukhjrhyvurlo`) y volver a verificar `get_issues`.
-3. **Regla operativa vigente (no romper):** **No crear cuentas `cocinero` hasta tener guard, rutas y KDS propios**, y no crear otras cuentas operativas hasta completar la aplicación remota de `F1-M-B`. No avanzar al Bloque 2 sin autorización explícita.
+1. **Bloque 1 (`SEC-02`) cerrado en Producción.** Commit de cierre de bitácora listo en rama `docs/f1-b1-cierre-f1mb` (PR hacia `main`, sin push directo a `main`).
+2. **Regla operativa vigente (no romper):** **No crear cuentas `cocinero` hasta tener guard, rutas y KDS propios.** Las cuentas `mesero`/`cajero` ya pueden crearse solo bajo decisión explícita del dueño al quedar `F1-M-B` aplicada en producción.
+3. **Detenido aquí antes del Bloque 2** (`miembros_sucursal`, permisos granulares, `cliente_id_actual()` e identidad de cliente) hasta recibir autorización explícita.
