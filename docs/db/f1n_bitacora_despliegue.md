@@ -155,3 +155,41 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
 1. **Bloque 1 (`SEC-02`) cerrado en Producción.** Commit de cierre de bitácora listo en rama `docs/f1-b1-cierre-f1mb` (PR hacia `main`, sin push directo a `main`).
 2. **Regla operativa vigente (no romper):** **No crear cuentas `cocinero` hasta tener guard, rutas y KDS propios.** Las cuentas `mesero`/`cajero` ya pueden crearse solo bajo decisión explícita del dueño al quedar `F1-M-B` aplicada en producción.
 3. **Detenido aquí antes del Bloque 2** (`miembros_sucursal`, permisos granulares, `cliente_id_actual()` e identidad de cliente) hasta recibir autorización explícita.
+
+---
+
+## 7. Bloque 2 — MVP Etapa 2B: Alta Controlada de Personal y Primer Cambio de Clave (Solo Local / Pendiente de PR)
+
+### 7.1 Decisión de Alcance (Dictamen AppSec / Arquitectónico)
+- **Se difieren 2A y 2C** tras evaluar estado real (`1` local operativo, `2` admins activos, mesero cobra):
+  - **2A diferida:** `sucursales`, `miembros_sucursal`, `permisos_rol`, `hash_pin_pos` y evolución de las 79 políticas RLS existentes.
+  - **2C diferida:** auto-registro `cliente`, Email OTP, Custom Access Token Hook y cierre de `costo`/`sku` sobre `authenticated`.
+- **Aprobado e implementado únicamente MVP Etapa 2B** directamente sobre `public.perfiles` sin alterar `perfiles_rol_check` ni ninguna de las políticas RLS operativas existentes.
+- **Estado frente a remoto:** **`F1-2B-M1` y Edge Functions NO aplicadas a remoto.** Rama `feat/f1-bloque2-identidad` lista para PR y revisión antes de desplegar.
+
+### 7.2 Cambios Implementados
+
+| Capa | Archivo | Descripción |
+| :--- | :--- | :--- |
+| Migración BD (`F1-2B-M1`) | [`20261206090000_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql`](../../supabase/migrations/20261206090000_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql) | Añade `tipo_cuenta` (`personal \| cliente`), `debe_cambiar_clave` (`boolean`) y `telefono` a `public.perfiles`; revoca `INSERT`/`UPDATE`/`DELETE` directo en `perfiles` a `authenticated`/`anon`; actualiza `privado.manejar_nuevo_usuario_auth()` + trigger `al_crear_usuario_auth` (`AFTER INSERT OR UPDATE OF email, raw_user_meta_data, raw_app_meta_data`) para soportar altas atómicas `panel_admin` (`gerente \| cajero \| mesero`) incluso con la secuencia `INSERT -> UPDATE` de GoTrue `admin.createUser` y sin resurrección en `UPDATE` posteriores; expone `completar_primer_cambio_clave_v1()` (`SECURITY DEFINER`, `search_path=''`, `authenticated`) y `revocar_sesiones_usuario_v1(uuid)` (`service_role`); amplía auditoría con `tipo_cuenta`. |
+| Rollback BD | [`rollback_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql`](../../supabase/rollbacks/rollback_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql) | Rollback idempotente completo (triggers, funciones, `GRANT`s y columnas). |
+| Tests pgTAP | [`f1_2b_personal_y_cambio_clave.test.sql`](../../supabase/tests/database/f1_2b_personal_y_cambio_clave.test.sql) / [`f2_rbac_y_auditoria.test.sql`](../../supabase/tests/database/f2_rbac_y_auditoria.test.sql) | `26` aserciones nuevas (invariantes `0006=0/0008=0/0011=0`, rechazo `admin`/`cocinero`/`pendiente`, flujo GoTrue 2-step + no resurrección, abuso `42501` en `UPDATE/INSERT ... RETURNING`, `completar_primer_cambio_clave_v1`, aislamiento `cocinero` POS) y actualización de aserciones `42501` de `UPDATE` directo en `f2_rbac_y_auditoria`. |
+| Edge Functions & Config | [`admin-auth.ts`](../../supabase/functions/_shared/admin-auth.ts), [`crear-cuenta-personal/index.ts`](../../supabase/functions/crear-cuenta-personal/index.ts), [`gestionar-personal/index.ts`](../../supabase/functions/gestionar-personal/index.ts), [`config.jsonc`](../../supabase/config.jsonc) | Allowlist CORS (`vercel` prod + `localhost:4200`), verificación criptográfica JWT (`getUser()` + perfil `admin` activo), `"verify_jwt": false` en `config.jsonc` para permitir `OPTIONS` sin `Authorization`, contraseña temporal >=16 chars CSPRNG (mostrada 1 vez), compensación `deleteUser` sin huérfanos, rate limit por admin (`20/h`), protección self y último admin (`409`), y revocación real de sesiones/refresh tokens vía `revocar_sesiones_usuario_v1`. |
+| Frontend Angular | `database.types.ts`, `auth.services.ts`, `auth-guard.ts`, `auth-routing.ts`, `log-in.ts`, `change-password.ts`, `staff.service.ts`, `manage-staff.ts`, `app.routes.ts`, `navbar.ts`, `navbar.html`, `app.config.ts`, `onboarding-guards.spec.ts`, `staff.service.spec.ts` | Señales `isAdmin`, `isPosStaff`, `mustChangePassword` y bloqueo `tipo_cuenta === 'cliente'` en `isActiveStaff`; fallback de columnas `42703`/`PGRST204`; `changePasswordGuard` sin bucles hacia `/auth/change-password`; rutas `/orders/*` restringidas con `roleGuard(POS_ROLES)` (`cocinero`/`pendiente` bloqueados); módulo `/staff` (`roleGuard(['admin'])`) con alta y revelación única de clave temporal; enlace `Personal` solo admin en navbar. |
+
+### 7.3 Verificación Local Ejecutada (Sin tocar remoto)
+- **Rollback idempotente (`psql -v ON_ERROR_STOP=1`):** `rollback_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql` ejecutado **2 veces consecutivas** (`COMMIT` -> `COMMIT`).
+- **`npx supabase db reset --yes`:** Exit **`0`** (`26` migraciones + `seed.sql`).
+- **`npx supabase test db`:** **PASS (`Files=7, Tests=205`)**, incluyendo `26` aserciones en `f1_2b_personal_y_cambio_clave.test.sql`.
+- **`npx tsc --noEmit -p tsconfig.app.json` y `tsconfig.spec.json`:** Exit **`0`**.
+- **`npx ng test --no-watch --browsers=ChromeHeadless --progress=false`:** **`138 SUCCESS` (`0 FAILED`)**.
+- **Suite E2E local contra Edge Functions (`npx supabase functions serve`):** PASS completo (`OPTIONS`/`POST` CORS y `403 FORBIDDEN_ORIGIN`, `401` sin/mal JWT, `403` `gerente`/`mesero`, `400` roles `cocinero`/`admin`/`pendiente`, creación `201` + `409` duplicado, onboarding `updateUser` + `completar_primer_cambio_clave_v1` -> `debe_cambiar_clave=false`, cambio de rol, auto-protección `409`, desactivación + revocación inmediata de `refreshSession`, y fallo simulado en auditoría `500` con reversión `deleteUser` y `0` huérfanos en `auth.users`/`public.perfiles`).
+
+### 7.4 Pendientes Explícitos Diferidos para Etapas Futuras (`2A` / `2C`)
+1. **Cierre de `productos.costo` y `productos.sku` para `authenticated` (Etapa 2C):** antes de revocar `SELECT` en `costo`/`sku` a `authenticated`, refactorear `ProductsApi.getAllAdmin`, `ProductsApi.getById`, `ProductsApi.insert` y `ModifiersService` para usar proyecciones/vistas acordes al rol y no romper administración.
+2. **Identidad de clientes y consolidación previa al auth (Etapa 2C):** corregir takeover potencial en `create_public_order_request_v1`, agregar índice único case-insensitive `uq_clientes_email_lower` y validar `email_confirmed_at IS NOT NULL` en el trigger/vinculación antes de enlazar `cliente_id`.
+3. **Custom Access Token Hook (Etapa 2C):** envolver en `BEGIN ... EXCEPTION` (fail-open seguro sin bloquear logins), retornar los **11 claims** requeridos, validar en entorno local y documentar rollback rápido en Auth; **nunca ejecutar `DROP FUNCTION` mientras el Hook siga habilitado en configuración Auth**.
+4. **Reglas operativas obligatorias:**
+   - **No crear cuentas `cocinero`** hasta contar con guard, rutas y vista/Módulo KDS propios.
+   - **Exigir `enable_confirmations = true` y proveedor SMTP real configurado** antes de habilitar auto-registro público de cuentas `cliente`.
+5. **Etapa 2A (Multi-sucursal / PBAC / PIN POS):** diferida hasta existir necesidad real multi-sucursal (`sucursales`, `miembros_sucursal`, `permisos_rol`, `hash_pin_pos`, evolución de `tiene_rol`/`es_staff_activo` preservando `'admin'` y sin regresionar las 79 políticas actuales).

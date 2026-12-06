@@ -5,13 +5,18 @@ import { LoggerService } from '@core/services/logger.service';
 import { SignInWithPasswordCredentials, User } from '@supabase/supabase-js';
 
 export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente';
+export type AccountType = 'personal' | 'cliente';
+export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero';
 
 export interface UserProfile {
   usuario_id: string;
   nombre_completo: string;
   email: string | null;
+  telefono?: string | null;
   rol: UserRole;
+  tipo_cuenta?: AccountType;
   activo: boolean;
+  debe_cambiar_clave?: boolean;
 }
 
 export const ACTIVE_STAFF_ROLES: readonly UserRole[] = [
@@ -22,6 +27,8 @@ export const ACTIVE_STAFF_ROLES: readonly UserRole[] = [
   'cocinero',
 ];
 
+export const POS_ROLES: readonly UserRole[] = ['admin', 'gerente', 'cajero', 'mesero'];
+export const ASSIGNABLE_STAFF_ROLES: readonly AssignableStaffRole[] = ['gerente', 'cajero', 'mesero'];
 export const MANAGER_ROLES: readonly UserRole[] = ['admin', 'gerente'];
 
 export interface EmailSignUp {
@@ -60,11 +67,28 @@ export class AuthService {
     if (this._isAuthenticated() !== true) return false;
     if (this._legacyRbacFallback()) return true;
     const p = this._profile();
-    return Boolean(p && p.activo && ACTIVE_STAFF_ROLES.includes(p.rol));
+    return Boolean(
+      p &&
+        p.activo &&
+        p.tipo_cuenta !== 'cliente' &&
+        ACTIVE_STAFF_ROLES.includes(p.rol)
+    );
+  });
+
+  readonly isAdmin = computed<boolean>(() => {
+    return this.isActiveStaff() && this.role() === 'admin';
   });
 
   readonly isAdminOrManager = computed<boolean>(() => {
     return this.isActiveStaff() && MANAGER_ROLES.includes(this.role());
+  });
+
+  readonly isPosStaff = computed<boolean>(() => {
+    return this.isActiveStaff() && POS_ROLES.includes(this.role());
+  });
+
+  readonly mustChangePassword = computed<boolean>(() => {
+    return this.isActiveStaff() && Boolean(this._profile()?.debe_cambiar_clave);
   });
 
   constructor() {
@@ -128,12 +152,31 @@ export class AuthService {
     try {
       const { data, error } = await this.supabase
         .from('perfiles')
-        .select('usuario_id, nombre_completo, email, rol, activo')
+        .select('usuario_id, nombre_completo, email, telefono, rol, tipo_cuenta, activo, debe_cambiar_clave')
         .eq('usuario_id', userId)
         .maybeSingle();
 
       if (error) {
         const code = (error as { code?: string }).code ?? '';
+        // Compatibilidad si las columnas nuevas (Etapa 2B) aún no se despliegan en BD
+        if (code === '42703' || code === 'PGRST204') {
+          const { data: legacyData, error: legacyColError } = await this.supabase
+            .from('perfiles')
+            .select('usuario_id, nombre_completo, email, rol, activo')
+            .eq('usuario_id', userId)
+            .maybeSingle();
+
+          if (legacyColError) {
+            throw legacyColError;
+          }
+
+          this._legacyRbacFallback.set(false);
+          const legacyProfile = (legacyData as UserProfile | null) ?? null;
+          this._profile.set(legacyProfile);
+          this._profileLoaded.set(true);
+          return legacyProfile;
+        }
+
         // Compatibilidad sin interrupcion mientras Fase 2 BD aun no se aplica en produccion
         if (code === '42P01' || code === 'PGRST205') {
           this._legacyRbacFallback.set(true);
@@ -225,6 +268,40 @@ export class AuthService {
       await this.loadUserProfile(res.data.user.id);
     }
     return res;
+  }
+
+  async updateOwnPasswordAndCompleteOnboarding(
+    newPassword: string
+  ): Promise<{ error: Error | null }> {
+    if (this._isAuthenticated() !== true || !this.isActiveStaff()) {
+      return { error: new Error('Se requiere una sesión activa de personal.') };
+    }
+
+    const { data: updateData, error: authErr } = await this.supabase.auth.updateUser({
+      password: newPassword,
+    });
+    if (authErr) {
+      return { error: authErr };
+    }
+
+    if (updateData?.user) {
+      this._user.set(updateData.user);
+    }
+
+    const { data: rpcData, error: rpcErr } = await this.supabase.rpc(
+      'completar_primer_cambio_clave_v1'
+    );
+    if (rpcErr) {
+      return { error: rpcErr as unknown as Error };
+    }
+
+    const rpcResult = rpcData as { status?: string; message?: string } | null;
+    if (rpcResult?.status === 'error') {
+      return { error: new Error(rpcResult.message || 'No se pudo completar el cambio de contraseña.') };
+    }
+
+    await this.refreshProfile();
+    return { error: null };
   }
 
   async signOut() {

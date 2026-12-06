@@ -380,7 +380,12 @@ export default class LogIn {
 
       this.toastService.show('🔥 Bienvenido a Nórdicos Grill House', 'success');
 
-      this.router.navigateByUrl('/home');
+      const nextRoute = !this.authService.isActiveStaff()
+        ? '/auth/pending-approval'
+        : this.authService.mustChangePassword()
+          ? '/auth/change-password'
+          : '/home';
+      this.router.navigateByUrl(nextRoute);
       this.resetThrottling();
       this.logAuthEvent(true, 'success');
     } catch (err) {

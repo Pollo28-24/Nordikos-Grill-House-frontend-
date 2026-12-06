@@ -28,6 +28,11 @@ export const privateGuard: CanActivateFn = () => {
     return false;
   }
 
+  if (isAuthenticated === true && authService.mustChangePassword()) {
+    router.navigateByUrl('/auth/change-password');
+    return false;
+  }
+
   return isAuthenticated === true;
 };
 
@@ -54,6 +59,11 @@ export function roleGuard(allowedRoles: readonly UserRole[]): CanActivateFn {
       return false;
     }
 
+    if (authService.mustChangePassword()) {
+      router.navigateByUrl('/auth/change-password');
+      return false;
+    }
+
     if (!authService.hasRole(allowedRoles)) {
       router.navigateByUrl('/home');
       return false;
@@ -76,7 +86,41 @@ export const publicGuard: CanActivateFn = () => {
   }
 
   if (authService.isAuthenticated() === true) {
-    router.navigateByUrl(authService.isActiveStaff() ? '/home' : '/auth/pending-approval');
+    if (!authService.isActiveStaff()) {
+      router.navigateByUrl('/auth/pending-approval');
+      return false;
+    }
+    router.navigateByUrl(authService.mustChangePassword() ? '/auth/change-password' : '/home');
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Guard exclusivo para el onboarding obligatorio de cambio de contraseña inicial.
+ */
+export const changePasswordGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  const authService = inject(AuthService);
+  const platformId = inject(PLATFORM_ID);
+
+  if (!isPlatformBrowser(platformId)) {
+    return true;
+  }
+
+  if (authService.isAuthenticated() !== true) {
+    router.navigateByUrl('/auth/log-in');
+    return false;
+  }
+
+  if (!authService.isActiveStaff()) {
+    router.navigateByUrl('/auth/pending-approval');
+    return false;
+  }
+
+  if (!authService.mustChangePassword()) {
+    router.navigateByUrl('/home');
     return false;
   }
 

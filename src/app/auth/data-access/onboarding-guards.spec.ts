@@ -1,0 +1,284 @@
+import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, provideRouter } from '@angular/router';
+import { routes } from '@app/app.routes';
+import {
+  AuthService,
+  POS_ROLES,
+  type UserProfile,
+} from '@auth/data-access/auth.services';
+import { LoggerService } from '@core/services/logger.service';
+import { SupabaseService } from '@shared/data-access/supabase.service';
+import {
+  changePasswordGuard,
+  privateGuard,
+  publicGuard,
+  roleGuard,
+} from '@shared/guards/auth-guard';
+
+describe('Fase 1 Bloque 2 — Guards, Onboarding y POS_ROLES RBAC', () => {
+  let router: Router;
+  let authService: AuthService;
+  let loggerSpy: jasmine.SpyObj<LoggerService>;
+  let authUpdateUserSpy: jasmine.Spy;
+  let rpcSpy: jasmine.Spy;
+  let maybeSingleSpy: jasmine.Spy;
+  let selectColumnsHistory: string[];
+
+  const dummyRoute = {} as ActivatedRouteSnapshot;
+  const dummyState = {} as RouterStateSnapshot;
+
+  beforeEach(() => {
+    selectColumnsHistory = [];
+    authUpdateUserSpy = jasmine.createSpy('updateUser').and.resolveTo({
+      data: { user: { id: 'user-1', email: 'staff@nordikos.com' } },
+      error: null,
+    });
+    rpcSpy = jasmine.createSpy('rpc').and.resolveTo({
+      data: { status: 'success', usuario_id: 'user-1', debe_cambiar_clave: false },
+      error: null,
+    });
+    maybeSingleSpy = jasmine.createSpy('maybeSingle').and.resolveTo({
+      data: {
+        usuario_id: 'user-1',
+        nombre_completo: 'Mesero Prueba',
+        email: 'staff@nordikos.com',
+        telefono: '9510001122',
+        rol: 'mesero',
+        tipo_cuenta: 'personal',
+        activo: true,
+        debe_cambiar_clave: false,
+      },
+      error: null,
+    });
+
+    const supabaseMock = {
+      supabaseClient: {
+        auth: {
+          getSession: jasmine.createSpy('getSession').and.resolveTo({
+            data: { session: null },
+            error: null,
+          }),
+          onAuthStateChange: jasmine.createSpy('onAuthStateChange').and.returnValue({
+            data: { subscription: { unsubscribe: jasmine.createSpy('unsubscribe') } },
+          }),
+          updateUser: authUpdateUserSpy,
+          signOut: jasmine.createSpy('signOut').and.resolveTo({ error: null }),
+        },
+        from: jasmine.createSpy('from').and.callFake(() => ({
+          select: jasmine.createSpy('select').and.callFake((cols: string) => {
+            selectColumnsHistory.push(cols);
+            return {
+              eq: jasmine.createSpy('eq').and.returnValue({
+                maybeSingle: maybeSingleSpy,
+              }),
+            };
+          }),
+        })),
+        rpc: rpcSpy,
+      },
+    };
+
+    loggerSpy = jasmine.createSpyObj<LoggerService>('LoggerService', ['info', 'warn', 'error']);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        { provide: SupabaseService, useValue: supabaseMock },
+        { provide: LoggerService, useValue: loggerSpy },
+        AuthService,
+      ],
+    });
+
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    authService = TestBed.inject(AuthService);
+  });
+
+  function setAuthState(profile: UserProfile | null, authenticated = true) {
+    (authService as unknown as { _user: { set: (v: unknown) => void } })._user.set(
+      authenticated ? { id: profile?.usuario_id ?? 'user-1' } : null
+    );
+    (authService as unknown as { _isAuthenticated: { set: (v: boolean) => void } })._isAuthenticated.set(
+      authenticated
+    );
+    (authService as unknown as { _profile: { set: (v: UserProfile | null) => void } })._profile.set(
+      profile
+    );
+  }
+
+  it('calcula correctamente isAdmin, isPosStaff y bloquea tipo_cuenta cliente como staff activo', () => {
+    setAuthState({
+      usuario_id: 'admin-1',
+      nombre_completo: 'Admin',
+      email: 'admin@nordikos.com',
+      rol: 'admin',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: false,
+    });
+    expect(authService.isAdmin()).toBeTrue();
+    expect(authService.isPosStaff()).toBeTrue();
+    expect(authService.isActiveStaff()).toBeTrue();
+
+    setAuthState({
+      usuario_id: 'coc-1',
+      nombre_completo: 'Chef',
+      email: 'chef@nordikos.com',
+      rol: 'cocinero',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: false,
+    });
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isPosStaff()).toBeFalse();
+    expect(authService.isAdmin()).toBeFalse();
+
+    setAuthState({
+      usuario_id: 'cli-1',
+      nombre_completo: 'Cliente',
+      email: 'cliente@nordikos.com',
+      rol: 'mesero',
+      tipo_cuenta: 'cliente',
+      activo: true,
+      debe_cambiar_clave: false,
+    });
+    expect(authService.isActiveStaff()).toBeFalse();
+    expect(authService.isPosStaff()).toBeFalse();
+  });
+
+  it('redirige usuarios con debe_cambiar_clave=true a /auth/change-password sin bucles', async () => {
+    setAuthState({
+      usuario_id: 'mesero-1',
+      nombre_completo: 'Mesero Nuevo',
+      email: 'mesero@nordikos.com',
+      rol: 'mesero',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: true,
+    });
+
+    expect(authService.mustChangePassword()).toBeTrue();
+
+    const privateRes = await TestBed.runInInjectionContext(() =>
+      privateGuard(dummyRoute, dummyState)
+    );
+    expect(privateRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/change-password');
+
+    const roleRes = await TestBed.runInInjectionContext(() =>
+      roleGuard(POS_ROLES)(dummyRoute, dummyState)
+    );
+    expect(roleRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/change-password');
+
+    const publicRes = await TestBed.runInInjectionContext(() =>
+      publicGuard(dummyRoute, dummyState)
+    );
+    expect(publicRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/change-password');
+
+    const onboardingRes = await TestBed.runInInjectionContext(() =>
+      changePasswordGuard(dummyRoute, dummyState)
+    );
+    expect(onboardingRes).toBeTrue();
+  });
+
+  it('bloquea /auth/change-password a usuarios sin cambio obligatorio pendiente y bloquea cocinero en POS', async () => {
+    setAuthState({
+      usuario_id: 'coc-1',
+      nombre_completo: 'Cocinero',
+      email: 'cocina@nordikos.com',
+      rol: 'cocinero',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: false,
+    });
+
+    const onboardingRes = await TestBed.runInInjectionContext(() =>
+      changePasswordGuard(dummyRoute, dummyState)
+    );
+    expect(onboardingRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+
+    const posRes = await TestBed.runInInjectionContext(() =>
+      roleGuard(POS_ROLES)(dummyRoute, dummyState)
+    );
+    expect(posRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+
+    const staffRes = await TestBed.runInInjectionContext(() =>
+      roleGuard(['admin'])(dummyRoute, dummyState)
+    );
+    expect(staffRes).toBeFalse();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('updateOwnPasswordAndCompleteOnboarding actualiza auth, llama completar_primer_cambio_clave_v1 y limpia flag', async () => {
+    setAuthState({
+      usuario_id: 'user-1',
+      nombre_completo: 'Mesero Prueba',
+      email: 'staff@nordikos.com',
+      rol: 'mesero',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: true,
+    });
+
+    const result = await authService.updateOwnPasswordAndCompleteOnboarding('NuevaClave123');
+    expect(result.error).toBeNull();
+    expect(authUpdateUserSpy).toHaveBeenCalledWith({ password: 'NuevaClave123' });
+    expect(rpcSpy).toHaveBeenCalledWith('completar_primer_cambio_clave_v1');
+    expect(authService.mustChangePassword()).toBeFalse();
+  });
+
+  it('degrada gracefully select de perfiles cuando la BD aún no tiene columnas 2B (42703)', async () => {
+    maybeSingleSpy.and.returnValues(
+      Promise.resolve({ data: null, error: { code: '42703', message: 'column does not exist' } }),
+      Promise.resolve({
+        data: {
+          usuario_id: 'admin-1',
+          nombre_completo: 'Admin Legacy',
+          email: 'admin@nordikos.com',
+          rol: 'admin',
+          activo: true,
+        },
+        error: null,
+      })
+    );
+
+    setAuthState(
+      {
+        usuario_id: 'admin-1',
+        nombre_completo: 'Admin Legacy',
+        email: 'admin@nordikos.com',
+        rol: 'admin',
+        activo: true,
+      },
+      true
+    );
+
+    const profile = await authService.refreshProfile();
+    expect(selectColumnsHistory.length).toBe(2);
+    expect(profile?.rol).toBe('admin');
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.mustChangePassword()).toBeFalse();
+  });
+
+  it('app.routes protege /staff solo para admin y todas las rutas /orders/* con guards activos', () => {
+    const staffRoute = routes.find((r) => r.path === 'staff');
+    const ordersNew = routes.find((r) => r.path === 'orders/new');
+    const ordersByService = routes.find((r) => r.path === 'orders/by-service');
+    const ordersRequests = routes.find((r) => r.path === 'orders/requests');
+    const ordersDetail = routes.find((r) => r.path === 'orders/:id');
+
+    expect(staffRoute).toBeDefined();
+    expect(staffRoute?.canActivate?.length).toBe(2);
+    expect(ordersNew?.canActivate?.length).toBe(2);
+    expect(ordersByService?.canActivate?.length).toBe(2);
+    expect(ordersRequests?.canActivate?.length).toBe(2);
+    expect(ordersDetail?.canActivate?.length).toBe(2);
+  });
+});

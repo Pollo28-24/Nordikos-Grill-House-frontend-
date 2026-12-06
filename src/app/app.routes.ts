@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { privateGuard, roleGuard } from './shared/guards/auth-guard';
-import { MANAGER_ROLES } from './auth/data-access/auth.services';
+import { MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
 
 export const routes: Routes = [
   {
@@ -40,7 +40,7 @@ export const routes: Routes = [
   {
     path: 'orders/new',
     loadComponent: () => import('./pages/orders/new-order/new-order').then(m => m.NewOrder),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
     children: [
       {
         path: '',
@@ -50,34 +50,39 @@ export const routes: Routes = [
       {
         path: 'browse',
         loadComponent: () => import('./pages/orders/new-order/products/products').then(m => m.NewOrderProducts),
-        canActivate: [privateGuard],
+        canActivate: [privateGuard, roleGuard(POS_ROLES)],
       },
       {
         path: 'cart',
         loadComponent: () => import('./pages/orders/new-order/cart/cart').then(m => m.NewOrderCart),
-        canActivate: [privateGuard],
+        canActivate: [privateGuard, roleGuard(POS_ROLES)],
       }
     ]
   },
   {
     path: 'orders/by-service',
     loadComponent: () => import('./pages/orders/orders-by-service/orders-by-service').then(m => m.OrdersByService),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
   },
   {
     path: 'orders/requests',
     loadComponent: () => import('./pages/orders/order-requests/order-requests').then(m => m.OrderRequestsPage),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
   },
   {
     path: 'orders/:id',
     loadComponent: () => import('./pages/orders/order-detail/order-detail').then(m => m.OrderDetail),
-    canActivate: [privateGuard],
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
   },
   {
     path: 'sales',
     loadComponent: () => import('./pages/sales-dashboard/sales-dashboard').then((m) => m.SalesDashboard),
     canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
+  },
+  {
+    path: 'staff',
+    loadComponent: () => import('./pages/manage-staff/manage-staff').then((m) => m.ManageStaffPage),
+    canActivate: [privateGuard, roleGuard(['admin'])],
   },
   {
     path: 'orders',

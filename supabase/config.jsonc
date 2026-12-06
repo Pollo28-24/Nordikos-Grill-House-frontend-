@@ -465,6 +465,17 @@
     // },
   },
 
+  // JWT y CORS se validan criptograficamente dentro de verifyAdminRequest() (getUser + admin en BD),
+  // permitiendo preflight OPTIONS CORS desde el navegador sin cabecera Authorization.
+  "functions": {
+    "crear-cuenta-personal": {
+      "verify_jwt": false
+    },
+    "gestionar-personal": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54427,

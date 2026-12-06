@@ -147,12 +147,12 @@ SELECT is(
   'Cajero no puede alterar precios de public.productos'
 );
 
--- 13. Cajero NO puede auto-escalarse a admin en public.perfiles
-UPDATE public.perfiles SET rol = 'admin' WHERE usuario_id = '00000000-0000-4000-a000-000000000003';
-SELECT is(
-  (SELECT rol FROM public.perfiles WHERE usuario_id = '00000000-0000-4000-a000-000000000003'),
-  'cajero',
-  'Cajero no puede auto-escalar su rol en public.perfiles'
+-- 13. Cajero NO puede auto-escalarse a admin en public.perfiles (42501 tras revocacion F1-2B-M1)
+SELECT throws_ok(
+  $sql$UPDATE public.perfiles SET rol = 'admin' WHERE usuario_id = '00000000-0000-4000-a000-000000000003';$sql$,
+  '42501',
+  NULL,
+  'Cajero recibe 42501 al intentar UPDATE directo en public.perfiles'
 );
 
 -- 14. Cajero NO puede leer registros_auditoria (solo admin/gerente)
@@ -207,25 +207,28 @@ SELECT ok(
   'Gerente actualiza precio de producto y se registra auditoria inmutable con su actor_usuario_id'
 );
 
--- 19. Gerente NO puede cambiar roles en perfiles (solo admin)
-UPDATE public.perfiles SET rol = 'cajero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000099';
-SELECT is(
-  (SELECT rol FROM public.perfiles WHERE usuario_id = '00000000-0000-4000-a000-000000000099'),
-  'pendiente',
-  'Gerente no puede modificar roles en public.perfiles'
+-- 19. Gerente NO puede cambiar roles en perfiles (42501 tras revocacion F1-2B-M1)
+SELECT throws_ok(
+  $sql$UPDATE public.perfiles SET rol = 'cajero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000099';$sql$,
+  '42501',
+  NULL,
+  'Gerente recibe 42501 al intentar modificar roles directamente en public.perfiles'
 );
 
--- 20. Admin SI puede activar y asignar rol a usuario pendiente
+-- 20. Admin tampoco hace UPDATE directo por authenticated (escritura via Edge Function service_role)
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000001', true);
 SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000001', 'role', 'authenticated')::text, true);
-UPDATE public.perfiles SET rol = 'mesero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000099';
-SELECT is(
-  (SELECT rol || ':' || activo::text FROM public.perfiles WHERE usuario_id = '00000000-0000-4000-a000-000000000099'),
-  'mesero:true',
-  'Admin puede activar y asignar rol a usuario pendiente en public.perfiles'
+SELECT throws_ok(
+  $sql$UPDATE public.perfiles SET rol = 'mesero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000099';$sql$,
+  '42501',
+  NULL,
+  'Admin authenticated recibe 42501 en UPDATE directo de perfiles (gestion delegada a Edge Function)'
 );
 
--- 21. Admin no puede auto-bloquear al ultimo administrador activo
+-- 21. El trigger proteger_ultimo_admin sigue impidiendo desactivar al ultimo admin con auth.uid() presente
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000001', true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000001', 'role', 'authenticated')::text, true);
 SELECT throws_ok(
   $sql$UPDATE public.perfiles SET activo = false WHERE usuario_id = '00000000-0000-4000-a000-000000000001';$sql$,
   'P0001',

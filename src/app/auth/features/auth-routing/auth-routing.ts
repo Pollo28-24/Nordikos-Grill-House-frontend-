@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { publicGuard } from '@shared/guards/auth-guard';
+import { changePasswordGuard, publicGuard } from '@shared/guards/auth-guard';
 
 export default[
   {
@@ -11,6 +11,11 @@ export default[
     path: 'sign-up',
     loadComponent: () => import('../sign-up/sign-up').then(m => m.default),
     canActivate: [publicGuard],
+  },
+  {
+    path: 'change-password',
+    loadComponent: () => import('../change-password/change-password').then(m => m.default),
+    canActivate: [changePasswordGuard],
   },
   {
     path: 'pending-approval',

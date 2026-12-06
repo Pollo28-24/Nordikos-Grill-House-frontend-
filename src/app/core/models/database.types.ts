@@ -327,14 +327,14 @@ isOneToOne: false
                   ]
                 },"perfiles": {
                   Row: {
-                    "activo": boolean,"created_at": string,"email": string | null,"nombre_completo": string,"rol": string,"updated_at": string,"usuario_id": string
+                    "activo": boolean,"created_at": string,"debe_cambiar_clave": boolean,"email": string | null,"nombre_completo": string,"rol": string,"telefono": string | null,"tipo_cuenta": string,"updated_at": string,"usuario_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"created_at"?: string,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"updated_at"?: string,"usuario_id": string
+                    "activo"?: boolean,"created_at"?: string,"debe_cambiar_clave"?: boolean,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"telefono"?: string | null,"tipo_cuenta"?: string,"updated_at"?: string,"usuario_id": string
                   }
                   Update: {
-                    "activo"?: boolean,"created_at"?: string,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"updated_at"?: string,"usuario_id"?: string
+                    "activo"?: boolean,"created_at"?: string,"debe_cambiar_clave"?: boolean,"email"?: string | null,"nombre_completo"?: string,"rol"?: string,"telefono"?: string | null,"tipo_cuenta"?: string,"updated_at"?: string,"usuario_id"?: string
                   }
                   Relationships: [
                     
@@ -525,6 +525,9 @@ isOneToOne: false
                            },
 "cancelar_orden_v1":
 { Args: { "p_motivo_cancelacion"?: string | null,"p_nota_general"?: string | null,"p_order_id": number }; Returns: Json
+                           },
+"completar_primer_cambio_clave_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "create_public_order_request_v1":
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
