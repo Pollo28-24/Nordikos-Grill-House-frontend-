@@ -482,6 +482,49 @@ export class AuthService {
     return { error: null };
   }
 
+  /**
+   * Actualiza los datos editables propios (nombre_completo y telefono) del personal activo
+   * vía RPC segura sin exponer mutación de rol, estado o correo.
+   */
+  async updateStaffOwnProfile(params: {
+    nombre_completo: string;
+    telefono?: string | null;
+  }): Promise<{ error: Error | null }> {
+    if (this._isAuthenticated() !== true || !this.isActiveStaff()) {
+      return { error: new Error('Se requiere una sesión activa de personal.') };
+    }
+
+    const { data, error } = await this.supabase.rpc('actualizar_mi_perfil_personal_v1', {
+      p_nombre_completo: params.nombre_completo.trim(),
+      p_telefono: params.telefono?.trim() || null,
+    });
+
+    if (error) {
+      return { error: error as unknown as Error };
+    }
+
+    const rpcResult = data as {
+      status?: string;
+      message?: string;
+      perfil?: UserProfile;
+    } | null;
+
+    if (rpcResult?.status === 'error') {
+      return {
+        error: new Error(rpcResult.message || 'No se pudo actualizar tu perfil.'),
+      };
+    }
+
+    if (rpcResult?.perfil) {
+      this._profile.set(rpcResult.perfil);
+      this._profileLoaded.set(true);
+    } else {
+      await this.refreshProfile();
+    }
+
+    return { error: null };
+  }
+
   async signOut() {
     const res = await this.supabase.auth.signOut();
     if (!res.error) {

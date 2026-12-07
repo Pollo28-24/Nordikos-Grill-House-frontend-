@@ -561,4 +561,52 @@ describe('Fase 1 Etapa 2C-2 — Cliente Autoregistrable, Guards, GPS Fresco y Re
       nonce: '778899',
     });
   });
+
+  it('AuthService.updateStaffOwnProfile invoca actualizar_mi_perfil_personal_v1 y actualiza el perfil en memoria', async () => {
+    configureModule({
+      sessionUser: { id: 'u-admin-1', email: 'uriel@test.com' },
+      profile: {
+        usuario_id: 'u-admin-1',
+        nombre_completo: 'Uriel',
+        email: 'uriel@test.com',
+        telefono: null,
+        rol: 'admin',
+        tipo_cuenta: 'personal',
+        activo: true,
+        debe_cambiar_clave: false,
+      },
+    });
+    const authService = TestBed.inject(AuthService);
+    await authService.init();
+
+    rpcSpy.and.resolveTo({
+      data: {
+        status: 'success',
+        perfil: {
+          usuario_id: 'u-admin-1',
+          nombre_completo: 'Uriel Hernández',
+          email: 'uriel@test.com',
+          telefono: '951 222 3344',
+          rol: 'admin',
+          tipo_cuenta: 'personal',
+          activo: true,
+          debe_cambiar_clave: false,
+        },
+      },
+      error: null,
+    });
+
+    const res = await authService.updateStaffOwnProfile({
+      nombre_completo: '  Uriel Hernández  ',
+      telefono: '  951 222 3344  ',
+    });
+
+    expect(res.error).toBeNull();
+    expect(rpcSpy).toHaveBeenCalledWith('actualizar_mi_perfil_personal_v1', {
+      p_nombre_completo: 'Uriel Hernández',
+      p_telefono: '951 222 3344',
+    });
+    expect(authService.profile()?.nombre_completo).toBe('Uriel Hernández');
+    expect(authService.profile()?.telefono).toBe('951 222 3344');
+  });
 });
