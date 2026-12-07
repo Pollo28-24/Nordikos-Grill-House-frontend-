@@ -107,7 +107,11 @@ import {
   Truck,
   ExternalLink,
   Banknote,
-  Smartphone
+  Smartphone,
+  Users,
+  UserPlus,
+  Shield,
+  KeyRound
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -223,6 +227,10 @@ providers: [
         ExternalLink,
         Banknote,
         Smartphone,
+        Users,
+        UserPlus,
+        Shield,
+        KeyRound,
       }),
     ),
   ],
