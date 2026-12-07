@@ -16,11 +16,11 @@
 
 | Servicio | Cuenta / Identificador | Estado Actual | Configuración / Parámetros | Dónde viven sus secretos |
 | :--- | :--- | :--- | :--- | :--- |
-| **GitHub** | `Pollo28-24/Nordikos-Grill-House-frontend-` | Activo | Rama protegida / flujo por PR hacia `main` (`6d8463f`, PR #7 abierto). | Acceso GitHub del propietario |
+| **GitHub** | `Pollo28-24/Nordikos-Grill-House-frontend-` | Activo | Flujo por PR hacia `main` (`PR #7` y `PR #8` mergeados en `11fbc7b`). | Acceso GitHub del propietario |
 | **Vercel** | Proyecto `nordikos-grill-house-frontend` (`prj_8eRink9giK000kTl4S2KQ9SnhWCS`) | Activo (Production `READY`) | URL pública: `https://nordikos-grill-house-frontend.vercel.app`. Rama `main`. | Dashboard Vercel (cuenta `maelu080-2709`) |
 | **Supabase** | Proyecto `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`, Org `Pollo_sueño FREE`) | Activo (26 migraciones aplicadas) | API URL: `https://dbltmjhhukhjrhyvurlo.supabase.co`. Edge Functions activas (`verify_jwt=false`): `crear-cuenta-personal`, `gestionar-personal`. | Dashboard Supabase + CLI local |
-| **Gmail SMTP (Google)** | `nordicosgrillhouse@gmail.com` | **Pendiente de creación por el dueño (Etapa 2C)** | Host `smtp.gmail.com`, Puerto `465` (SSL/TLS), Username & Sender `nordicosgrillhouse@gmail.com`, Sender name `Nórdikos Grill House`. Límite gratuito sin dominio propio: ~500 correos/día. | Verificación 2FA + App Password (`Supabase Nordikos`) en Google Account -> pegado luego en Supabase `Authentication -> Emails -> SMTP Settings` |
-| **Cloudflare Turnstile** | Cuenta registrada con `nordicosgrillhouse@gmail.com` | **Pendiente de creación por el dueño (Etapa 2C)** | Widget recomendado: `Nordikos Grill House Web` (Modo `Managed`, gratis). Hostnames permitidos: `nordikos-grill-house-frontend.vercel.app` y `localhost`. No requiere dominio DNS propio. | `Site Key` pública en Angular `environment*`; `Secret Key` privada SOLO en Supabase `Authentication -> Attack Protection` |
+| **Gmail SMTP (Google)** | `nordicosgrillhouse@gmail.com` | **App Password creada (pendiente de activar en Supabase al desplegar 2C-2)** | Host `smtp.gmail.com`, Puerto `465` (SSL/TLS), Username & Sender `nordicosgrillhouse@gmail.com`, Sender name `Nórdikos Grill House`. Límite gratuito sin dominio propio: ~500 correos/día. | Verificación 2FA + App Password en Google Account (`nordicosgrillhouse@gmail.com`) -> pegar luego en Supabase `Authentication -> Emails -> SMTP Settings` |
+| **Cloudflare Turnstile** | Widget `Nordikos Grill House` (registrado con `nordicosgrillhouse@gmail.com`) | **Widget creado (pendiente de integrar en Angular y activar en Supabase al desplegar 2C-2)** | Modo `Managed` (gratis), Pre-clearance OFF. Hostnames permitidos: `nordikos-grill-house-frontend.vercel.app`, `localhost`. **`Site Key` pública:** `0x4AAAAAAGkz3xzDuM-honLV`. **Nota Zero-Trust:** rotar la `Secret Key` en Cloudflare Dashboard antes de activarla en producción si se compartió en captura. | `Site Key` pública en Angular `environment*`; `Secret Key` privada SOLO en Supabase `Authentication -> Attack Protection` (nunca en Git) |
 | **Brevo / Resend** | `nordicosgrillhouse@gmail.com` | **Diferido (cuando exista dominio `.com`/`.mx`)** | En espera de dominio propio verificado (`SPF` + `DKIM` + `DMARC`) para evitar marcas de Spam/DMARC al remitir desde `@gmail.com`. | — |
 | **Google Cloud OAuth 2.0** | — | **Excluido de Etapa 2C** | Descartado por ahora: sin dominio propio verificable en Google Search Console, modo Testing limita a 100 testers manuales y expiración de 7 días. | — |
 
@@ -30,7 +30,7 @@
 
 ### Estado requerido durante Etapa 2B (antes de desplegar código 2C)
 - `Sign In / Providers -> User Signups`:
-  - `Allow new users to sign up`: **OFF** recomendado mientras no se despliegue 2C-2 (la Edge Function `crear-cuenta-personal` usa `service_role` y funciona igual).
+  - `Allow new users to sign up`: **OFF** recomendado hasta desplegar 2C-2 (la Edge Function `crear-cuenta-personal` usa `service_role` y funciona igual).
   - `Confirm email`: **ON**.
   - `Allow manual linking`: **OFF**.
   - `Allow anonymous sign-ins`: **OFF**.
@@ -43,7 +43,7 @@
   - `Minimum password length`: **`8`**.
   - `Password requirements`: **`Lowercase, uppercase letters and digits`** (sin símbolos obligatorios todavía para alinear con `change-password.ts`).
   - `Enable magic links and email OTP`: **OFF** hasta desplegar 2C-2.
-- `Emails -> SMTP Settings`: **`Enable custom SMTP` en OFF** hasta cargar la App Password real de `nordicosgrillhouse@gmail.com`.
+- `Emails -> SMTP Settings`: **`Enable custom SMTP` en OFF** hasta cargar la App Password real de `nordicosgrillhouse@gmail.com` en 2C-2.
 - `URL Configuration`:
   - `Site URL`: `https://nordikos-grill-house-frontend.vercel.app`
   - `Redirect URLs`: `https://nordikos-grill-house-frontend.vercel.app/**`, `http://localhost:4200/**`
@@ -58,20 +58,10 @@
 
 ---
 
-## 4. Auditoría de Cuentas en `auth.users` / `public.perfiles` (Snapshot `2026-12-07`)
+## 4. Auditoría de Cuentas en `auth.users` / `public.perfiles` (`2026-12-07`, post-limpieza)
 
-### Cuentas de Administración Activas (INTOCABLES)
-1. `maelu080@gmail.com` (`ed9c43a2-914a-4bf4-9b01-c009a98d096e`) — `uriel`, `rol = 'admin'`, `activo = true`, `31` refs `registros_auditoria`, `67` refs `eventos_pedido`.
-2. `mbackhoffhernandez@gmail.com` (`33a4e52c-0b2a-41be-a958-79576fdf83f7`) — `rol = 'admin'`, `activo = true`, `1` ref `registros_auditoria`, `2` refs `eventos_pedido`.
+Con autorización explícita del propietario, el `2026-12-07` se eliminaron de `auth.users` (y por cascada de `public.perfiles`) las **8 cuentas `pendiente` viejas** (`5` correos desechables de prueba y `3` cuentas inactivas con `0` referencias en auditoría y eventos).
 
-### Otras 8 Cuentas `pendiente` / `activo = false` Detectadas (`0` refs auditoría, `0` refs eventos)
-- **Correos temporales desechables (5):**
-  - `dayas36038@isfew.com` (`8332fc40-b74e-4698-a677-e206116bce12`, "uriel")
-  - `sileper128@isfew.com` (`811670e6-befa-4856-9450-c9aab18f3308`, "")
-  - `pipaki9209@duoley.com` (`bd6d98f8-03db-41ad-aebb-83165cd1a9fb`, "mary")
-  - `tejiye3412@exahut.com` (`d62d974a-c527-476d-912c-332aa3c5c982`, "tomas")
-  - `vapahik275@exahut.com` (`565c073c-5cfa-4aac-8fc5-9abbf1b935cb`, "mary")
-- **Correos reales/institucionales (3 — confirmar antes de borrar):**
-  - `lyzcaro@hotmail.com` (`e12423d5-7825-4a60-a25c-a137330efaa6`, "Liz", email no confirmado)
-  - `teojomulcomuni@gmail.com` (`34d27039-a143-446d-b4d2-f63ad369374d`, "Mary", último login `2026-03-27`)
-  - `utti232005@utvco.edu.mx` (`0683cfae-3b9e-45b4-be22-b10ecf806467`, "", último login `2026-03-17`)
+**Estado verificado en remoto tras la limpieza (`total_auth_users = 2`, `total_perfiles = 2`):**
+1. `maelu080@gmail.com` (`ed9c43a2-914a-4bf4-9b01-c009a98d096e`) — `uriel`, `rol = 'admin'`, `activo = true`, `tipo_cuenta = 'personal'`, `debe_cambiar_clave = false`.
+2. `mbackhoffhernandez@gmail.com` (`33a4e52c-0b2a-41be-a958-79576fdf83f7`) — `rol = 'admin'`, `activo = true`, `tipo_cuenta = 'personal'`, `debe_cambiar_clave = false`.
