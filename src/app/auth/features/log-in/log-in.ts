@@ -127,7 +127,8 @@ interface LogInForm {
           <div class="flex justify-end mt-2">
             <a
               routerLink="/auth/forgot-password"
-              class="text-xs text-amber-400 hover:text-amber-300 font-medium transition"
+              queryParamsHandling="preserve"
+              class="text-xs text-amber-400 hover:text-amber-300 font-medium transition py-1"
             >
               ¿Olvidaste tu contraseña?
             </a>
@@ -220,7 +221,8 @@ interface LogInForm {
           ¿No tienes cuenta?
           <a
             routerLink="/auth/sign-up"
-            class="text-amber-400 hover:text-amber-300 font-semibold ml-1"
+            queryParamsHandling="preserve"
+            class="text-amber-400 hover:text-amber-300 font-semibold ml-1 inline-block py-1"
           >
             Regístrate
           </a>

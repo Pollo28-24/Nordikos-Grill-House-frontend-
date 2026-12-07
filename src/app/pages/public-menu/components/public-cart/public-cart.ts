@@ -1,10 +1,12 @@
-import { Component, input, output, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, computed, input, output, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { CartItem } from '@core/services/public-cart.service';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { ClientOrdersService } from '@core/services/client-orders.service';
+import { AuthService } from '@auth/data-access/auth.services';
+import { CustomerAccountService } from '@core/services/customer-account.service';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
 
 @Component({
@@ -21,7 +23,16 @@ import { OverlayLockService } from '@core/services/overlay-lock.service';
 })
 export class PublicCart implements OnInit, OnDestroy {
   readonly clientOrdersService = inject(ClientOrdersService);
+  private readonly authService = inject(AuthService);
+  private readonly customerAccountService = inject(CustomerAccountService);
   private overlayLock = inject(OverlayLockService);
+
+  readonly displayedOrdersCount = computed(() =>
+    this.authService.isCustomer()
+      ? this.customerAccountService.ordersCount()
+      : this.clientOrdersService.ordersCount()
+  );
+  readonly hasDisplayedOrders = computed(() => this.displayedOrdersCount() > 0);
 
   items     = input<CartItem[]>([]);
   total     = input<number>(0);

@@ -17,7 +17,9 @@ import {
   changePasswordGuard,
   privateGuard,
   publicGuard,
+  resolveRootRedirectTarget,
   roleGuard,
+  rootRedirectFn,
 } from '@shared/guards/auth-guard';
 import {
   AlertCircle,
@@ -452,5 +454,72 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
     const miPerfil = routes.find((r) => r.path === 'mi-perfil');
     expect(miPerfil).toBeDefined();
     expect(miPerfil?.canActivate).toContain(privateGuard);
+  });
+
+  it('resolveRootRedirectTarget enruta Web hacia /menu y APK nativo hacia el panel interno', () => {
+    // SSR y visitantes/clientes Web aterrizan directo en /menu
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: false,
+        isNative: false,
+        isAuthenticated: false,
+        isCustomer: false,
+        isActiveStaff: false,
+        mustChangePassword: false,
+      })
+    ).toBe('/menu');
+
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: false,
+        isAuthenticated: true,
+        isCustomer: true,
+        isActiveStaff: false,
+        mustChangePassword: false,
+      })
+    ).toBe('/menu');
+
+    // Staff activo ya logueado en Web entra al POS interno
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: false,
+        isAuthenticated: true,
+        isCustomer: false,
+        isActiveStaff: true,
+        mustChangePassword: false,
+      })
+    ).toBe('/home');
+
+    // APK nativo sin sesión va hacia /home (donde privateGuard envía al Login)
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: true,
+        isAuthenticated: false,
+        isCustomer: false,
+        isActiveStaff: false,
+        mustChangePassword: false,
+      })
+    ).toBe('/home');
+
+    // APK nativo con onboarding pendiente va a /auth/change-password
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: true,
+        isAuthenticated: true,
+        isCustomer: false,
+        isActiveStaff: true,
+        mustChangePassword: true,
+      })
+    ).toBe('/auth/change-password');
+
+    // Rutas raíz y wildcard usan rootRedirectFn
+    const emptyRoute = routes.find((r) => r.path === '');
+    const wildcardRoute = routes.find((r) => r.path === '**');
+    expect(emptyRoute?.redirectTo).toBe(rootRedirectFn);
+    expect(wildcardRoute?.redirectTo).toBe(rootRedirectFn);
   });
 });
