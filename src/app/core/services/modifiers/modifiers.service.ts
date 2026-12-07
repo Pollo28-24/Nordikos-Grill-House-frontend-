@@ -5,7 +5,8 @@ import { AuthService } from '../../../auth/data-access/auth.services';
 import { LoggerService } from '../logger.service';
 import { Modifier, ModifierCategory, CreateModifierDto, UpdateModifierDto } from '../../models/product.model';
 import { mapModifierCategory } from '../products.service';
-import { PUBLIC_MODIFIER_COLS } from '../../api/products.api';
+import { PUBLIC_MODIFIER_COLS, indexCatalogCosts, type AdminCatalogCostsPayload } from '../../api/products.api';
+import type { Json } from '../../models/database.types';
 
 @Injectable({
   providedIn: 'root'
@@ -18,6 +19,12 @@ export class ModifiersService {
 
   private isBrowser = () => isPlatformBrowser(this.platformId);
 
+  private isManagerUser(): boolean {
+    return typeof this.authService?.isAdminOrManager === 'function'
+      ? this.authService.isAdminOrManager() === true
+      : false;
+  }
+
   private resolveAuthScopeKey(): string {
     const isAuth =
       typeof this.authService?.isAuthenticated === 'function'
@@ -28,7 +35,7 @@ export class ModifiersService {
       typeof this.authService?.user === 'function'
         ? this.authService.user()?.id ?? 'authenticated'
         : 'authenticated';
-    return `user:${userId}`;
+    return `user:${userId}:${this.isManagerUser() ? 'manager' : 'public'}`;
   }
 
   private categoriesResource = resource({
@@ -54,40 +61,41 @@ export class ModifiersService {
     loader: async ({ params: authScopeKey }) => {
       if (!this.isBrowser()) return [];
 
-      let isAuthenticated = authScopeKey !== 'anon';
-      if (!isAuthenticated) {
-        const authStateSettled =
-          typeof this.authService?.isAuthenticated === 'function' &&
-          this.authService.isAuthenticated() !== null;
-        if (!authStateSettled && typeof this.supabase?.auth?.getSession === 'function') {
-          try {
-            const sessionRes = await this.supabase.auth.getSession();
-            isAuthenticated = Boolean(sessionRes?.data?.session?.user);
-          } catch {
-            isAuthenticated = false;
-          }
-        }
-      }
+      const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
+      const selectCols = `${PUBLIC_MODIFIER_COLS}, modificador_categorias (*)`;
 
-      const selectCols = isAuthenticated
-        ? '*, modificador_categorias (*)'
-        : `${PUBLIC_MODIFIER_COLS}, modificador_categorias (*)`;
-
-      const { data, error } = await this.supabase
-        .from('modificadores')
-        .select(selectCols)
-        .order('nombre');
+      const [modsRes, costsRes] = await Promise.all([
+        this.supabase
+          .from('modificadores')
+          .select(selectCols)
+          .order('nombre'),
+        isManager
+          ? this.supabase.rpc('admin_obtener_costos_catalogo_v1')
+          : Promise.resolve({ data: null, error: null }),
+      ]);
       
-      if (error) {
-        this.logger.error('Error loading modifiers', error, 'ModifiersService');
-        throw error;
+      if (modsRes.error) {
+        this.logger.error('Error loading modifiers', modsRes.error, 'ModifiersService');
+        throw modsRes.error;
       }
-      return (data || []).map((m: any, idx: number) => ({
-        ...m,
-        disponible: m.disponible !== false,
-        visible: m.visible !== false,
-        modificador_categorias: m.modificador_categorias ? mapModifierCategory(m.modificador_categorias, idx) : undefined
-      })) as Modifier[];
+      if (costsRes.error) {
+        this.logger.error('Error loading modifier costs', costsRes.error, 'ModifiersService');
+        throw costsRes.error;
+      }
+
+      const costPayload = (costsRes.data ?? {}) as Partial<AdminCatalogCostsPayload>;
+      const modCostMap = isManager ? indexCatalogCosts(costPayload.modificadores) : null;
+
+      return (modsRes.data || []).map((m: any, idx: number) => {
+        const modCost = modCostMap?.get(String(m.id));
+        return {
+          ...m,
+          ...(modCost ? { costo: modCost.costo, sku: modCost.sku } : {}),
+          disponible: m.disponible !== false,
+          visible: m.visible !== false,
+          modificador_categorias: m.modificador_categorias ? mapModifierCategory(m.modificador_categorias, idx) : undefined
+        };
+      }) as Modifier[];
     }
   });
 
@@ -211,23 +219,46 @@ export class ModifiersService {
     return { error: null };
   }
 
+  private mapSavedModifier(raw: any): Modifier {
+    return {
+      ...raw,
+      disponible: raw.disponible !== false,
+      visible: raw.visible !== false,
+      modificador_categorias: raw.modificador_categorias
+        ? mapModifierCategory(raw.modificador_categorias)
+        : undefined
+    };
+  }
+
+  private async saveModifierViaRpc(id: string | number | null, payload: CreateModifierDto | UpdateModifierDto) {
+    const { data, error } = await this.supabase.rpc('admin_guardar_modificador_v1', {
+      p_modificador_id: id != null ? Number(id) : null,
+      p_payload: payload as Json,
+    });
+
+    if (error) {
+      return { data: null, error };
+    }
+
+    const result = data as { status?: string; error_code?: string; message?: string; modificador?: any } | null;
+    if (!result || result.status !== 'success' || !result.modificador) {
+      return {
+        data: null,
+        error: {
+          code: result?.error_code ?? 'RPC_ERROR',
+          message: result?.message || 'No se pudo guardar el modificador.',
+        },
+      };
+    }
+
+    return { data: result.modificador, error: null };
+  }
+
   async createModifier(mod: CreateModifierDto) {
-    const { data, error } = await this.supabase
-      .from('modificadores')
-      .insert(mod)
-      .select(`
-        *,
-        modificador_categorias (*)
-      `)
-      .single();
+    const { data, error } = await this.saveModifierViaRpc(null, mod);
 
     if (!error && data) {
-      const createdItem: Modifier = {
-        ...data,
-        disponible: data.disponible !== false,
-        visible: data.visible !== false,
-        modificador_categorias: data.modificador_categorias ? mapModifierCategory(data.modificador_categorias) : undefined
-      };
+      const createdItem = this.mapSavedModifier(data);
       // Actualizamos la señal localmente sin recargar toda la consulta
       this.modifiersResource.update(list => {
         const current = list ?? [];
@@ -241,23 +272,10 @@ export class ModifiersService {
   }
 
   async updateModifier(id: string | number, mod: UpdateModifierDto) {
-    const { data, error } = await this.supabase
-      .from('modificadores')
-      .update(mod)
-      .eq('id', id)
-      .select(`
-        *,
-        modificador_categorias (*)
-      `)
-      .single();
+    const { data, error } = await this.saveModifierViaRpc(id, mod);
 
     if (!error && data) {
-      const updatedItem: Modifier = {
-        ...data,
-        disponible: data.disponible !== false,
-        visible: data.visible !== false,
-        modificador_categorias: data.modificador_categorias ? mapModifierCategory(data.modificador_categorias) : undefined
-      };
+      const updatedItem = this.mapSavedModifier(data);
       // Actualizamos la señal localmente sin destruir la vista ni los scrolls
       this.modifiersResource.update(list =>
         (list ?? []).map(m => m.id === id ? updatedItem : m).sort((a, b) => a.nombre.localeCompare(b.nombre))

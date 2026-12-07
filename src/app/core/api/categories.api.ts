@@ -15,11 +15,11 @@ export class CategoriesApi {
       .order('nombre', { ascending: true });
   }
 
-  /** Consulta administrativa con conteo de productos para personal autenticado. */
+  /** Consulta administrativa con conteo de productos (usa productos(id) compatible con SELECT por columna). */
   async getAllAdmin() {
     return this.supabase
       .from('categorias')
-      .select('*, productos(count)')
+      .select('*, productos(id)')
       .order('orden', { ascending: true })
       .order('nombre', { ascending: true });
   }

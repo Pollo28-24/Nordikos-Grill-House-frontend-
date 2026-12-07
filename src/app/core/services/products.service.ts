@@ -105,6 +105,12 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   private readonly platformId = inject(PLATFORM_ID);
   private readonly logger = inject(LoggerService);
 
+  private isManagerUser(): boolean {
+    return typeof this.authService?.isAdminOrManager === 'function'
+      ? this.authService.isAdminOrManager() === true
+      : false;
+  }
+
   private resolveAuthScopeKey(): string {
     const isAuth =
       typeof this.authService?.isAuthenticated === 'function'
@@ -115,7 +121,7 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
       typeof this.authService?.user === 'function'
         ? this.authService.user()?.id ?? 'authenticated'
         : 'authenticated';
-    return `user:${userId}`;
+    return `user:${userId}:${this.isManagerUser() ? 'manager' : 'public'}`;
   }
 
   // -----------------------------
@@ -126,24 +132,9 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
     loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
 
-      let isAuthenticated = authScopeKey !== 'anon';
-      if (!isAuthenticated) {
-        const authStateSettled =
-          typeof this.authService?.isAuthenticated === 'function' &&
-          this.authService.isAuthenticated() !== null;
-        if (!authStateSettled) {
-          try {
-            if (typeof this.authService?.getUser === 'function') {
-              const userRes = await this.authService.getUser();
-              isAuthenticated = Boolean(userRes?.data?.user);
-            }
-          } catch {
-            isAuthenticated = false;
-          }
-        }
-      }
+      const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
 
-      const { data, error } = isAuthenticated && typeof this.api.getAllAdmin === 'function'
+      const { data, error } = isManager && typeof this.api.getAllAdmin === 'function'
         ? await this.api.getAllAdmin()
         : await this.api.getAll();
 
@@ -202,41 +193,27 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
         const uploadedImageUrls = await this.uploadImages(dto.images);
         createdResources.imageUrls = uploadedImageUrls;
 
-        // 2. Insert product
-        const productToInsert = { ...dto };
-        delete productToInsert.images;
-        delete productToInsert.variants;
+        // 2. Insertar producto + variantes de forma atómica vía RPC admin/gerente
+        const { images: _img, variants: _var, ...productToInsert } = dto;
+        const variantsPayload = (dto.variants ?? []).map((v) => ({
+          nombre: v.nombre,
+          precio: Number(v.precio) || 0,
+          costo: Number(v.costo) || 0,
+          descuento: Number(v.descuento) || 0,
+          sku: v.sku || '',
+          embalaje: v.embalaje || '',
+          disponible: v.disponible ?? true,
+        }));
 
-        const { data: newProduct, error: productError } = await this.api.insert(productToInsert);
-        if (productError) throw productError;
+        const { producto: newProduct } = await this.api.createAdminProduct(productToInsert, variantsPayload);
         createdResources.productId = newProduct.id;
 
-        // 3. Sub-recursos (Imágenes y Variantes - CONCURRENTES)
-        const insertTasks: PromiseLike<any>[] = [];
-
+        // 3. Fotos del producto
         if (uploadedImageUrls.length > 0) {
           const imagesToInsert = uploadedImageUrls.map((url) => ({ producto_id: newProduct.id, url }));
-          insertTasks.push(this.api.insertFotos(imagesToInsert));
+          await this.api.insertFotos(imagesToInsert);
         }
 
-        if (dto.variants && dto.variants.length > 0) {
-          const variantsToInsert = dto.variants.map((v) => ({
-            producto_id: newProduct.id,
-            nombre: v.nombre,
-            precio: Number(v.precio) || 0,
-            costo: Number(v.costo) || 0,
-            descuento: Number(v.descuento) || 0,
-            sku: v.sku || '',
-            embalaje: v.embalaje || '',
-            disponible: v.disponible ?? true,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }));
-          insertTasks.push(this.api.insertVariantes(variantsToInsert));
-        }
-
-        await Promise.all(insertTasks); // Ejecutar todo en paralelo
-        
         this.reload();
         return newProduct as Product;
       } catch (err) {
@@ -278,13 +255,22 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   // -----------------------------
   async update(id: string, dto: UpdateProductDto): Promise<boolean> {
     return this.executeWithLoading(async () => {
-      // Obtenemos producto existente
+      // Obtenemos producto existente (proyección pública para validar fotos y variantes)
       const { data: existingProduct, error: fetchError } = await this.api.getById(id);
       if (fetchError) throw fetchError;
 
+      // Validar regla de conversión simple antes de mutar fotos
+      if (dto.price_type === 'simple' && (existingProduct.producto_variantes?.length ?? 0) > 0) {
+        const canConvert = await this.canConvertToSimple(existingProduct.id);
+        if (!canConvert) {
+          throw new Error(
+            'Este producto tiene variantes utilizadas en pedidos anteriores. Para conservar la integridad del historial de ventas, no puede convertirse en un producto de precio simple.'
+          );
+        }
+      }
+
       const deleteTasks: PromiseLike<any>[] = [];
       const insertTasks: PromiseLike<any>[] = [];
-      const updateTasks: PromiseLike<any>[] = [];
 
       // Lógica de Imágenes (persistidas exclusivamente en public.producto_fotos)
       if (dto.images !== undefined) {
@@ -308,29 +294,15 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
         }
       }
 
-      // Lógica de Variantes...
-      if (dto.price_type === 'simple' && (existingProduct.producto_variantes?.length ?? 0) > 0) {
-        // Regla de Dominio: verificar si el producto tiene historial de ventas con variantes
-        const canConvert = await this.canConvertToSimple(existingProduct.id);
-        if (!canConvert) {
-          throw new Error(
-            'Este producto tiene variantes utilizadas en pedidos anteriores. Para conservar la integridad del historial de ventas, no puede convertirse en un producto de precio simple.'
-          );
-        }
-        // Si no tiene historial, eliminamos las variantes no utilizadas de la BD
-        const existingVariantIds = (existingProduct.producto_variantes || []).map((v: any) => String(v.id));
-        if (existingVariantIds.length > 0) {
-          deleteTasks.push(this.api.deleteVariantes(existingVariantIds));
-        }
-      } else if (dto.variants) {
-        const existingVariantIds = (existingProduct.producto_variantes || []).map((v: any) => String(v.id));
-        const variantsToInsert = dto.variants.filter(v => !('id' in v) || !existingVariantIds.includes(String((v as any).id)));
-        const variantsToUpdate = dto.variants.filter(v => ('id' in v) && existingVariantIds.includes(String((v as any).id)));
-        const variantIdsToDelete = existingVariantIds.filter((id: string) => !dto.variants!.some(v => String((v as any).id) === id));
-
-        if (variantsToInsert.length > 0) {
-          const insertPayloads = variantsToInsert.map(v => ({
-            producto_id: existingProduct.id,
+      // Preparar variantes atómicas para la RPC administrativa (las nuevas llevan id = null)
+      let variantsPayload: any[] | null = null;
+      if (dto.price_type !== 'simple' && dto.variants) {
+        const existingVariantIds = new Set((existingProduct.producto_variantes || []).map((v: any) => String(v.id)));
+        variantsPayload = dto.variants.map(v => {
+          const rawId = 'id' in v ? (v as any).id : null;
+          const isExisting = rawId != null && existingVariantIds.has(String(rawId));
+          return {
+            id: isExisting ? Number(rawId) : null,
             nombre: v.nombre,
             precio: Number(v.precio) || 0,
             costo: Number(v.costo) || 0,
@@ -338,39 +310,18 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
             sku: v.sku || '',
             embalaje: v.embalaje || '',
             disponible: v.disponible ?? true,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }));
-          insertTasks.push(this.api.insertVariantes(insertPayloads));
-        }
-        
-        variantsToUpdate.forEach(v => {
-          const updatePayload = {
-            nombre: v.nombre,
-            precio: Number(v.precio) || 0,
-            costo: Number(v.costo) || 0,
-            descuento: Number(v.descuento) || 0,
-            sku: v.sku || '',
-            embalaje: v.embalaje || '',
-            disponible: v.disponible ?? true,
-            updated_at: new Date().toISOString(),
           };
-          updateTasks.push(this.api.updateVariante((v as any).id, updatePayload));
         });
-
-        if (variantIdsToDelete.length > 0) {
-          deleteTasks.push(this.api.deleteVariantes(variantIdsToDelete));
-        }
       }
 
-      // Update base product (destructuración inmutable sin columnas inexistentes)
+      // Update base product + variants de forma atómica (destructuración inmutable sin columnas inexistentes)
       const { stock: _s, images: _i, variants: _v, productImage: _pi, imagen_url: _iu, ...cleanDto } = dto as any;
-      const productToUpdate = { ...cleanDto, updated_at: new Date().toISOString() };
 
-      updateTasks.push(this.api.update(existingProduct.id, productToUpdate));
-
-      // 💥 Ejecutar todas las transacciones de BD en paralelo
-      await Promise.all([...deleteTasks, ...insertTasks, ...updateTasks]);
+      await Promise.all([
+        ...deleteTasks,
+        ...insertTasks,
+        this.api.updateAdminProduct(Number(existingProduct.id), cleanDto, variantsPayload),
+      ]);
 
       this.reload();
       return true;
@@ -438,12 +389,23 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   async getProduct(id: string): Promise<Product | null> {
     const isNumeric = /^-?\d+$/.test(String(id));
     const parsedId = isNumeric ? Number(id) : id;
+    const isManager = this.isManagerUser();
     
     const existing = this.products().find(p => p.id == parsedId);
-    if (existing) return existing;
+    if (
+      existing &&
+      (!isManager ||
+        Object.prototype.hasOwnProperty.call(existing, 'costo') ||
+        Object.prototype.hasOwnProperty.call(existing, 'sku'))
+    ) {
+      return existing;
+    }
 
     return this.executeWithLoading(async () => {
-      const { data, error } = await this.api.getById(parsedId);
+      const { data, error } =
+        isManager && typeof this.api.getByIdAdmin === 'function'
+          ? await this.api.getByIdAdmin(parsedId)
+          : await this.api.getById(parsedId);
       if (error) throw error;
       return data ? this.mapProductRow(data) : null;
     }, null);

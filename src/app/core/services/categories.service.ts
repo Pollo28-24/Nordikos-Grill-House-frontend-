@@ -26,6 +26,12 @@ export class CategoriesService { // Actúa como el STATE / FACADE
   private readonly platformId = inject(PLATFORM_ID);
   private readonly logger = inject(LoggerService);
 
+  private isActiveStaffUser(): boolean {
+    return typeof this.authService?.isActiveStaff === 'function'
+      ? this.authService.isActiveStaff() === true
+      : false;
+  }
+
   private resolveAuthScopeKey(): string {
     const isAuth =
       typeof this.authService?.isAuthenticated === 'function'
@@ -36,7 +42,7 @@ export class CategoriesService { // Actúa como el STATE / FACADE
       typeof this.authService?.user === 'function'
         ? this.authService.user()?.id ?? 'authenticated'
         : 'authenticated';
-    return `user:${userId}`;
+    return `user:${userId}:${this.isActiveStaffUser() ? 'staff' : 'public'}`;
   }
 
   private readonly categoriesResource = resource({
@@ -44,23 +50,10 @@ export class CategoriesService { // Actúa como el STATE / FACADE
     loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
       try {
-        let isAuthenticated = authScopeKey !== 'anon';
-        if (!isAuthenticated) {
-          const authStateSettled =
-            typeof this.authService?.isAuthenticated === 'function' &&
-            this.authService.isAuthenticated() !== null;
-          if (!authStateSettled && typeof this.supabase?.auth?.getSession === 'function') {
-            try {
-              const sessionRes = await this.supabase.auth.getSession();
-              isAuthenticated = Boolean(sessionRes?.data?.session?.user);
-            } catch {
-              isAuthenticated = false;
-            }
-          }
-        }
+        const isStaff = authScopeKey.endsWith(':staff') || this.isActiveStaffUser();
 
         const { data, error } =
-          isAuthenticated && typeof this.api.getAllAdmin === 'function'
+          isStaff && typeof this.api.getAllAdmin === 'function'
             ? await this.api.getAllAdmin()
             : await this.api.getAll();
 
@@ -71,7 +64,9 @@ export class CategoriesService { // Actúa como el STATE / FACADE
         
         const mapped = (data || []).map((row: any) => ({
           ...row,
-          products_count: row.productos?.[0]?.count ?? 0,
+          products_count: Array.isArray(row.productos)
+            ? (typeof row.productos[0]?.count === 'number' ? row.productos[0].count : row.productos.length)
+            : 0,
         })) as Category[];
 
         if (mapped.length === 0) {

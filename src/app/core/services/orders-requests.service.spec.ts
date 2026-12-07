@@ -312,14 +312,14 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
     });
   });
 
-  describe('ProductsService.update (sin columna inexistente imagen_url)', () => {
+  describe('ProductsService.update (RPC admin_actualizar_producto_v1 sin columna inexistente imagen_url)', () => {
     let productsService: ProductsService;
     let productsApiSpy: jasmine.SpyObj<ProductsApi>;
 
     beforeEach(() => {
       productsApiSpy = jasmine.createSpyObj<ProductsApi>('ProductsApi', [
         'getById',
-        'update',
+        'updateAdminProduct',
         'insertFotos',
         'deleteFoto',
         'getAll'
@@ -330,11 +330,11 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
           id: 101,
           nombre: 'Hamburguesa Nórdica Clásica',
           producto_fotos: [{ id: 1, url: 'https://test/old.webp' }],
-          producto_variantes: []
+          producto_variantes: [{ id: 201, nombre: 'Chica' }]
         },
         error: null
       } as any);
-      productsApiSpy.update.and.resolveTo(null);
+      productsApiSpy.updateAdminProduct.and.resolveTo({ producto: { id: 101 }, variantes: [] });
       productsApiSpy.getAll.and.resolveTo({ data: [], error: null } as any);
 
       TestBed.configureTestingModule({
@@ -353,36 +353,91 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       productsService = TestBed.inject(ProductsService);
     });
 
-    it('no debe incluir imagen_url ni images en el payload enviado a ProductsApi.update()', async () => {
+    it('no debe incluir imagen_url ni images en el payload enviado a updateAdminProduct y mapea UUIDs nuevos a id=null', async () => {
       const ok = await productsService.update('101', {
         nombre: 'Hamburguesa Nórdica Clásica Editada',
         precio: 115,
-        price_type: 'simple',
+        costo: 45,
+        sku: 'HAM-101',
+        price_type: 'variants',
+        variants: [
+          { id: '201', nombre: 'Chica', precio: 90, costo: 30, sku: 'V-201', disponible: true } as any,
+          { id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d', nombre: 'Grande', precio: 130, costo: 50, sku: 'V-NEW', disponible: true } as any,
+        ],
         images: [{ id: 1, url: 'https://test/old.webp' } as any],
         imagen_url: 'https://test/old.webp'
       } as any);
 
       expect(ok).toBeTrue();
-      expect(productsApiSpy.update).toHaveBeenCalledTimes(1);
-      const updatePayload = productsApiSpy.update.calls.mostRecent().args[1] as any;
+      expect(productsApiSpy.updateAdminProduct).toHaveBeenCalledTimes(1);
+      const [prodIdArg, updatePayload, variantsArg] = productsApiSpy.updateAdminProduct.calls.mostRecent().args as [number, any, any[]];
+      expect(prodIdArg).toBe(101);
       expect('imagen_url' in updatePayload).toBeFalse();
       expect('images' in updatePayload).toBeFalse();
+      expect('variants' in updatePayload).toBeFalse();
       expect(updatePayload.nombre).toBe('Hamburguesa Nórdica Clásica Editada');
+      expect(updatePayload.costo).toBe(45);
+      expect(updatePayload.sku).toBe('HAM-101');
+      expect(variantsArg).toEqual([
+        { id: 201, nombre: 'Chica', precio: 90, costo: 30, descuento: 0, sku: 'V-201', embalaje: '', disponible: true },
+        { id: null, nombre: 'Grande', precio: 130, costo: 50, descuento: 0, sku: 'V-NEW', embalaje: '', disponible: true },
+      ]);
     });
   });
 
-  describe('Fase 0 Contratos Frontend (Catálogo público, Historial variantes, RPCs Repo y SalesDashboard)', () => {
-    it('ProductsApi: columnas públicas omiten costo/sku y hasHistoricalVariantUsage consulta order_items + order_request_items', async () => {
+  describe('Fase 0 / 2C-1 Contratos Frontend (Catálogo público, Historial variantes, RPCs Repo y SalesDashboard)', () => {
+    it('ProductsApi: columnas públicas omiten costo/sku, getAllAdmin/getByIdAdmin fusionan costos vía RPC sin SELECT * y hasHistoricalVariantUsage consulta ambas tablas', async () => {
       expect(PUBLIC_PRODUCT_COLS).not.toContain('costo');
       expect(PUBLIC_PRODUCT_COLS).not.toContain('sku');
       expect(PUBLIC_VARIANT_COLS).not.toContain('costo');
       expect(PUBLIC_VARIANT_COLS).not.toContain('sku');
       expect(PUBLIC_MODIFIER_COLS).not.toContain('costo');
+      expect(PUBLIC_MODIFIER_COLS).not.toContain('sku');
 
       const fromCalls: string[] = [];
+      const productSelectCalls: string[] = [];
+      const rpcCalls: string[] = [];
       const mockClient = {
+        rpc: jasmine.createSpy('rpc').and.callFake(async (fn: string) => {
+          rpcCalls.push(fn);
+          return {
+            data: {
+              productos: [{ id: 105, costo: 42, sku: 'SKU-105' }],
+              variantes: [{ id: 202, costo: 18, sku: 'SKU-202' }],
+              modificadores: [{ id: 3, costo: 5, sku: 'SKU-M3' }],
+            },
+            error: null,
+          };
+        }),
         from: (table: string) => {
           fromCalls.push(table);
+          if (table === 'productos') {
+            return {
+              select: (cols: string) => {
+                productSelectCalls.push(cols);
+                return {
+                  eq: () => ({
+                    single: () => Promise.resolve({
+                      data: { id: 105, nombre: 'Alitas', producto_variantes: [{ id: 202, nombre: '12 pzas' }], producto_fotos: [] },
+                      error: null,
+                    }),
+                  }),
+                  order: () => ({
+                    order: () => Promise.resolve({
+                      data: [{
+                        id: 105,
+                        nombre: 'Alitas',
+                        producto_variantes: [{ id: 202, nombre: '12 pzas' }],
+                        producto_fotos: [],
+                        producto_modificadores: [{ modificador_id: 3, modificadores: { id: 3, nombre: 'Extra' } }],
+                      }],
+                      error: null,
+                    }),
+                  }),
+                };
+              },
+            };
+          }
           const count = table === 'order_items' ? 3 : 0;
           return {
             select: () => ({
@@ -403,6 +458,21 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       });
 
       const api = TestBed.inject(ProductsApi);
+      const allAdmin = await api.getAllAdmin();
+      expect(allAdmin.error).toBeNull();
+      expect((allAdmin.data as any[])[0].costo).toBe(42);
+      expect((allAdmin.data as any[])[0].sku).toBe('SKU-105');
+      expect((allAdmin.data as any[])[0].producto_variantes[0].costo).toBe(18);
+      expect((allAdmin.data as any[])[0].producto_modificadores[0].modificadores.sku).toBe('SKU-M3');
+
+      const byIdAdmin = await api.getByIdAdmin(105);
+      expect(byIdAdmin.error).toBeNull();
+      expect((byIdAdmin.data as any).costo).toBe(42);
+      expect((byIdAdmin.data as any).producto_variantes[0].sku).toBe('SKU-202');
+
+      expect(productSelectCalls.every(c => c.includes(PUBLIC_PRODUCT_COLS) && !c.startsWith('*,') && !c.includes('producto_variantes(*)'))).toBeTrue();
+      expect(rpcCalls).toEqual(['admin_obtener_costos_catalogo_v1', 'admin_obtener_costos_catalogo_v1']);
+
       const hasUsage = await api.hasHistoricalVariantUsage(105);
 
       expect(hasUsage).toBeTrue();
@@ -524,12 +594,14 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect(cmp.pendingCollectionCount()).toBe(1);
     });
 
-    it('ProductsService y ModifiersService recargan automáticamente al autenticarse por cambio reactivo de AuthService', async () => {
+    it('ProductsService y ModifiersService usan proyección pública para anon/cliente/cajero y cargan costo/sku solo para admin/gerente', async () => {
       const isAuthenticatedSig = signal<boolean | null>(false);
+      const isAdminOrManagerSig = signal<boolean>(false);
       const userSig = signal<{ id: string } | null>(null);
 
       const authMock = {
         isAuthenticated: isAuthenticatedSig.asReadonly(),
+        isAdminOrManager: isAdminOrManagerSig.asReadonly(),
         user: userSig.asReadonly(),
         getUser: jasmine.createSpy('getUser').and.callFake(async () => ({ data: { user: userSig() }, error: null })),
       };
@@ -545,16 +617,50 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       } as any);
 
       const modSelectCalls: string[] = [];
+      const modRpcCalls: Array<{ fn: string; params: any }> = [];
       const mockSupabase = {
         auth: {
           getSession: jasmine.createSpy('getSession').and.callFake(async () => ({
             data: { session: userSig() ? { user: userSig() } : null },
           })),
         },
+        rpc: jasmine.createSpy('rpc').and.callFake(async (fn: string, params?: any) => {
+          modRpcCalls.push({ fn, params });
+          if (fn === 'admin_obtener_costos_catalogo_v1') {
+            return {
+              data: { productos: [], variantes: [], modificadores: [{ id: 7, costo: 12, sku: 'MOD-7' }] },
+              error: null,
+            };
+          }
+          return {
+            data: {
+              status: 'success',
+              modificador: {
+                id: 8,
+                categoria_id: 4,
+                nombre: 'Guacamole',
+                precio: 25,
+                costo: 9,
+                sku: 'GUAC-8',
+                visible: true,
+                disponible: true,
+                cantidad_maxima: 2,
+                modificador_categorias: { id: 4, nombre: 'Extras', visible: true },
+              },
+            },
+            error: null,
+          };
+        }),
         from: (table: string) => ({
           select: (cols: string) => {
             if (table === 'modificadores') {
               modSelectCalls.push(cols);
+              return {
+                order: () => Promise.resolve({
+                  data: [{ id: 7, nombre: 'Tocino', precio: 15, visible: true, disponible: true, cantidad_maxima: 1 }],
+                  error: null,
+                }),
+              };
             }
             return {
               order: () => Promise.resolve({ data: [], error: null }),
@@ -590,15 +696,45 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect(productsApiSpy.getAllAdmin).not.toHaveBeenCalled();
       expect(modSelectCalls[0]).toContain(PUBLIC_MODIFIER_COLS);
       expect(modSelectCalls[0]).not.toContain('*,');
+      expect(modRpcCalls.length).toBe(0);
 
-      userSig.set({ id: 'admin-uuid-1' });
+      // Cliente o Cajero autenticado (no admin/gerente): sigue usando lectura pública sin costos ni RPC admin
+      userSig.set({ id: 'cliente-uuid-1' });
       isAuthenticatedSig.set(true);
+      isAdminOrManagerSig.set(false);
+      appRef.tick();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(productsApiSpy.getAll).toHaveBeenCalledTimes(2);
+      expect(productsApiSpy.getAllAdmin).not.toHaveBeenCalled();
+      expect(modRpcCalls.length).toBe(0);
+      expect(modifiersService.modifiers()[0]?.costo).toBeUndefined();
+
+      // Admin o Gerente autenticado: usa getAllAdmin() y admin_obtener_costos_catalogo_v1 sin SELECT *
+      userSig.set({ id: 'admin-uuid-1' });
+      isAdminOrManagerSig.set(true);
       appRef.tick();
       await new Promise((r) => setTimeout(r, 20));
 
       expect(productsApiSpy.getAllAdmin).toHaveBeenCalledTimes(1);
       expect(productsService.products()[0]?.nombre).toBe('Admin');
-      expect(modSelectCalls.some((c) => c.startsWith('*, modificador_categorias'))).toBeTrue();
+      expect(modSelectCalls.every((c) => c.startsWith(PUBLIC_MODIFIER_COLS) && !c.startsWith('*,'))).toBeTrue();
+      expect(modRpcCalls.some((c) => c.fn === 'admin_obtener_costos_catalogo_v1')).toBeTrue();
+      expect(modifiersService.modifiers()[0]?.costo).toBe(12);
+      expect(modifiersService.modifiers()[0]?.sku).toBe('MOD-7');
+
+      // Guardado de modificador usa RPC admin_guardar_modificador_v1
+      await modifiersService.createModifier({
+        nombre: 'Guacamole',
+        categoria_id: 4,
+        precio: 25,
+        costo: 9,
+        cantidad_maxima: 2,
+        visible: true,
+        disponible: true,
+        sku: 'GUAC-8',
+      });
+      expect(modRpcCalls.some((c) => c.fn === 'admin_guardar_modificador_v1' && c.params?.p_modificador_id === null)).toBeTrue();
     });
   });
 
