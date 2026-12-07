@@ -86,31 +86,45 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
     <div class="space-y-1.5">
       <div
         #container
-        class="min-h-[65px] flex items-center justify-center rounded-2xl bg-zinc-900/60 border border-zinc-800/80 px-2 py-1 overflow-hidden"
+        [class]="
+          theme() === 'light'
+            ? 'min-h-[65px] flex items-center justify-center rounded-2xl bg-white border border-[#D5C7A0] px-2 py-1 overflow-hidden'
+            : 'min-h-[65px] flex items-center justify-center rounded-2xl bg-zinc-900/60 border border-zinc-800/80 px-2 py-1 overflow-hidden'
+        "
       >
         @if (status() === 'loading') {
-          <span class="text-xs text-zinc-400">Cargando verificación de seguridad...</span>
+          <span
+            [class]="theme() === 'light' ? 'text-xs text-gray-500' : 'text-xs text-zinc-400'"
+          >
+            Cargando verificación de seguridad...
+          </span>
         }
       </div>
 
       @if (status() === 'expired') {
-        <p class="text-[11px] text-amber-400 flex items-center justify-between gap-2">
+        <p class="text-[11px] text-amber-500 flex items-center justify-between gap-2">
           <span>La verificación expiró. Por favor vuelve a confirmarla.</span>
           <button
             type="button"
             (click)="reset()"
-            class="underline font-semibold hover:text-amber-300 cursor-pointer"
+            class="underline font-semibold hover:text-amber-400 cursor-pointer"
           >
             Reintentar
           </button>
         </p>
       } @else if (status() === 'error') {
-        <p class="text-[11px] text-zinc-400 flex items-center justify-between gap-2">
+        <p
+          [class]="
+            theme() === 'light'
+              ? 'text-[11px] text-gray-600 flex items-center justify-between gap-2'
+              : 'text-[11px] text-zinc-400 flex items-center justify-between gap-2'
+          "
+        >
           <span>No se pudo cargar Cloudflare Turnstile en este navegador.</span>
           <button
             type="button"
             (click)="retryLoad()"
-            class="underline text-amber-400 font-semibold hover:text-amber-300 cursor-pointer"
+            class="underline text-amber-500 font-semibold hover:text-amber-400 cursor-pointer"
           >
             Reintentar
           </button>

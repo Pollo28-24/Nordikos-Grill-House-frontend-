@@ -107,6 +107,23 @@
     <!-- Right Actions -->
     <div class="flex items-center gap-3">
 
+      @if (isActiveStaff()) {
+        <a
+          routerLink="/mi-perfil"
+          routerLinkActive="bg-amber-500/20 text-amber-300 border-amber-500/40"
+          class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:text-amber-300 hover:border-amber-500/30 transition-all text-xs font-medium"
+          title="Mi perfil y contraseña"
+        >
+          <lucide-icon name="user" class="w-3.5 h-3.5 text-amber-400 shrink-0"></lucide-icon>
+          <span class="max-w-[120px] truncate">{{ staffDisplayName() }}</span>
+          @if (staffRoleLabel()) {
+            <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] uppercase tracking-wider text-zinc-400">
+              {{ staffRoleLabel() }}
+            </span>
+          }
+        </a>
+      }
+
       @if (isAuthenticated()) {
         <button
           (click)="logOut()"
@@ -251,6 +268,25 @@
             >
               <lucide-icon name="sliders-horizontal" class="w-5 h-5"></lucide-icon>
               Modificadores
+            </a>
+          }
+
+          @if (isActiveStaff()) {
+            <a
+              routerLink="/mi-perfil"
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center justify-between gap-3"
+            >
+              <span class="flex items-center gap-3 min-w-0">
+                <lucide-icon name="user" class="w-5 h-5 text-amber-400 shrink-0"></lucide-icon>
+                <span class="truncate">Mi Perfil</span>
+              </span>
+              @if (staffRoleLabel()) {
+                <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-amber-300 font-semibold shrink-0">
+                  {{ staffRoleLabel() }}
+                </span>
+              }
             </a>
           }
 

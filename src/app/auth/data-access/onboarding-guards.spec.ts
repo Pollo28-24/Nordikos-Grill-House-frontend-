@@ -11,6 +11,7 @@ import ChangePasswordComponent from '@auth/features/change-password/change-passw
 import { LoggerService } from '@core/services/logger.service';
 import { ToastService } from '@core/services/toast.service';
 import { ManageStaffPage } from '@pages/manage-staff/manage-staff';
+import StaffProfilePage from '@pages/staff-profile/staff-profile';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import {
   changePasswordGuard,
@@ -20,6 +21,7 @@ import {
 } from '@shared/guards/auth-guard';
 import {
   AlertCircle,
+  ArrowLeft,
   Bell,
   BookOpen,
   Check,
@@ -27,6 +29,7 @@ import {
   Eye,
   EyeOff,
   Home,
+  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -38,7 +41,9 @@ import {
   RefreshCw,
   Search,
   Shield,
+  ShieldCheck,
   TrendingUp,
+  User,
   UserPlus,
   Users,
   X,
@@ -342,7 +347,7 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
     const loggerSpy = jasmine.createSpyObj<LoggerService>('LoggerService', ['info', 'warn', 'error']);
 
     TestBed.configureTestingModule({
-      imports: [ChangePasswordComponent, ManageStaffPage],
+      imports: [ChangePasswordComponent, ManageStaffPage, StaffProfilePage],
       providers: [
         provideZonelessChangeDetection(),
         provideRouter([]),
@@ -353,6 +358,7 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
         importProvidersFrom(
           LucideAngularModule.pick({
             AlertCircle,
+            ArrowLeft,
             Bell,
             BookOpen,
             Check,
@@ -360,6 +366,7 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
             Eye,
             EyeOff,
             Home,
+            Info,
             KeyRound,
             Loader2,
             Lock,
@@ -371,7 +378,9 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
             RefreshCw,
             Search,
             Shield,
+            ShieldCheck,
             TrendingUp,
+            User,
             UserPlus,
             Users,
             X,
@@ -406,5 +415,32 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
     cmp.toggleCreateForm();
     fixture.detectChanges();
     expect(cmp.showCreateForm()).toBeTrue();
+  });
+
+  it('StaffProfilePage compila su template y valida política de cambio de contraseña', () => {
+    const fixture = TestBed.createComponent(StaffProfilePage);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    cmp.passwordForm.patchValue({
+      currentPassword: 'OldPassword1!',
+      newPassword: 'NewPassword2!',
+      confirmPassword: 'NewPassword2!',
+    });
+    fixture.detectChanges();
+
+    expect(cmp.passwordForm.valid).toBeTrue();
+    expect(cmp.policy().hasMinLength).toBeTrue();
+    expect(cmp.policy().hasUpperAndLower).toBeTrue();
+    expect(cmp.policy().hasDigit).toBeTrue();
+
+    cmp.passwordForm.controls.confirmPassword.setValue('Diferente3!');
+    expect(cmp.passwordForm.hasError('passwordMismatch')).toBeTrue();
+  });
+
+  it('la ruta /mi-perfil está registrada y protegida por privateGuard', () => {
+    const miPerfil = routes.find((r) => r.path === 'mi-perfil');
+    expect(miPerfil).toBeDefined();
+    expect(miPerfil?.canActivate).toContain(privateGuard);
   });
 });
