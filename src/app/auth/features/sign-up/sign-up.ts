@@ -1,5 +1,6 @@
-import { Component, PLATFORM_ID, inject, signal, viewChild } from '@angular/core';
+import { Component, PLATFORM_ID, computed, inject, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   FormControl,
@@ -11,6 +12,7 @@ import {
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../data-access/auth.services';
+import { PASSWORD_POLICY_REGEX, evaluatePasswordPolicy } from '@auth/utils/password-policy';
 import { ToastService } from '@core/services/toast.service';
 import {
   TurnstileStatus,
@@ -168,18 +170,16 @@ interface SignUpForm {
               La contraseña es obligatoria
             </p>
           }
-          @if (password?.touched && password?.errors?.['minlength']) {
-            <p class="text-xs text-red-400 mt-1">Mínimo 8 caracteres</p>
-          }
-          @if (password?.touched && password?.errors?.['pattern']) {
+          @if (password?.touched && (password?.errors?.['minlength'] || password?.errors?.['pattern'])) {
             <p class="text-xs text-red-400 mt-1">
-              Debe incluir mayúsculas, minúsculas, número y símbolo
-            </p>
-          } @else {
-            <p class="text-[11px] text-zinc-500 mt-1">
-              Mín. 8 caracteres con mayúsculas, minúsculas, número y símbolo.
+              Mínimo 8 caracteres con mayúsculas, minúsculas y al menos un número.
             </p>
           }
+          <ul class="text-[11px] space-y-1 bg-zinc-900/70 border border-zinc-800 rounded-xl p-2.5 text-zinc-400 mt-2">
+            <li [class.text-emerald-400]="policy().hasMinLength">• Al menos 8 caracteres</li>
+            <li [class.text-emerald-400]="policy().hasUpperAndLower">• Mayúsculas y minúsculas</li>
+            <li [class.text-emerald-400]="policy().hasDigit">• Al menos un número</li>
+          </ul>
         </div>
 
         <!-- Confirm Password -->
@@ -241,7 +241,8 @@ interface SignUpForm {
           ¿Ya tienes cuenta?
           <a
             routerLink="/auth/log-in"
-            class="text-amber-400 hover:text-amber-300 font-semibold ml-1"
+            queryParamsHandling="preserve"
+            class="text-amber-400 hover:text-amber-300 font-semibold ml-1 inline-block py-1"
           >
             Inicia sesión
           </a>
@@ -271,6 +272,8 @@ export default class SignUp {
   showConfirmPassword = signal(false);
   captchaToken = signal<string | null>(null);
   captchaStatus = signal<TurnstileStatus>('loading');
+  private readonly passwordDraft = signal('');
+  readonly policy = computed(() => evaluatePasswordPolicy(this.passwordDraft()));
 
   form = this.fb.group<SignUpForm>(
     {
@@ -292,13 +295,19 @@ export default class SignUp {
       password: this.fb.control(null, [
         Validators.required,
         Validators.minLength(8),
-        Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/),
-        Validators.maxLength(100),
+        Validators.pattern(PASSWORD_POLICY_REGEX),
+        Validators.maxLength(72),
       ]),
       confirmPassword: this.fb.control(null, Validators.required),
     },
     { validators: this.passwordMatchValidator },
   );
+
+  constructor() {
+    this.form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((v) => this.passwordDraft.set(v ?? ''));
+  }
 
   passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
     const password = control.get('password')?.value;

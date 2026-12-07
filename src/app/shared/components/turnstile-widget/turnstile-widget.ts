@@ -115,22 +115,28 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
           </button>
         </p>
       } @else if (status() === 'error') {
-        <p
+        <div
           [class]="
             theme() === 'light'
-              ? 'text-[11px] text-gray-600 flex items-center justify-between gap-2 px-0.5'
-              : 'text-[11px] text-zinc-400 flex items-center justify-between gap-2 px-0.5'
+              ? 'text-[11px] text-gray-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 flex items-start justify-between gap-2'
+              : 'text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 flex items-start justify-between gap-2'
           "
         >
-          <span>No se pudo cargar Cloudflare Turnstile en este navegador.</span>
+          <span class="leading-relaxed">
+            @if (isUnauthorizedDomainError()) {
+              Dominio ({{ currentHostname }}) no autorizado por Cloudflare Turnstile (código {{ errorCode() }}). Entra por la URL oficial o desactiva Brave Shields para este sitio.
+            } @else {
+              No se pudo cargar Cloudflare Turnstile. Si usas Brave o bloqueador de anuncios, desactiva Shields para este sitio e intenta de nuevo.
+            }
+          </span>
           <button
             type="button"
             (click)="retryLoad()"
-            class="underline text-amber-500 font-semibold hover:text-amber-400 cursor-pointer shrink-0"
+            class="underline text-amber-400 font-semibold hover:text-amber-300 cursor-pointer shrink-0"
           >
             Reintentar
           </button>
-        </p>
+        </div>
       }
     </div>
   `,
@@ -146,8 +152,15 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
   readonly statusChange = output<TurnstileStatus>();
 
   readonly status = signal<TurnstileStatus>('loading');
+  readonly errorCode = signal<string | null>(null);
+  readonly currentHostname = isPlatformBrowser(this.platformId) ? window.location.hostname : '';
   private widgetId: string | null = null;
   private destroyed = false;
+
+  isUnauthorizedDomainError(): boolean {
+    const code = this.errorCode();
+    return !!code && code.startsWith('110200');
+  }
 
   constructor() {
     effect(() => {
@@ -176,6 +189,7 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
     if (!isPlatformBrowser(this.platformId)) return;
 
     if (window.turnstile && this.widgetId) {
+      this.errorCode.set(null);
       this.status.set('ready');
       try {
         window.turnstile.reset(this.widgetId);
@@ -198,6 +212,7 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
       }
       this.widgetId = null;
     }
+    this.errorCode.set(null);
     this.status.set('loading');
     this.tokenChange.emit(null);
     await this.mountWidget();
@@ -221,6 +236,7 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
     }
 
     try {
+      this.errorCode.set(null);
       this.status.set('ready');
       this.widgetId = api.render(host, {
         sitekey: key,
@@ -228,6 +244,7 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
         language: 'es',
         size: 'flexible',
         callback: (token: string) => {
+          this.errorCode.set(null);
           this.status.set('verified');
           this.tokenChange.emit(token);
         },
@@ -235,7 +252,8 @@ export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
           this.status.set('expired');
           this.tokenChange.emit(null);
         },
-        'error-callback': () => {
+        'error-callback': (code?: unknown) => {
+          this.errorCode.set(code !== undefined && code !== null ? String(code) : null);
           this.status.set('error');
           this.tokenChange.emit(null);
         },

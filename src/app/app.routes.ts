@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { customerGuard, privateGuard, roleGuard } from './shared/guards/auth-guard';
+import { customerGuard, privateGuard, roleGuard, rootRedirectFn } from './shared/guards/auth-guard';
 import { MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
 
 export const routes: Routes = [
@@ -105,11 +105,11 @@ export const routes: Routes = [
   },
   {
     path: '',
-    redirectTo: 'home',
+    redirectTo: rootRedirectFn,
     pathMatch: 'full',
   },
   {
     path: '**',
-    redirectTo: 'home',
+    redirectTo: rootRedirectFn,
   }
 ];

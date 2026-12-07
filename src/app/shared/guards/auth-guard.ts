@@ -1,7 +1,58 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, RedirectFunction, Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { AuthService, UserRole } from '@auth/data-access/auth.services';
+
+export interface RootRedirectContext {
+  isBrowser: boolean;
+  isNative: boolean;
+  isAuthenticated: boolean;
+  isCustomer: boolean;
+  isActiveStaff: boolean;
+  mustChangePassword: boolean;
+}
+
+/**
+ * Resuelve el destino inicial según plataforma y sesión:
+ * - Web (Vercel): invitados/clientes aterrizan directo en `/menu`; staff activo entra a `/home` (o onboarding).
+ * - APK nativo (Capacitor): siempre entra al sistema interno (`/home` -> `/auth/log-in` si no hay sesión).
+ */
+export function resolveRootRedirectTarget(ctx: RootRedirectContext): string {
+  if (!ctx.isBrowser) {
+    return '/menu';
+  }
+
+  if (ctx.isNative) {
+    if (ctx.isAuthenticated) {
+      if (ctx.isCustomer) return '/menu';
+      if (!ctx.isActiveStaff) return '/auth/pending-approval';
+      return ctx.mustChangePassword ? '/auth/change-password' : '/home';
+    }
+    return '/home';
+  }
+
+  if (ctx.isAuthenticated && ctx.isActiveStaff) {
+    return ctx.mustChangePassword ? '/auth/change-password' : '/home';
+  }
+
+  return '/menu';
+}
+
+export const rootRedirectFn: RedirectFunction = () => {
+  const authService = inject(AuthService);
+  const platformId = inject(PLATFORM_ID);
+  const isBrowser = isPlatformBrowser(platformId);
+
+  return resolveRootRedirectTarget({
+    isBrowser,
+    isNative: isBrowser && Capacitor.isNativePlatform(),
+    isAuthenticated: authService.isAuthenticated() === true,
+    isCustomer: authService.isCustomer(),
+    isActiveStaff: authService.isActiveStaff(),
+    mustChangePassword: authService.mustChangePassword(),
+  });
+};
 
 /**
  * Guard para rutas privadas operativas del POS.

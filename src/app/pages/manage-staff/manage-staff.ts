@@ -60,12 +60,12 @@ const ROLE_LABELS: Record<UserRole, string> = {
             </div>
           </div>
 
-          <div class="flex items-center gap-2.5">
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               (click)="reload()"
               [disabled]="staffService.loading()"
-              class="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-sm font-medium transition cursor-pointer flex items-center gap-2 disabled:opacity-50"
+              class="flex-1 sm:flex-none justify-center px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-sm font-medium transition cursor-pointer flex items-center gap-2 disabled:opacity-50"
             >
               <lucide-icon
                 name="refresh-cw"
@@ -78,7 +78,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
             <button
               type="button"
               (click)="toggleCreateForm()"
-              class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold transition cursor-pointer flex items-center gap-2"
+              class="flex-1 sm:flex-none justify-center px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold transition cursor-pointer flex items-center gap-2"
             >
               <lucide-icon [name]="showCreateForm() ? 'x' : 'user-plus'" class="w-4 h-4"></lucide-icon>
               <span>{{ showCreateForm() ? 'Cerrar formulario' : 'Nuevo empleado' }}</span>

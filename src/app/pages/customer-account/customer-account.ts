@@ -131,47 +131,47 @@ type AccountTab = 'orders' | 'profile' | 'security';
         </section>
 
         <!-- Navegación Tabs -->
-        <nav class="flex gap-2 bg-[#F8F5EE] p-1.5 rounded-2xl border border-[#D5C7A0]">
+        <nav class="grid grid-cols-3 gap-1.5 sm:gap-2 bg-[#F8F5EE] p-1.5 rounded-2xl border border-[#D5C7A0]">
           <button
             type="button"
             (click)="activeTab.set('orders')"
-            class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'orders'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="history" class="w-4 h-4"></lucide-icon>
-            <span>Mis Pedidos</span>
+            <lucide-icon name="history" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <span class="truncate">Mis Pedidos</span>
           </button>
 
           <button
             type="button"
             (click)="activeTab.set('profile')"
-            class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'profile'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="user" class="w-4 h-4"></lucide-icon>
-            <span>Mis Datos</span>
+            <lucide-icon name="user" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <span class="truncate">Mis Datos</span>
           </button>
 
           <button
             type="button"
             (click)="activeTab.set('security')"
-            class="flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'security'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="lock" class="w-4 h-4"></lucide-icon>
-            <span>Seguridad</span>
+            <lucide-icon name="lock" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <span class="truncate">Seguridad</span>
           </button>
         </nav>
 
@@ -321,11 +321,11 @@ type AccountTab = 'orders' | 'profile' | 'security';
                       </div>
                     }
 
-                    <div class="pt-2 border-t border-[#E2D7B7] flex flex-wrap items-center justify-end gap-2.5">
+                    <div class="pt-3 border-t border-[#E2D7B7] flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5">
                       <a
                         [href]="accountService.getWhatsAppShareUrl(order)"
                         target="_blank"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
                       >
                         <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
                         <span>Enviar / Compartir WhatsApp</span>
@@ -335,7 +335,7 @@ type AccountTab = 'orders' | 'profile' | 'security';
                         type="button"
                         (click)="reorder(order)"
                         [disabled]="reorderingKey() === order.key || order.items.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
                       >
                         <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
                         <span>{{ reorderingKey() === order.key ? 'Agregando...' : 'Volver a pedir' }}</span>
@@ -455,7 +455,7 @@ type AccountTab = 'orders' | 'profile' | 'security';
                 <button
                   type="submit"
                   [disabled]="profileForm.invalid || accountService.savingProfile()"
-                  class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer"
+                  class="w-full sm:w-auto sm:min-w-[220px] px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <lucide-icon name="save" class="w-4 h-4"></lucide-icon>
                   <span>{{ accountService.savingProfile() ? 'Guardando...' : 'Guardar cambios' }}</span>
@@ -620,11 +620,11 @@ type AccountTab = 'orders' | 'profile' | 'security';
                 </div>
               }
 
-              <div class="flex flex-wrap items-center gap-3 pt-1">
+              <div class="flex justify-end pt-1">
                 <button
                   type="submit"
                   [disabled]="securityForm.invalid || securityBusy() || (needsReauthOtp() && securityNonce().length !== 6)"
-                  class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-2"
+                  class="w-full sm:w-auto sm:min-w-[240px] px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-2"
                 >
                   <lucide-icon [name]="securityBusy() ? 'loader-2' : 'check'" class="w-4 h-4" [class.animate-spin]="securityBusy()"></lucide-icon>
                   <span>

@@ -43,8 +43,8 @@
       </p>
     </div>
 
-    <!-- Acceso a Mis Pedidos Enviados (si existen órdenes previas) -->
-    @if (clientOrdersService.hasOrders()) {
+    <!-- Acceso a Mis Pedidos Enviados (invitado local o cliente autenticado multidispositivo) -->
+    @if (hasDisplayedOrders()) {
       <div class="px-5 py-2.5 bg-[#F8F5EE] border-b border-[#E2D7B7]/60 shrink-0">
         <button 
           (click)="viewOrders.emit()" 
@@ -54,7 +54,7 @@
             <lucide-icon name="receipt" class="w-4 h-4 text-orange-600"></lucide-icon>
             <span>Mis Pedidos Enviados</span>
             <span class="px-1.5 py-0.5 bg-orange-100 text-orange-700 rounded-full text-[10px] font-black">
-              {{ clientOrdersService.ordersCount() }}
+              {{ displayedOrdersCount() }}
             </span>
           </div>
           <span class="text-[11px] text-orange-600 font-semibold flex items-center gap-0.5">
