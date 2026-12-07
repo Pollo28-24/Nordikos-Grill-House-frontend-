@@ -514,6 +514,18 @@ isOneToOne: false
 "actualizar_estado_pedido_v1":
 { Args: { "p_estado_pedido": string,"p_order_id": number }; Returns: Json
                            },
+"admin_actualizar_producto_v1":
+{ Args: { "p_producto": Json,"p_producto_id": number,"p_variantes"?: Json | null }; Returns: Json
+                           },
+"admin_crear_producto_v1":
+{ Args: { "p_producto": Json,"p_variantes"?: Json | null }; Returns: Json
+                           },
+"admin_guardar_modificador_v1":
+{ Args: { "p_modificador_id"?: number | null,"p_payload"?: Json }; Returns: Json
+                           },
+"admin_obtener_costos_catalogo_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "agregar_items_orden_v1":
 { Args: { "p_items": Json,"p_nota_general"?: string,"p_order_id": number,"p_propina"?: number }; Returns: Json
                            },
