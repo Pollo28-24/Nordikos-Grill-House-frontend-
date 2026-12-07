@@ -201,3 +201,47 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
    - **No crear cuentas `cocinero`** hasta contar con guard, rutas y vista/Módulo KDS propios.
    - **Exigir `enable_confirmations = true` y proveedor SMTP real configurado** antes de habilitar auto-registro público de cuentas `cliente`.
 5. **Etapa 2A (Multi-sucursal / PBAC / PIN POS):** diferida hasta existir necesidad real multi-sucursal (`sucursales`, `miembros_sucursal`, `permisos_rol`, `hash_pin_pos`, evolución de `tiene_rol`/`es_staff_activo` preservando `'admin'` y sin regresionar las 79 políticas actuales).
+
+---
+
+## 8. Despliegue y Verificación en Producción — Bloque 2 (Etapa 2B, PR #6)
+
+### 8.1 Secuencia Ejecutada en Producción (`2026-12-07`)
+1. **Merge PR #6 (`feat/f1-bloque2-identidad` -> `main`):** mergeado en commit **`6d8463f`** (`6d8463fa8d18c3960c0e8555a0ea45ad333df8d0`), partiendo del head aprobado `aed6b0c`.
+2. **Migración BD en Supabase remoto (`dbltmjhhukhjrhyvurlo`):**
+   - Respaldo previo disponible en `backups/20261206_pre_f1mb.sql` y `backups/20261206_pre_f1mb_schema.sql` (Docker Desktop detenido tras reinicio del equipo).
+   - `npx supabase db push --remote --yes`: aplicada `20261206090000_f1_2b_m1_perfiles_alta_personal_y_cambio_clave.sql`.
+   - `npx supabase migration list --remote`: todas las **`26`** migraciones (`20260127000000` .. `20261206090000`) coinciden local = remoto.
+3. **`supabase_mcp:get_issues` post-despliegue:**
+   - Checks `security`, `performance`, `health` en `complete`; **`0` issues críticos**.
+   - Invariantes: **`0006 = 0`**, **`0008 = 0`**.
+   - Avisos esperados: `0028` (`create_public_order_request_v1`), `0029` (`14` RPCs `SECURITY DEFINER` para `authenticated`, incluida `completar_primer_cambio_clave_v1()`), `auth_leaked_password_protection` (desactivado en Auth) y `0005_unused_index` (`17`, info).
+4. **Verificación SQL en vivo (solo lectura):**
+   - `public.perfiles`: `anon` y `PUBLIC` sin privilegios; `authenticated` con únicamente `SELECT` (tabla y columnas); sin `INSERT`/`UPDATE`/`DELETE` directos.
+   - `admin_existe_email_perfil_v1(text)`, `admin_gestionar_personal_v1(...)` y `revocar_sesiones_usuario_v1(uuid)`: `SECURITY DEFINER`, `search_path=""`, `EXECUTE` restringido a `postgres` y `service_role`.
+   - `completar_primer_cambio_clave_v1()`: `SECURITY DEFINER`, `search_path=""`, `EXECUTE` para `postgres`, `authenticated` y `service_role` (sin `anon`).
+   - Los `2` admins reales (`maelu080@gmail.com` y `mbackhoffhernandez@gmail.com`) verificados con `rol='admin'`, `activo=true`, `tipo_cuenta='personal'` y `debe_cambiar_clave=false`.
+5. **Edge Functions en producción:**
+   - `npx supabase secrets list`: `[]` (`ALLOWED_ORIGINS` activo con el allowlist por defecto: `https://nordikos-grill-house-frontend.vercel.app` y `http://localhost:4200`).
+   - Desplegadas con `--no-verify-jwt --use-api --yes`:
+     - `crear-cuenta-personal` (`id: 0a90876b-9dbf-47a6-a6af-69b1d29fee73`, `status: ACTIVE`, `version: 1`, `verify_jwt: false`)
+     - `gestionar-personal` (`id: 3bcb8113-4512-4a40-bd07-ff1f4fd30135`, `status: ACTIVE`, `version: 1`, `verify_jwt: false`)
+6. **Frontend en Vercel Production:**
+   - Deployment `dpl_J2XWVrZCq8GjyeKV3fqMxp2m6EFV` (`main` @ `6d8463f`) en estado **`READY`**, sirviendo bajo `https://nordikos-grill-house-frontend.vercel.app`.
+
+### 8.2 Checklist Verificado en Vivo
+- **HTTP/CORS remoto contra `crear-cuenta-personal` y `gestionar-personal`:**
+  - `OPTIONS` con `Origin: https://nordikos-grill-house-frontend.vercel.app`: **`204`**, `Access-Control-Allow-Origin: https://nordikos-grill-house-frontend.vercel.app` (no `*`), `Vary: Accept-Encoding, Origin`.
+  - `OPTIONS` y `POST` con `Origin: https://evil.example.com`: **`403 FORBIDDEN_ORIGIN`** sin header `Access-Control-Allow-Origin`.
+  - `POST` sin `Authorization`: **`401 UNAUTHORIZED`**; `POST` con JWT inválido y body malformado: **`401 INVALID_SESSION`** (`verifyAdminRequest` ejecutado antes de leer/parsear el body); `GET`: **`405 METHOD_NOT_ALLOWED`**.
+- **Rutas y renderizado en `https://nordikos-grill-house-frontend.vercel.app` (anónimo):**
+  - `/menu`: HTTP `200`, `7` categorías y `62` productos cargados, `0` errores JS/hidratación y `0` errores HTTP >= `400`. *(Nota visual menor: en 1280px la última píldora `Snacks` queda parcialmente recortada al borde derecho del carrusel).*
+  - `/auth/log-in`: HTTP `200`, formulario de login renderizado sin errores JS ni de hidratación.
+  - `/staff` y `/auth/change-password`: redirigen a `/auth/log-in` con `0` errores JS o HTTP >= `400`.
+
+### 8.3 Pendiente de Smoke Test Autenticado por el Propietario
+*(No ejecutado automáticamente por requerir credenciales reales de los administradores y mantener intactas sus sesiones):*
+1. Ingresar a `https://nordikos-grill-house-frontend.vercel.app/auth/log-in` con cuenta admin y confirmar acceso normal (sin redirección a `/auth/change-password`) y visibilidad de **Personal** (`/staff`).
+2. Crear 1 cuenta de prueba con rol `mesero`, copiar la contraseña temporal de un solo uso y probar en incógnito: redirección obligatoria a `/auth/change-password`, bloqueo hacia `/orders` y `/staff` antes de cambiar contraseña, y acceso al POS tras completarla.
+3. Desactivar (`activo = false`) la cuenta de prueba desde `/staff` (sin intentar borrarla, ya que `registros_auditoria` es append-only) y confirmar revocación inmediata de su sesión.
+4. Evaluar activación de **Leaked Password Protection** en Supabase Dashboard (`Authentication -> Sign In / Providers / Password Security`).
