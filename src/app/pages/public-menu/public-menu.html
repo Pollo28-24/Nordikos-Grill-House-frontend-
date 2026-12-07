@@ -11,7 +11,96 @@
     </div>
   </div>
 
-  <div class="max-w-7xl mx-auto px-5 mt-6">
+  <!-- APARTADO DE CUENTA DE CLIENTE / ACCESO RÁPIDO (SIN FRENAR EL PEDIDO INVITADO) -->
+  <section class="max-w-7xl mx-auto px-5 mt-4">
+    @if (authService.isCustomer()) {
+      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+            <lucide-icon name="user-check" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-extrabold text-gray-900 truncate">
+              ¡Hola, {{ customerDisplayName() }}!
+            </p>
+            <p class="text-xs text-gray-600">
+              Tu cuenta está conectada: dirección prellenada e historial sincronizado entre dispositivos.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            routerLink="/mi-cuenta"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition"
+          >
+            <lucide-icon name="user" class="w-3.5 h-3.5 text-orange-400"></lucide-icon>
+            <span>Mi Cuenta y Pedidos</span>
+          </a>
+          @if (hasDisplayedOrders()) {
+            <button
+              type="button"
+              (click)="openOrdersModal()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D5C7A0] hover:bg-orange-50 text-gray-800 text-xs font-bold transition cursor-pointer"
+            >
+              <lucide-icon name="receipt" class="w-3.5 h-3.5 text-orange-600"></lucide-icon>
+              <span>Mis Pedidos ({{ displayedOrdersCount() }})</span>
+            </button>
+          }
+        </div>
+      </div>
+    } @else if (authService.isActiveStaff()) {
+      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3 sm:px-5 flex items-center justify-between gap-3 shadow-xs">
+        <div class="flex items-center gap-2.5 text-xs text-gray-700">
+          <lucide-icon name="settings" class="w-4 h-4 text-orange-600 shrink-0"></lucide-icon>
+          <span>Sesión operativa activa (<strong class="text-gray-900">{{ authService.role() }}</strong>).</span>
+        </div>
+        <a
+          routerLink="/home"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition shrink-0"
+        >
+          <span>Volver al Panel POS</span>
+        </a>
+      </div>
+    } @else {
+      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/25 text-orange-600 flex items-center justify-center shrink-0">
+            <lucide-icon name="user-plus" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div>
+            <p class="text-sm font-extrabold text-gray-900">
+              ¿Ya tienes cuenta o quieres guardar tus pedidos?
+            </p>
+            <p class="text-xs text-gray-600">
+              Puedes pedir directo sin cuenta, o entrar para autocompletar tu dirección, seguir tu orden en vivo y reordenar.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a
+            routerLink="/auth/log-in"
+            [queryParams]="{ returnUrl: '/menu' }"
+            class="flex-1 sm:flex-none text-center inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold shadow-xs transition"
+          >
+            <lucide-icon name="user" class="w-3.5 h-3.5 text-orange-400"></lucide-icon>
+            <span>Iniciar sesión</span>
+          </a>
+          <a
+            routerLink="/auth/sign-up"
+            [queryParams]="{ returnUrl: '/menu' }"
+            class="flex-1 sm:flex-none text-center inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition"
+          >
+            <lucide-icon name="user-plus" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Crear cuenta</span>
+          </a>
+        </div>
+      </div>
+    }
+  </section>
+
+  <div class="max-w-7xl mx-auto px-5 mt-5">
     <app-category-nav [categories]="categories()" [selectedCategoryId]="selectedCategoryId()"
       (onSelect)="selectCategory($event)"></app-category-nav>
   </div>
