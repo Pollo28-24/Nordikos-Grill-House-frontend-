@@ -417,10 +417,20 @@ describe('Componentes UI 2B (compilación AOT y controles)', () => {
     expect(cmp.showCreateForm()).toBeTrue();
   });
 
-  it('StaffProfilePage compila su template y valida política de cambio de contraseña', () => {
+  it('StaffProfilePage compila su template, edita datos personales y valida cambio de contraseña', () => {
     const fixture = TestBed.createComponent(StaffProfilePage);
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
+
+    expect(cmp.activeTab()).toBe('profile');
+    cmp.profileForm.patchValue({
+      nombre_completo: 'Uriel Backhoff',
+      telefono: '951 123 4567',
+    });
+    expect(cmp.profileForm.valid).toBeTrue();
+
+    cmp.activeTab.set('security');
+    fixture.detectChanges();
 
     cmp.passwordForm.patchValue({
       currentPassword: 'OldPassword1!',

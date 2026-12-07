@@ -83,13 +83,15 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-1.5">
+    <div class="w-full space-y-1.5">
       <div
         #container
         [class]="
-          theme() === 'light'
-            ? 'min-h-[65px] flex items-center justify-center rounded-2xl bg-white border border-[#D5C7A0] px-2 py-1 overflow-hidden'
-            : 'min-h-[65px] flex items-center justify-center rounded-2xl bg-zinc-900/60 border border-zinc-800/80 px-2 py-1 overflow-hidden'
+          status() === 'loading'
+            ? theme() === 'light'
+              ? 'w-full min-h-[65px] flex items-center justify-center rounded-xl bg-white border border-[#D5C7A0] px-3 overflow-hidden'
+              : 'w-full min-h-[65px] flex items-center justify-center rounded-xl bg-zinc-800/60 border border-zinc-700/60 px-3 overflow-hidden'
+            : 'w-full min-h-[65px] flex items-center justify-center rounded-xl overflow-hidden [&>div]:w-full'
         "
       >
         @if (status() === 'loading') {
@@ -102,12 +104,12 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
       </div>
 
       @if (status() === 'expired') {
-        <p class="text-[11px] text-amber-500 flex items-center justify-between gap-2">
+        <p class="text-[11px] text-amber-500 flex items-center justify-between gap-2 px-0.5">
           <span>La verificación expiró. Por favor vuelve a confirmarla.</span>
           <button
             type="button"
             (click)="reset()"
-            class="underline font-semibold hover:text-amber-400 cursor-pointer"
+            class="underline font-semibold hover:text-amber-400 cursor-pointer shrink-0"
           >
             Reintentar
           </button>
@@ -116,15 +118,15 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
         <p
           [class]="
             theme() === 'light'
-              ? 'text-[11px] text-gray-600 flex items-center justify-between gap-2'
-              : 'text-[11px] text-zinc-400 flex items-center justify-between gap-2'
+              ? 'text-[11px] text-gray-600 flex items-center justify-between gap-2 px-0.5'
+              : 'text-[11px] text-zinc-400 flex items-center justify-between gap-2 px-0.5'
           "
         >
           <span>No se pudo cargar Cloudflare Turnstile en este navegador.</span>
           <button
             type="button"
             (click)="retryLoad()"
-            class="underline text-amber-500 font-semibold hover:text-amber-400 cursor-pointer"
+            class="underline text-amber-500 font-semibold hover:text-amber-400 cursor-pointer shrink-0"
           >
             Reintentar
           </button>

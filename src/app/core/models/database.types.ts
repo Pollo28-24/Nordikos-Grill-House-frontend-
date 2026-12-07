@@ -517,6 +517,9 @@ isOneToOne: false
 "actualizar_mi_perfil_cliente_v1":
 { Args: { "p_direccion"?: string | null,"p_fecha_nacimiento"?: string | null,"p_nombre": string,"p_referencias_habituales"?: string | null,"p_telefono"?: string | null }; Returns: Json
                            },
+"actualizar_mi_perfil_personal_v1":
+{ Args: { "p_nombre_completo": string,"p_telefono"?: string | null }; Returns: Json
+                           },
 "admin_actualizar_producto_v1":
 { Args: { "p_producto": Json,"p_producto_id": number,"p_variantes"?: Json | null }; Returns: Json
                            },

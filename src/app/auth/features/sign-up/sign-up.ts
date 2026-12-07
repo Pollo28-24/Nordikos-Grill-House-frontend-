@@ -33,7 +33,7 @@ interface SignUpForm {
     <div
       class="min-h-screen flex items-center justify-center
              bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-4"
+             text-zinc-100 px-3 sm:px-4 py-8"
     >
       <form
         [formGroup]="form"
@@ -41,17 +41,18 @@ interface SignUpForm {
         class="w-full max-w-md
                bg-[#121212]/80 backdrop-blur-xl
                border border-white/5
-               p-8 rounded-3xl
+               p-6 sm:p-8 rounded-3xl
                shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
       >
         <div class="text-center mb-6">
           <img
-            src="assets/logo/logo_Nordicos.webp"
-            class="w-20 h-20 mx-auto mb-3"
-            alt="logo"
+            loading="lazy"
+            src="assets/logo/logo 2 nordicos.jpg"
+            class="w-20 h-20 mx-auto mb-3 rounded-full object-cover"
+            alt="Nórdicos Grill House"
           />
-          <h1 class="text-3xl font-bold">Crear Cuenta</h1>
-          <p class="text-sm text-zinc-400">Guarda tus datos y sigue tus pedidos en línea</p>
+          <h1 class="text-3xl font-bold tracking-wide">Crear Cuenta</h1>
+          <p class="text-sm text-zinc-400 mt-1">Guarda tus datos y sigue tus pedidos en línea</p>
         </div>
 
         <!-- Nombre -->
@@ -174,11 +175,15 @@ interface SignUpForm {
             <p class="text-xs text-red-400 mt-1">
               Debe incluir mayúsculas, minúsculas, número y símbolo
             </p>
+          } @else {
+            <p class="text-[11px] text-zinc-500 mt-1">
+              Mín. 8 caracteres con mayúsculas, minúsculas, número y símbolo.
+            </p>
           }
         </div>
 
         <!-- Confirm Password -->
-        <div class="mb-6">
+        <div class="mb-5">
           <label class="text-sm block mb-1">Confirmar contraseña</label>
           <div
             class="flex items-center gap-3
@@ -213,7 +218,7 @@ interface SignUpForm {
           }
         </div>
 
-        <div class="mb-4">
+        <div class="mb-5">
           <app-turnstile-widget
             theme="dark"
             (tokenChange)="captchaToken.set($event)"

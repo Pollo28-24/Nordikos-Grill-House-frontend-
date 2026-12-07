@@ -29,7 +29,7 @@ interface LogInForm {
     <div
       class="min-h-screen flex items-center justify-center
              bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-4"
+             text-zinc-100 px-3 sm:px-4 py-6"
     >
       <form
         [formGroup]="form"
@@ -37,7 +37,7 @@ interface LogInForm {
         class="w-full max-w-md
                bg-[#121212]/80 backdrop-blur-xl
                border border-white/5
-               p-8 rounded-3xl
+               p-6 sm:p-8 rounded-3xl
                shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
       >
         <!-- Header -->
