@@ -1,4 +1,4 @@
-import { Component, inject, signal, PLATFORM_ID } from '@angular/core';
+import { Component, inject, signal, PLATFORM_ID, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import {
   FormBuilder,
@@ -6,10 +6,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { RouterLink, Router } from '@angular/router';
+import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../data-access/auth.services';
 import { ToastService } from '../../../core/services/toast.service';
+import {
+  TurnstileStatus,
+  TurnstileWidgetComponent,
+} from '@shared/components/turnstile-widget/turnstile-widget';
 
 interface LogInForm {
   email: FormControl<string | null>;
@@ -20,7 +24,7 @@ interface LogInForm {
 @Component({
   selector: 'app-log-in',
   standalone: true,
-  imports: [ReactiveFormsModule, LucideAngularModule, RouterLink],
+  imports: [ReactiveFormsModule, LucideAngularModule, RouterLink, TurnstileWidgetComponent],
   template: `
     <div
       class="min-h-screen flex items-center justify-center
@@ -119,6 +123,15 @@ interface LogInForm {
           @if (password?.touched && password?.errors?.['minlength']) {
             <p class="text-xs text-red-400 mt-1">Mínimo 6 caracteres</p>
           }
+
+          <div class="flex justify-end mt-2">
+            <a
+              routerLink="/auth/forgot-password"
+              class="text-xs text-amber-400 hover:text-amber-300 font-medium transition"
+            >
+              ¿Olvidaste tu contraseña?
+            </a>
+          </div>
         </div>
 
         @if (locked()) {
@@ -159,6 +172,15 @@ interface LogInForm {
           </div>
         }
 
+        <!-- Turnstile -->
+        <div class="mb-5">
+          <app-turnstile-widget
+            theme="dark"
+            (tokenChange)="captchaToken.set($event)"
+            (statusChange)="captchaStatus.set($event)"
+          ></app-turnstile-widget>
+        </div>
+
         <!-- Submit -->
         <button
           type="submit"
@@ -173,10 +195,25 @@ interface LogInForm {
                  disabled:bg-zinc-700 disabled:text-zinc-400
                  text-zinc-900 font-bold py-3
                  rounded-2xl
-                 transition-all duration-200"
+                 transition-all duration-200 cursor-pointer"
         >
           {{ loading() ? 'Ingresando...' : 'Ingresar' }}
         </button>
+
+        @if (needsEmailVerification()) {
+          <div class="mt-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-center space-y-2">
+            <p class="text-xs text-amber-200">
+              Tu correo aún no ha sido confirmado con el código de 6 dígitos.
+            </p>
+            <button
+              type="button"
+              (click)="goToVerifyOtp()"
+              class="text-xs font-bold text-amber-400 hover:text-amber-300 underline cursor-pointer"
+            >
+              Ingresar código de verificación ahora
+            </button>
+          </div>
+        }
 
         <!-- Register -->
         <p class="text-sm text-center text-zinc-400 mt-6">
@@ -189,8 +226,10 @@ interface LogInForm {
           </a>
         </p>
 
-        <p class="text-xs text-center text-zinc-500 mt-4">
-          Sistema interno Nórdicos Grill House
+        <p class="text-xs text-center text-zinc-500 mt-3">
+          <a routerLink="/menu" class="hover:text-zinc-300 transition">
+            ← Volver al menú público (pedir sin cuenta)
+          </a>
         </p>
       </form>
     </div>
@@ -200,14 +239,20 @@ export default class LogIn {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private toastService = inject(ToastService);
   private platformId = inject(PLATFORM_ID);
+
+  private turnstileWidget = viewChild(TurnstileWidgetComponent);
 
   showPassword = signal(false);
   loading = signal(false);
   failedAttempts = signal(0);
   lockUntil = signal<number | null>(null);
   challenge = signal<{ a: number; b: number } | null>(null);
+  captchaToken = signal<string | null>(null);
+  captchaStatus = signal<TurnstileStatus>('loading');
+  needsEmailVerification = signal(false);
 
   form = this.fb.group<LogInForm>({
     email: this.fb.control(null, [
@@ -365,13 +410,26 @@ export default class LogIn {
       return;
     }
 
+    const token = this.captchaToken();
+    if (!token && this.captchaStatus() !== 'error') {
+      this.toastService.show('Completa la verificación de seguridad primero.', 'warning');
+      return;
+    }
+
     this.loading.set(true);
+    this.needsEmailVerification.set(false);
 
     try {
       const { error } = await this.authService.logIn({
-        email: this.form.value.email ?? '',
+        email: (this.form.value.email ?? '').trim(),
         password: this.form.value.password ?? '',
+        options: {
+          ...(token ? { captchaToken: token } : {}),
+        },
       });
+
+      this.turnstileWidget()?.reset();
+      this.captchaToken.set(null);
 
       if (error) {
         this.handleAuthError(error);
@@ -380,28 +438,72 @@ export default class LogIn {
 
       this.toastService.show('🔥 Bienvenido a Nórdicos Grill House', 'success');
 
-      const nextRoute = !this.authService.isActiveStaff()
-        ? '/auth/pending-approval'
-        : this.authService.mustChangePassword()
-          ? '/auth/change-password'
-          : '/home';
+      const rawReturn = this.route.snapshot.queryParamMap.get('returnUrl')?.trim() ?? '';
+      const safeReturn = rawReturn.startsWith('/') && !rawReturn.startsWith('//') ? rawReturn : null;
+
+      let nextRoute = '/home';
+      if (this.authService.isCustomer()) {
+        nextRoute = safeReturn === '/mi-cuenta' || safeReturn === '/menu' ? safeReturn : '/menu';
+      } else if (!this.authService.isActiveStaff()) {
+        nextRoute = '/auth/pending-approval';
+      } else if (this.authService.mustChangePassword()) {
+        nextRoute = '/auth/change-password';
+      }
+
       this.router.navigateByUrl(nextRoute);
       this.resetThrottling();
       this.logAuthEvent(true, 'success');
     } catch (err) {
+      this.turnstileWidget()?.reset();
+      this.captchaToken.set(null);
       this.handleAuthError(err);
     } finally {
       this.loading.set(false);
     }
   }
 
+  goToVerifyOtp() {
+    const email = (this.form.value.email ?? '').trim();
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    void this.router.navigate(['/auth/verify-otp'], {
+      queryParams: {
+        ...(email ? { email } : {}),
+        type: 'signup',
+        ...(returnUrl ? { returnUrl } : {}),
+      },
+      state: { email, returnUrl },
+    });
+  }
+
   private handleAuthError(error: any) {
     this.password?.reset();
 
+    const messageLower = String(error?.message ?? '').toLowerCase();
+    const isUnconfirmed =
+      messageLower.includes('email not confirmed') || error?.code === 'email_not_confirmed';
+
+    if (isUnconfirmed) {
+      this.needsEmailVerification.set(true);
+      this.toastService.show(
+        'Confirma tu correo con el código de 6 dígitos para poder iniciar sesión.',
+        'warning'
+      );
+      return;
+    }
+
+    const isCaptchaError = messageLower.includes('captcha');
+    if (isCaptchaError) {
+      this.toastService.show(
+        'Verificación de seguridad expirada o inválida. Intenta de nuevo.',
+        'error'
+      );
+      return;
+    }
+
     const isRateLimit =
       error?.status === 429 ||
-      error?.message?.toLowerCase().includes('rate limit') ||
-      error?.message?.toLowerCase().includes('too many requests');
+      messageLower.includes('rate limit') ||
+      messageLower.includes('too many requests');
 
     if (isRateLimit) {
       this.toastService.show(

@@ -72,7 +72,7 @@ SELECT is(
   'Todas las FKs de auditoria tienen indice de cobertura'
 );
 
--- 6. Nuevo usuario en auth.users entra automaticamente como rol=pendiente y activo=false
+-- 6. Nuevo usuario público en auth.users entra automáticamente como rol=cliente y activo=true (Etapa 2C)
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at, is_sso_user, is_anonymous
 )
@@ -86,15 +86,15 @@ VALUES (
 
 SELECT is(
   (SELECT rol || ':' || activo::text FROM public.perfiles WHERE usuario_id = '00000000-0000-4000-a000-000000000099'),
-  'pendiente:false',
-  'Trigger al_crear_usuario_auth asigna rol=pendiente y activo=false a auto-registros'
+  'cliente:true',
+  'Trigger al_crear_usuario_auth asigna rol=cliente y activo=true a auto-registros públicos'
 );
 
 -- =========================================================================
--- PRUEBAS COMO USUARIO PENDIENTE / INACTIVO (...0099)
+-- PRUEBAS COMO USUARIO PENDIENTE / INACTIVO (...0006)
 -- =========================================================================
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000099', true);
-SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000099', 'role', 'authenticated')::text, true);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000006', true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000006', 'role', 'authenticated')::text, true);
 SET LOCAL ROLE authenticated;
 
 -- 7. Usuario pendiente SI puede leer su propio perfil

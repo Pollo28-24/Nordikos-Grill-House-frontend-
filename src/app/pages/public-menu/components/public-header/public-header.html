@@ -10,9 +10,9 @@
           <lucide-icon name="home" class="h-5 w-5"></lucide-icon>
         </a>
 
-        <!-- Go to System Home (only for authenticated users) -->
-        @if (isAuthenticated) {
-          <a routerLink="/home" class="p-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-full transition-all flex items-center justify-center shrink-0" title="Ir al sistema">
+        <!-- Go to System Home (solo staff operativo activo, nunca para rol cliente) -->
+        @if (isActiveStaff) {
+          <a routerLink="/home" class="p-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-full transition-all flex items-center justify-center shrink-0" title="Ir al panel del restaurante">
             <lucide-icon name="settings" class="h-5 w-5"></lucide-icon>
           </a>
         }
@@ -38,8 +38,29 @@
         >
       </div>
 
-      <!-- CART TOGGLE -->
+      <!-- ACCOUNT & CART TOGGLE -->
       <div class="flex items-center gap-2">
+        @if (isCustomer) {
+          <a
+            routerLink="/mi-cuenta"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 text-white rounded-full text-xs font-bold shadow-sm hover:bg-zinc-800 transition-all active:scale-95 shrink-0"
+            title="Ir a Mi Cuenta"
+          >
+            <lucide-icon name="user-check" class="h-4 w-4 text-orange-400"></lucide-icon>
+            <span class="hidden sm:inline">Mi Cuenta</span>
+          </a>
+        } @else if (!isAuthenticated) {
+          <a
+            routerLink="/auth/log-in"
+            [queryParams]="{ returnUrl: '/menu' }"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E2D7B7]/80 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-full text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
+            title="Iniciar sesión o crear cuenta"
+          >
+            <lucide-icon name="user" class="h-4 w-4"></lucide-icon>
+            <span class="hidden sm:inline">Entrar</span>
+          </a>
+        }
+
         <button 
           (click)="onCartClick.emit()"
           class="relative p-2.5 bg-white border border-[#E2D7B7]/80 rounded-full shadow-sm hover:shadow-md hover:bg-gray-50 transition-all active:scale-95 shrink-0 text-gray-700"

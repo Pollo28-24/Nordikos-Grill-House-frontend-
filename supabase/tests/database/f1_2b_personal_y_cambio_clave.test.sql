@@ -194,8 +194,8 @@ VALUES (
 SELECT is(
   (SELECT rol || ':' || tipo_cuenta || ':' || activo::text || ':' || debe_cambiar_clave::text
    FROM public.perfiles WHERE usuario_id = '00000000-0000-4000-a000-000000000084'),
-  'pendiente:personal:false:false',
-  'F1-2B-M1: registro sin origen_alta sigue entrando como pendiente/false'
+  'cliente:cliente:true:false',
+  'F1-2C-M2: registro público sin origen_alta entra como cliente activo sin cambio de clave'
 );
 
 -- 6b. Alta en 2 pasos (como GoTrue auth.admin.createUser INSERT -> UPDATE app_metadata) y no resurrección posterior
@@ -365,9 +365,9 @@ SELECT throws_ok(
   'F1-2B-M1: DELETE directo incluso de admin authenticated falla con 42501'
 );
 
--- 9. Cuenta pendiente/inactiva (...0084) y anon fallan con 42501 al invocar completar_primer_cambio_clave_v1()
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000084', true);
-SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000084","role":"authenticated"}', true);
+-- 9. Cuenta pendiente/inactiva (...0006) y anon fallan con 42501 al invocar completar_primer_cambio_clave_v1()
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000006', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000006","role":"authenticated"}', true);
 
 SELECT throws_ok(
   $sql$SELECT public.completar_primer_cambio_clave_v1();$sql$,
@@ -422,7 +422,7 @@ SELECT throws_ok(
 -- 10. Auditoría de UPDATE registra tipo_cuenta cuando cambia vía service_role/postgres
 RESET ROLE;
 UPDATE public.perfiles
-SET tipo_cuenta = 'cliente', rol = 'pendiente', activo = false
+SET tipo_cuenta = 'personal', rol = 'pendiente', activo = false
 WHERE usuario_id = '00000000-0000-4000-a000-000000000084';
 
 SELECT ok(
@@ -431,8 +431,8 @@ SELECT ok(
     WHERE tabla = 'perfiles'
       AND registro_id = '00000000-0000-4000-a000-000000000084'
       AND accion = 'UPDATE'
-      AND datos_anteriores ->> 'tipo_cuenta' = 'personal'
-      AND datos_nuevos ->> 'tipo_cuenta' = 'cliente'
+      AND datos_anteriores ->> 'tipo_cuenta' = 'cliente'
+      AND datos_nuevos ->> 'tipo_cuenta' = 'personal'
   ),
   'F1-2B-M1: trigger de auditoría registra cambios de tipo_cuenta en UPDATE'
 );

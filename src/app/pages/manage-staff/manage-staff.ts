@@ -31,6 +31,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   mesero: 'Mesero',
   cocinero: 'Cocinero',
   pendiente: 'Pendiente',
+  cliente: 'Cliente',
 };
 
 @Component({

@@ -110,8 +110,15 @@ import {
   Smartphone,
   Users,
   UserPlus,
+  UserCheck,
   Shield,
-  KeyRound
+  ShieldCheck,
+  KeyRound,
+  History,
+  RotateCcw,
+  Navigation,
+  Sparkles,
+  Award,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -229,8 +236,15 @@ providers: [
         Smartphone,
         Users,
         UserPlus,
+        UserCheck,
         Shield,
+        ShieldCheck,
         KeyRound,
+        History,
+        RotateCcw,
+        Navigation,
+        Sparkles,
+        Award,
       }),
     ),
   ],

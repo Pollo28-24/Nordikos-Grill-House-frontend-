@@ -13,7 +13,7 @@ export type ItemAdjustmentReason =
   | 'courtesy_modification' // Cortesía o reemplazo comercial
   | 'other';               // Otra razón (requiere detalle)
 
-export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente';
+export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente' | 'cliente';
 
 export type SyncStatus =
   | 'LOCAL'     // Mutación aplicada optimísticamente en memoria local

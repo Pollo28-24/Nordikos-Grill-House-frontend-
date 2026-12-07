@@ -1,0 +1,232 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  PLATFORM_ID,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { environment } from '../../../../environments/environment';
+
+export type TurnstileStatus = 'loading' | 'ready' | 'verified' | 'expired' | 'error';
+
+interface TurnstileApi {
+  render(
+    container: HTMLElement | string,
+    options: {
+      sitekey: string;
+      theme?: 'light' | 'dark' | 'auto';
+      language?: string;
+      size?: 'normal' | 'compact' | 'flexible';
+      callback?: (token: string) => void;
+      'expired-callback'?: () => void;
+      'error-callback'?: (errorCode?: unknown) => void;
+    }
+  ): string;
+  reset(widgetId?: string): void;
+  remove(widgetId?: string): void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+let turnstileScriptPromise: Promise<TurnstileApi | null> | null = null;
+
+function loadTurnstileScript(): Promise<TurnstileApi | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+  if (window.turnstile) {
+    return Promise.resolve(window.turnstile);
+  }
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise;
+  }
+
+  turnstileScriptPromise = new Promise((resolve) => {
+    const existing = document.getElementById('cf-turnstile-script') as HTMLScriptElement | null;
+    if (existing) {
+      if (window.turnstile) {
+        resolve(window.turnstile);
+        return;
+      }
+      existing.addEventListener('load', () => resolve(window.turnstile ?? null), { once: true });
+      existing.addEventListener('error', () => resolve(null), { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = 'cf-turnstile-script';
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve(window.turnstile ?? null);
+    script.onerror = () => resolve(null);
+    document.head.appendChild(script);
+  });
+
+  return turnstileScriptPromise;
+}
+
+@Component({
+  selector: 'app-turnstile-widget',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="space-y-1.5">
+      <div
+        #container
+        class="min-h-[65px] flex items-center justify-center rounded-2xl bg-zinc-900/60 border border-zinc-800/80 px-2 py-1 overflow-hidden"
+      >
+        @if (status() === 'loading') {
+          <span class="text-xs text-zinc-400">Cargando verificación de seguridad...</span>
+        }
+      </div>
+
+      @if (status() === 'expired') {
+        <p class="text-[11px] text-amber-400 flex items-center justify-between gap-2">
+          <span>La verificación expiró. Por favor vuelve a confirmarla.</span>
+          <button
+            type="button"
+            (click)="reset()"
+            class="underline font-semibold hover:text-amber-300 cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </p>
+      } @else if (status() === 'error') {
+        <p class="text-[11px] text-zinc-400 flex items-center justify-between gap-2">
+          <span>No se pudo cargar Cloudflare Turnstile en este navegador.</span>
+          <button
+            type="button"
+            (click)="retryLoad()"
+            class="underline text-amber-400 font-semibold hover:text-amber-300 cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </p>
+      }
+    </div>
+  `,
+})
+export class TurnstileWidgetComponent implements AfterViewInit, OnDestroy {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly containerRef = viewChild<ElementRef<HTMLElement>>('container');
+
+  readonly theme = input<'dark' | 'light' | 'auto'>('dark');
+  readonly siteKey = input<string>(environment.turnstileSiteKey ?? '');
+
+  readonly tokenChange = output<string | null>();
+  readonly statusChange = output<TurnstileStatus>();
+
+  readonly status = signal<TurnstileStatus>('loading');
+  private widgetId: string | null = null;
+  private destroyed = false;
+
+  constructor() {
+    effect(() => {
+      this.statusChange.emit(this.status());
+    });
+  }
+
+  async ngAfterViewInit(): Promise<void> {
+    await this.mountWidget();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    if (isPlatformBrowser(this.platformId) && window.turnstile && this.widgetId) {
+      try {
+        window.turnstile.remove(this.widgetId);
+      } catch {
+        // Ignorar si el DOM ya se desmontó
+      }
+      this.widgetId = null;
+    }
+  }
+
+  reset(): void {
+    this.tokenChange.emit(null);
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    if (window.turnstile && this.widgetId) {
+      this.status.set('ready');
+      try {
+        window.turnstile.reset(this.widgetId);
+      } catch {
+        void this.retryLoad();
+      }
+    } else {
+      void this.retryLoad();
+    }
+  }
+
+  async retryLoad(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    turnstileScriptPromise = null;
+    if (window.turnstile && this.widgetId) {
+      try {
+        window.turnstile.remove(this.widgetId);
+      } catch {
+        // ignore
+      }
+      this.widgetId = null;
+    }
+    this.status.set('loading');
+    this.tokenChange.emit(null);
+    await this.mountWidget();
+  }
+
+  private async mountWidget(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || this.destroyed) return;
+    const key = this.siteKey().trim();
+    if (!key) {
+      this.status.set('error');
+      return;
+    }
+
+    const api = await loadTurnstileScript();
+    if (this.destroyed) return;
+
+    const host = this.containerRef()?.nativeElement;
+    if (!api || !host) {
+      this.status.set('error');
+      return;
+    }
+
+    try {
+      this.status.set('ready');
+      this.widgetId = api.render(host, {
+        sitekey: key,
+        theme: this.theme(),
+        language: 'es',
+        size: 'flexible',
+        callback: (token: string) => {
+          this.status.set('verified');
+          this.tokenChange.emit(token);
+        },
+        'expired-callback': () => {
+          this.status.set('expired');
+          this.tokenChange.emit(null);
+        },
+        'error-callback': () => {
+          this.status.set('error');
+          this.tokenChange.emit(null);
+        },
+      });
+    } catch {
+      this.status.set('error');
+      this.tokenChange.emit(null);
+    }
+  }
+}

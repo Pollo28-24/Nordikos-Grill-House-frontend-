@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"clientes": {
                   Row: {
-                    "created_at": string | null,"direccion": string | null,"email": string | null,"id": number,"nombre": string | null,"telefono": string | null,"updated_at": string
+                    "created_at": string | null,"direccion": string | null,"email": string | null,"fecha_nacimiento": string | null,"id": number,"nombre": string | null,"puntos_disponibles": number,"referencias_habituales": string | null,"telefono": string | null,"telefono_normalizado": string | null,"updated_at": string,"usuario_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null,"updated_at"?: string
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"updated_at"?: string,"usuario_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"id"?: never,"nombre"?: string | null,"telefono"?: string | null,"updated_at"?: string
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"updated_at"?: string,"usuario_id"?: string | null
                   }
                   Relationships: [
                     
@@ -513,6 +513,9 @@ isOneToOne: false
                            },
 "actualizar_estado_pedido_v1":
 { Args: { "p_estado_pedido": string,"p_order_id": number }; Returns: Json
+                           },
+"actualizar_mi_perfil_cliente_v1":
+{ Args: { "p_direccion"?: string | null,"p_fecha_nacimiento"?: string | null,"p_nombre": string,"p_referencias_habituales"?: string | null,"p_telefono"?: string | null }; Returns: Json
                            },
 "admin_actualizar_producto_v1":
 { Args: { "p_producto": Json,"p_producto_id": number,"p_variantes"?: Json | null }; Returns: Json

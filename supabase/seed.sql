@@ -45,12 +45,12 @@ ON CONFLICT (id) DO NOTHING;
 DO $$
 BEGIN
   IF to_regclass('public.perfiles') IS NOT NULL THEN
-    UPDATE public.perfiles SET rol = 'admin', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000001';
-    UPDATE public.perfiles SET rol = 'gerente', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000002';
-    UPDATE public.perfiles SET rol = 'cajero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000003';
-    UPDATE public.perfiles SET rol = 'mesero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000004';
-    UPDATE public.perfiles SET rol = 'cocinero', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000005';
-    UPDATE public.perfiles SET rol = 'pendiente', activo = false
+    UPDATE public.perfiles SET rol = 'admin', tipo_cuenta = 'personal', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000001';
+    UPDATE public.perfiles SET rol = 'gerente', tipo_cuenta = 'personal', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000002';
+    UPDATE public.perfiles SET rol = 'cajero', tipo_cuenta = 'personal', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000003';
+    UPDATE public.perfiles SET rol = 'mesero', tipo_cuenta = 'personal', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000004';
+    UPDATE public.perfiles SET rol = 'cocinero', tipo_cuenta = 'personal', activo = true WHERE usuario_id = '00000000-0000-4000-a000-000000000005';
+    UPDATE public.perfiles SET rol = 'pendiente', tipo_cuenta = 'personal', activo = false
     WHERE usuario_id IN (
       '00000000-0000-4000-a000-000000000006',
       '00000000-0000-4000-a000-000000000007',
@@ -58,6 +58,18 @@ BEGIN
       '00000000-0000-4000-a000-000000000009',
       '00000000-0000-4000-a000-000000000010'
     );
+
+    -- En Etapa 2C los usuarios insertados sin origen_alta nacen como 'cliente' y si tienen
+    -- email_confirmed_at crean ficha en public.clientes; staff01..10 representan personal y pendientes.
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'clientes' AND column_name = 'usuario_id'
+    ) THEN
+      DELETE FROM public.clientes
+      WHERE usuario_id BETWEEN '00000000-0000-4000-a000-000000000001'::uuid
+                           AND '00000000-0000-4000-a000-000000000010'::uuid;
+      PERFORM setval(pg_get_serial_sequence('public.clientes', 'id'), 1, false);
+    END IF;
   END IF;
 END $$;
 

@@ -16,11 +16,15 @@
           <h3 class="text-base sm:text-lg font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
             <span>Mis Pedidos Enviados</span>
             <span class="text-xs px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-black">
-              {{ clientOrdersService.ordersCount() }}
+              {{ displayedOrdersCount() }}
             </span>
           </h3>
           <p class="text-[11px] text-gray-500 font-medium">
-            Historial de comandas enviadas a cocina
+            @if (isCustomer()) {
+              Historial sincronizado con tu cuenta · <a routerLink="/mi-cuenta" (click)="onClose()" class="text-orange-600 font-bold hover:underline">Ver en Mi Cuenta</a>
+            } @else {
+              Historial de comandas enviadas a cocina
+            }
           </p>
         </div>
       </div>
@@ -32,7 +36,7 @@
 
     <!-- Modal Body: Orders List -->
     <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
-      @if (clientOrdersService.orders().length === 0) {
+      @if (displayedOrdersCount() === 0) {
         <div class="text-center py-12 space-y-3">
           <div class="w-16 h-16 bg-orange-100/60 text-orange-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
             <lucide-icon name="receipt" class="h-8 w-8"></lucide-icon>
@@ -45,13 +49,13 @@
           </div>
         </div>
       } @else {
-        @for (order of clientOrdersService.orders(); track order.request_code) {
+        @for (order of displayedOrders(); track order.request_code) {
           <div class="bg-white border border-[#E2D7B7] rounded-2xl p-4 shadow-sm space-y-3 text-left transition hover:shadow-md">
             
             <!-- Header Card: Código, Fecha, Servicio -->
             <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-gray-100">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-xs font-black text-orange-600 font-mono tracking-wider">
                     #{{ order.request_code }}
                   </span>
@@ -59,6 +63,19 @@
                     • {{ getRelativeTime(order.created_at) }}
                   </span>
                 </div>
+                @if (order.estado_label) {
+                  <span
+                    class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                    [ngClass]="{
+                      'bg-amber-50 text-amber-800 border-amber-200': order.estado_tone === 'pending',
+                      'bg-blue-50 text-blue-800 border-blue-200': order.estado_tone === 'preparing',
+                      'bg-emerald-50 text-emerald-800 border-emerald-200': order.estado_tone === 'delivered',
+                      'bg-red-50 text-red-700 border-red-200': order.estado_tone === 'rejected'
+                    }"
+                  >
+                    {{ order.estado_label }}
+                  </span>
+                }
                 <p class="text-[11px] text-gray-500 mt-0.5">
                   👤 {{ order.cliente.nombre }} ({{ order.cliente.telefono }})
                 </p>
@@ -143,22 +160,36 @@
               </div>
             }
 
-            <!-- Total y Botón Compartir WhatsApp -->
+            <!-- Total y Acciones (WhatsApp / Reordenar) -->
             <div class="pt-2.5 border-t border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <div class="flex items-center justify-between sm:justify-start gap-2">
                 <span class="text-xs font-bold text-gray-500">Total:</span>
                 <span class="text-base font-black text-gray-900">{{ order.total | currencyMxn }}</span>
               </div>
 
-              <a 
-                [href]="getWhatsAppShareUrl(order)" 
-                target="_blank"
-                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold shadow-sm active:scale-98 transition"
-                title="Compartir orden por WhatsApp al negocio"
-              >
-                <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
-                <span>Reenviar a WhatsApp</span>
-              </a>
+              <div class="flex flex-wrap items-center gap-2 justify-end">
+                @if (isCustomer()) {
+                  <button
+                    type="button"
+                    (click)="reorder(order.request_code)"
+                    [disabled]="reorderingCode() === order.request_code || order.items.length === 0"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>{{ reorderingCode() === order.request_code ? 'Agregando...' : 'Reordenar' }}</span>
+                  </button>
+                }
+
+                <a 
+                  [href]="getWhatsAppShareUrl(order)" 
+                  target="_blank"
+                  class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold shadow-sm active:scale-98 transition"
+                  title="Compartir orden por WhatsApp al negocio"
+                >
+                  <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Reenviar a WhatsApp</span>
+                </a>
+              </div>
             </div>
 
           </div>

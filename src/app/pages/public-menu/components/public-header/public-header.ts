@@ -25,6 +25,14 @@ export class PublicHeader {
     return this.authService.isAuthenticated() ?? false;
   }
 
+  get isActiveStaff() {
+    return this.authService.isActiveStaff();
+  }
+
+  get isCustomer() {
+    return this.authService.isCustomer();
+  }
+
   handleSearch(event: Event) {
     const target = event.target as HTMLInputElement;
     this.onSearchChange.emit(target.value);

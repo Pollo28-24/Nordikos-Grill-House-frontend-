@@ -54,7 +54,10 @@ export default class PendingApprovalComponent {
     this.checking.set(true);
     try {
       await this.authService.refreshProfile();
-      if (this.authService.isActiveStaff()) {
+      if (this.authService.isCustomer()) {
+        this.toastService.show('Tu cuenta de cliente ya está activa.', 'success');
+        await this.router.navigateByUrl('/menu');
+      } else if (this.authService.isActiveStaff()) {
         this.toastService.show('¡Tu cuenta ya está activa!', 'success');
         await this.router.navigateByUrl('/home');
       } else {

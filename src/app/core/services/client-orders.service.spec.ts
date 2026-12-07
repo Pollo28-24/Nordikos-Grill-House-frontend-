@@ -77,7 +77,7 @@ describe('ClientOrdersService', () => {
   });
 
   describe('CustomerProfile persistence', () => {
-    it('should save and load customer profile in localStorage', () => {
+    it('should save and load customer profile in localStorage discarding stale GPS location', () => {
       service.saveCustomerProfile({
         nombre: 'Ana López',
         telefono: '9519876543',
@@ -92,7 +92,7 @@ describe('ClientOrdersService', () => {
       expect(loaded?.telefono).toBe('9519876543');
       expect(loaded?.direccion).toBe('Av. Juárez 100');
       expect(loaded?.referencias).toBe('Casa de dos pisos');
-      expect(loaded?.location?.latitude).toBe(17.06);
+      expect(loaded?.location).toBeUndefined();
     });
   });
 });

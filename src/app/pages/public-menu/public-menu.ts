@@ -17,6 +17,8 @@ import { Product, CartCustomization } from '@core/models/product.model';
 import { ActivatedRoute } from '@angular/router';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { ClientOrdersService } from '@core/services/client-orders.service';
+import { AuthService } from '@auth/data-access/auth.services';
+import { CustomerAccountService } from '@core/services/customer-account.service';
 
 @Component({
   selector: 'app-public-menu',
@@ -41,9 +43,18 @@ export class PublicMenu implements OnInit {
   public productsService = inject(ProductsService);
   public cartService = inject(PublicCartService);
   public clientOrdersService = inject(ClientOrdersService);
+  public authService = inject(AuthService);
+  public customerAccountService = inject(CustomerAccountService);
   private meta = inject(Meta);
   private title = inject(Title);
   private route = inject(ActivatedRoute);
+
+  readonly displayedOrdersCount = computed(() =>
+    this.authService.isCustomer()
+      ? this.customerAccountService.ordersCount()
+      : this.clientOrdersService.ordersCount()
+  );
+  readonly hasDisplayedOrders = computed(() => this.displayedOrdersCount() > 0);
 
   // Categories and Products from services
   categories = this.categoriesService.visibleCategories;
@@ -89,10 +100,13 @@ export class PublicMenu implements OnInit {
   ngOnInit() {
     this.setMetaTags();
     
-    // Escuchamos reactivamente los queryParams para sincronizar la categoría seleccionada
+    // Escuchamos reactivamente los queryParams para sincronizar la categoría seleccionada y apertura desde /mi-cuenta
     this.route.queryParamMap.subscribe(params => {
       const catParam = params.get('categoria');
       this.selectedCategoryId.set(catParam ? String(catParam) : null);
+      if (params.get('openCart') === '1') {
+        this.isCartOpen.set(true);
+      }
     });
 
     // Force a reload when visiting the public menu to ensure fresh data
