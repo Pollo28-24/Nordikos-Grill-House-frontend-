@@ -14,7 +14,7 @@ import { ProductDetailModal } from './components/product-detail-modal/product-de
 import { PublicCheckout } from './components/public-checkout/public-checkout';
 import { PublicOrdersModal } from './components/public-orders-modal/public-orders-modal';
 import { Product, CartCustomization } from '@core/models/product.model';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { ClientOrdersService } from '@core/services/client-orders.service';
 import { AuthService } from '@auth/data-access/auth.services';
@@ -26,6 +26,7 @@ import { CustomerAccountService } from '@core/services/customer-account.service'
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     LucideAngularModule,
     PublicCart,
     PublicHeader,
@@ -55,6 +56,13 @@ export class PublicMenu implements OnInit {
       : this.clientOrdersService.ordersCount()
   );
   readonly hasDisplayedOrders = computed(() => this.displayedOrdersCount() > 0);
+  readonly customerDisplayName = computed(() => {
+    const full =
+      this.customerAccountService.customerProfile()?.nombre?.trim() ||
+      this.authService.profile()?.nombre_completo?.trim() ||
+      '';
+    return full ? full.split(/\s+/)[0] : 'amigo';
+  });
 
   // Categories and Products from services
   categories = this.categoriesService.visibleCategories;
