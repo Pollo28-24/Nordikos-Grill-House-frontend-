@@ -11,6 +11,8 @@ import { OrderRequestLocation, CheckoutDraft, ClientSubmittedOrder, CustomerProf
 import { getGoogleMapsUrl } from '@core/utils/order-location.utils';
 import { ClientOrdersService } from '@core/services/client-orders.service';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
+import { AuthService } from '@auth/data-access/auth.services';
+import { CustomerAccountService } from '@core/services/customer-account.service';
 
 export function mexicanPhoneValidator(control: AbstractControl): ValidationErrors | null {
   if (!control.value) return null;
@@ -56,9 +58,19 @@ export class PublicCheckout implements OnInit {
   private toastService = inject(ToastService);
   private platformId = inject(PLATFORM_ID);
   readonly clientOrdersService = inject(ClientOrdersService);
+  private readonly authService = inject(AuthService);
+  private readonly customerAccountService = inject(CustomerAccountService);
   private overlayLock = inject(OverlayLockService);
   private destroyRef = inject(DestroyRef);
   private isLockedBySelf = false;
+  private lastPrefilledUserId: string | null = null;
+
+  readonly isCustomer = this.authService.isCustomer;
+  readonly displayedOrdersCount = computed(() =>
+    this.authService.isCustomer()
+      ? this.customerAccountService.ordersCount()
+      : this.clientOrdersService.ordersCount()
+  );
 
   private readonly DRAFT_STORAGE_KEY = 'nordikos_checkout_draft';
 
@@ -137,6 +149,27 @@ export class PublicCheckout implements OnInit {
       }
     });
 
+    // Prefill multi-dispositivo automático para cliente autenticado (NUNCA recicla GPS viejo)
+    effect(() => {
+      const isCust = this.authService.isCustomer();
+      const uid = this.authService.user()?.id ?? null;
+      const custProf = this.customerAccountService.customerProfile();
+      const authProf = this.authService.profile();
+
+      if (!isCust || !uid) {
+        this.lastPrefilledUserId = null;
+        return;
+      }
+
+      if (custProf || authProf) {
+        const shouldOverride = this.lastPrefilledUserId !== uid;
+        this.applyAuthenticatedCustomerPrefill(shouldOverride);
+        if (custProf) {
+          this.lastPrefilledUserId = uid;
+        }
+      }
+    });
+
     this.destroyRef.onDestroy(() => {
       if (this.isLockedBySelf) {
         this.overlayLock.unlock();
@@ -175,21 +208,23 @@ export class PublicCheckout implements OnInit {
           this.applyValidators(this.serviceCode());
         }
 
-        // Si no hay borrador activo, precargamos el perfil guardado del cliente
-        const profile = this.clientOrdersService.getCustomerProfile();
-        if (profile) {
-          this.checkoutForm.patchValue({
-            nombre: profile.nombre || '',
-            telefono: profile.telefono || '',
-            email: profile.email || '',
-            direccion: profile.direccion || '',
-            referencias: profile.referencias || '',
-          }, { emitEvent: false });
-          if (profile.location) {
-            this.capturedLocation.set(profile.location);
-            this.geoStatus.set('success');
+        // Si no hay borrador activo, precargamos el perfil guardado del cliente (SIN GPS viejo)
+        if (this.authService.isCustomer()) {
+          this.applyAuthenticatedCustomerPrefill(true);
+        } else {
+          const profile = this.clientOrdersService.getCustomerProfile();
+          if (profile) {
+            this.checkoutForm.patchValue({
+              nombre: profile.nombre || '',
+              telefono: profile.telefono || '',
+              email: profile.email || '',
+              direccion: profile.direccion || '',
+              referencias: profile.referencias || '',
+            }, { emitEvent: false });
           }
         }
+        this.geoStatus.set('idle');
+        this.capturedLocation.set(null);
         return;
       }
 
@@ -208,12 +243,15 @@ export class PublicCheckout implements OnInit {
       if (draft.tipo_servicio_id) {
         this.selectedServiceId.set(draft.tipo_servicio_id);
       }
-      if (draft.location) {
-        this.capturedLocation.set(draft.location);
-        this.geoStatus.set('success');
-      }
+      // Política de frescura GPS: nunca reciclar ubicación guardada al reabrir checkout
+      this.geoStatus.set('idle');
+      this.capturedLocation.set(null);
       if (draft.manualAddressMode !== undefined) {
         this.manualAddressMode.set(draft.manualAddressMode);
+      }
+
+      if (this.authService.isCustomer()) {
+        this.applyAuthenticatedCustomerPrefill(false);
       }
 
       this.applyValidators(this.serviceCode());
@@ -235,20 +273,19 @@ export class PublicCheckout implements OnInit {
         direccion: val.direccion,
         referencias: val.referencias,
         nota_general: val.nota_general,
-        location: this.capturedLocation(),
+        location: null,
         manualAddressMode: this.manualAddressMode(),
       };
       localStorage.setItem(this.DRAFT_STORAGE_KEY, JSON.stringify(draft));
 
-      // Persistir perfil de cliente de manera permanente
-      if (val.nombre.trim() || val.telefono.trim() || val.direccion.trim()) {
+      // Persistir perfil del invitado solo cuando NO hay sesión autenticada (y sin GPS)
+      if (!this.authService.isCustomer() && (val.nombre.trim() || val.telefono.trim() || val.direccion.trim())) {
         this.clientOrdersService.saveCustomerProfile({
           nombre: val.nombre.trim(),
           telefono: val.telefono.trim(),
           email: val.email.trim(),
           direccion: val.direccion.trim(),
           referencias: val.referencias.trim(),
-          location: this.capturedLocation(),
         });
       }
     } catch (e) {
@@ -268,9 +305,39 @@ export class PublicCheckout implements OnInit {
     this.selectedServiceId.set(service.id);
     this.checkoutForm.patchValue({ tipo_servicio_id: service.id });
     this.applyValidators(this.serviceCode());
+    if (this.serviceCode() === 'delivery' && this.geoStatus() !== 'success') {
+      this.capturedLocation.set(null);
+    }
     this.saveDraft();
     // Avanzar al paso de datos
     this.step.set('data');
+  }
+
+  enableManualDeliveryMode() {
+    this.manualAddressMode.set(true);
+    this.saveDraft();
+  }
+
+  private applyAuthenticatedCustomerPrefill(forceOverride: boolean): void {
+    const cust = this.customerAccountService.customerProfile();
+    const authProf = this.authService.profile();
+    const nome = cust?.nombre || authProf?.nombre_completo || '';
+    const tel = cust?.telefono || authProf?.telefono || '';
+    const mail = cust?.email || authProf?.email || this.authService.user()?.email || '';
+    const dir = cust?.direccion || '';
+    const refs = cust?.referencias_habituales || '';
+
+    const cur = this.checkoutForm.getRawValue();
+    this.checkoutForm.patchValue(
+      {
+        nombre: forceOverride ? nome || cur.nombre : cur.nombre || nome,
+        telefono: forceOverride ? tel || cur.telefono : cur.telefono || tel,
+        email: forceOverride ? mail || cur.email : cur.email || mail,
+        direccion: forceOverride ? dir || cur.direccion : cur.direccion || dir,
+        referencias: forceOverride ? refs || cur.referencias : cur.referencias || refs,
+      },
+      { emitEvent: false }
+    );
   }
 
   applyValidators(code: ServiceCode) {
@@ -394,9 +461,16 @@ export class PublicCheckout implements OnInit {
     if (code === 'delivery') {
       const hasGps = this.geoStatus() === 'success' && !!this.capturedLocation();
       const hasAddress = !!f.direccion.value?.trim();
-      if (!hasGps && !hasAddress) {
-        f.direccion.markAsTouched();
-        this.toastService.show('Para entrega a domicilio, ingresa tu dirección o usa tu GPS.', 'error');
+      if (!hasGps && (!this.manualAddressMode() || !hasAddress)) {
+        if (!hasAddress) {
+          f.direccion.markAsTouched();
+        }
+        this.toastService.show(
+          hasAddress
+            ? 'Captura tu ubicación GPS actual o confirma que enviarás solo con dirección escrita.'
+            : 'Para entrega a domicilio, captura tu GPS actual o ingresa tu dirección escrita.',
+          'error'
+        );
         return;
       }
     }
@@ -495,18 +569,19 @@ export class PublicCheckout implements OnInit {
           location: code === 'delivery' ? this.capturedLocation() : null,
         };
 
-        // Guardar orden en historial del cliente
-        this.clientOrdersService.addOrder(submittedOrder);
-
-        // Guardar permanentemente datos del cliente para que no tenga que rellenar el formulario otra vez
-        this.clientOrdersService.saveCustomerProfile({
-          nombre: val.nombre.trim(),
-          telefono: val.telefono.trim(),
-          email: val.email.trim(),
-          direccion: val.direccion.trim(),
-          referencias: val.referencias.trim(),
-          location: this.capturedLocation(),
-        });
+        if (this.authService.isCustomer()) {
+          void this.customerAccountService.refreshHistory();
+        } else {
+          // Guardar orden y perfil en historial local únicamente para invitados (sin GPS)
+          this.clientOrdersService.addOrder(submittedOrder);
+          this.clientOrdersService.saveCustomerProfile({
+            nombre: val.nombre.trim(),
+            telefono: val.telefono.trim(),
+            email: val.email.trim(),
+            direccion: val.direccion.trim(),
+            referencias: val.referencias.trim(),
+          });
+        }
 
         this.currentSubmittedOrder.set(submittedOrder);
         this.clearDraft();
@@ -533,29 +608,28 @@ export class PublicCheckout implements OnInit {
     this.isSubmitting.set(false);
     this.currentSubmittedOrder.set(null);
 
-    // Recuperamos los datos del cliente guardados para mantenerlos listos
-    const profile = this.clientOrdersService.getCustomerProfile();
+    // Recuperamos los datos base del cliente (NUNCA reciclamos coordenadas GPS entre pedidos)
     const currentVal = this.checkoutForm.getRawValue();
+    const cust = this.authService.isCustomer() ? this.customerAccountService.customerProfile() : null;
+    const authProf = this.authService.isCustomer() ? this.authService.profile() : null;
+    const guestProfile = !this.authService.isCustomer()
+      ? this.clientOrdersService.getCustomerProfile()
+      : null;
 
     this.checkoutForm.reset({
-      nombre: profile?.nombre || currentVal.nombre || '',
-      telefono: profile?.telefono || currentVal.telefono || '',
-      email: profile?.email || currentVal.email || '',
+      nombre: cust?.nombre || authProf?.nombre_completo || guestProfile?.nombre || currentVal.nombre || '',
+      telefono: cust?.telefono || authProf?.telefono || guestProfile?.telefono || currentVal.telefono || '',
+      email: cust?.email || authProf?.email || guestProfile?.email || currentVal.email || '',
       tipo_servicio_id: this.serviceTypes()[0]?.id || null,
       numero_mesa: '',
-      direccion: profile?.direccion || currentVal.direccion || '',
-      referencias: profile?.referencias || currentVal.referencias || '',
+      direccion: cust?.direccion || guestProfile?.direccion || currentVal.direccion || '',
+      referencias: cust?.referencias_habituales || guestProfile?.referencias || currentVal.referencias || '',
       nota_general: '',
       metodo_pago: 'efectivo',
     });
 
-    if (profile?.location) {
-      this.capturedLocation.set(profile.location);
-      this.geoStatus.set('success');
-    } else {
-      this.geoStatus.set('idle');
-      this.capturedLocation.set(null);
-    }
+    this.geoStatus.set('idle');
+    this.capturedLocation.set(null);
     this.manualAddressMode.set(false);
 
     if (this.serviceTypes()[0]) {

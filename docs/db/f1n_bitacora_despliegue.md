@@ -245,3 +245,28 @@ Todas las funciones en `public` y `privado` tienen `SET search_path TO ''`, y sa
 2. Crear 1 cuenta de prueba con rol `mesero`, copiar la contraseña temporal de un solo uso y probar en incógnito: redirección obligatoria a `/auth/change-password`, bloqueo hacia `/orders` y `/staff` antes de cambiar contraseña, y acceso al POS tras completarla.
 3. Desactivar (`activo = false`) la cuenta de prueba desde `/staff` (sin intentar borrarla, ya que `registros_auditoria` es append-only) y confirmar revocación inmediata de su sesión.
 4. Evaluar activación de **Leaked Password Protection** en Supabase Dashboard (`Authentication -> Sign In / Providers / Password Security`).
+
+
+---
+
+## 9. Etapa 2C — Cliente Autoregistrable, Cierre de `costo`/`sku`, Turnstile, Email OTP, `/mi-cuenta` y Hook JWT
+
+### 9.1 Sub-etapa 2C-1 — Cierre de `costo`/`sku` y RLS de Catálogo (Desplegado en PR #10)
+- **Migraciones:**
+  - `20261207100000_f1_2c_m1a_rpcs_catalogo_admin_costo_sku.sql` (`admin_obtener_costos_catalogo_v1`, `admin_crear_producto_v1`, `admin_actualizar_producto_v1`, `admin_guardar_modificador_v1`). Aplicada en remoto antes de fusionar PR #10 para despliegue zero-downtime.
+  - `20261207101500_f1_2c_m1b_cierre_costo_sku_y_rls_catalogo.sql` (grants por columna omitiendo `costo`/`sku` en `productos`, `producto_variantes` y `modificadores` para `authenticated`; RLS `SELECT` para catálogo y lookup checkout `metodos_pago`/`tipos_servicio` con `(SELECT privado.es_staff_activo()) OR visible`). Aplicada tras confirmar `READY` de `dpl_35npGFaDUmE64FyJR7XYLaYAQ3mK` en Vercel (`main` @ `d73c9c8`).
+- **Frontend:** refactors en `ProductsApi`, `ProductsService`, `ModifiersService`, `CategoriesApi`, `CategoriesService` (eliminando `SELECT *` y `productos(count)` reemplazado por `productos(id)`).
+- **Verificación Remota:** `0` fugas en `column_privileges`, `SELECT costo` bloqueado con `42501`, `admin_obtener_costos_catalogo_v1` bloqueado para no-staff con `42501`, y lectura completa (`73` productos) para `admin`.
+
+### 9.2 Sub-etapas 2C-2 y 2C-3 — Identidad Cliente, Flujo Dual `/menu`, Turnstile, Email OTP, `/mi-cuenta` y Auth Hook
+- **Base de Datos:**
+  - `20261207120000_f1_2c_m2_cliente_autoregistro_linking_y_rls.sql`: rol `'cliente'` en `perfiles_rol_check`; extensión aditiva de `public.clientes` (`usuario_id`, `referencias_habituales`, `fecha_nacimiento`, `puntos_disponibles`, `telefono_normalizado`, índices únicos parciales e índices en `order_requests`/`orders`); `privado.cliente_id_actual()` y `privado.vincular_cliente_verificado(...)` (vinculación únicamente tras `email_confirmed_at IS NOT NULL` y coincidencia verificada de correo); trigger `al_crear_usuario_auth` soportando alta pública de clientes + transición `panel_admin` intacta; endurecimiento anti-takeover en `create_public_order_request_v1`; RPC `actualizar_mi_perfil_cliente_v1`; y RLS `SELECT` propio con InitPlan (1 permisiva por tabla/cmd) en `clientes`, `order_requests*`, `orders*`.
+  - `20261207133000_f1_2c_m3_custom_access_token_hook.sql`: función fail-open `privado.custom_access_token_hook(event jsonb)` leyendo `public.perfiles` y preservando íntegros los claims estándar de GoTrue (`supabase_auth_admin` + `service_role` únicamente).
+  - Rollbacks idempotentes probados 2 veces seguidas con `COMMIT` para `M1a`, `M1b`, `M2` y `M3`.
+- **Frontend Angular:**
+  - Cloudflare Turnstile (`0x4AAAAAAGkz3xzDuM-honLV`) vía `TurnstileWidgetComponent` (SSR-safe) en `/auth/log-in`, `/auth/sign-up`, `/auth/forgot-password` y reenvío de `/auth/verify-otp`.
+  - Flujos completos Email OTP (`verifyOtp` `signup`/`recovery`), recuperación de clave sin magic-links obligatorios (`/auth/forgot-password`), cambio voluntario con `reauthenticate()`, y `customerGuard` para `/mi-cuenta`.
+  - Portal `/mi-cuenta` + flujo dual en `/menu`: pedidos rápidos como invitado 100% intactos (descartando cualquier GPS viejo guardado en perfil/borrador), prellenado multi-dispositivo desde cuenta `cliente`, confirmación obligatoria de ubicación actual fresca o modo manual en delivery, historial persistente en tiempo real (solicitud + orden aceptada), compartir/enviar comanda por WhatsApp y botón reordenar contra stock y precios vigentes.
+
+### 9.3 Próximo Hito de la Hoja de Ruta
+- **Siguiente etapa del proyecto:** **Fase 2 — Cajas, Arqueo Ciego y Split Bill**.

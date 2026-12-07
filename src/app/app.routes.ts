@@ -1,11 +1,16 @@
 import { Routes } from '@angular/router';
-import { privateGuard, roleGuard } from './shared/guards/auth-guard';
+import { customerGuard, privateGuard, roleGuard } from './shared/guards/auth-guard';
 import { MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
 
 export const routes: Routes = [
   {
     path: 'menu',
     loadComponent: () => import('./pages/public-menu/public-menu').then((m) => m.PublicMenu),
+  },
+  {
+    path: 'mi-cuenta',
+    loadComponent: () => import('./pages/customer-account/customer-account').then((m) => m.default),
+    canActivate: [customerGuard],
   },
   {
     path: 'auth',

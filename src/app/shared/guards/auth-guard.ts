@@ -24,7 +24,7 @@ export const privateGuard: CanActivateFn = () => {
   }
 
   if (isAuthenticated === true && !authService.isActiveStaff()) {
-    router.navigateByUrl('/auth/pending-approval');
+    router.navigateByUrl(authService.isCustomer() ? '/menu' : '/auth/pending-approval');
     return false;
   }
 
@@ -55,7 +55,7 @@ export function roleGuard(allowedRoles: readonly UserRole[]): CanActivateFn {
     }
 
     if (!authService.isActiveStaff()) {
-      router.navigateByUrl('/auth/pending-approval');
+      router.navigateByUrl(authService.isCustomer() ? '/menu' : '/auth/pending-approval');
       return false;
     }
 
@@ -86,6 +86,10 @@ export const publicGuard: CanActivateFn = () => {
   }
 
   if (authService.isAuthenticated() === true) {
+    if (authService.isCustomer()) {
+      router.navigateByUrl('/menu');
+      return false;
+    }
     if (!authService.isActiveStaff()) {
       router.navigateByUrl('/auth/pending-approval');
       return false;
@@ -95,6 +99,36 @@ export const publicGuard: CanActivateFn = () => {
   }
 
   return true;
+};
+
+/**
+ * Guard exclusivo para el portal de clientes (/mi-cuenta).
+ */
+export const customerGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  const authService = inject(AuthService);
+  const platformId = inject(PLATFORM_ID);
+
+  if (!isPlatformBrowser(platformId)) {
+    return true;
+  }
+
+  if (authService.isAuthenticated() !== true) {
+    router.navigateByUrl('/auth/log-in?returnUrl=/mi-cuenta');
+    return false;
+  }
+
+  if (authService.isCustomer()) {
+    return true;
+  }
+
+  if (authService.isActiveStaff()) {
+    router.navigateByUrl(authService.mustChangePassword() ? '/auth/change-password' : '/home');
+    return false;
+  }
+
+  router.navigateByUrl('/auth/pending-approval');
+  return false;
 };
 
 /**
@@ -115,7 +149,7 @@ export const changePasswordGuard: CanActivateFn = () => {
   }
 
   if (!authService.isActiveStaff()) {
-    router.navigateByUrl('/auth/pending-approval');
+    router.navigateByUrl(authService.isCustomer() ? '/menu' : '/auth/pending-approval');
     return false;
   }
 

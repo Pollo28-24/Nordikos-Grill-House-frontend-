@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ServiceCode } from '../../public-checkout';
 import { OrderRequestLocation } from '@core/models/order.model';
@@ -8,9 +9,34 @@ import { OrderRequestLocation } from '@core/models/order.model';
 @Component({
   selector: 'app-checkout-data-step',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
   template: `
     <form [formGroup]="form()" class="space-y-4">
+      @if (isCustomerSession()) {
+        <div class="bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-emerald-900 font-medium">
+            <lucide-icon name="user-check" class="w-4 h-4 text-emerald-600 shrink-0"></lucide-icon>
+            <span>Datos sincronizados con tu cuenta Nórdicos.</span>
+          </div>
+          <a
+            routerLink="/mi-cuenta"
+            class="text-[11px] font-bold text-emerald-700 hover:underline shrink-0"
+          >
+            Mi Cuenta
+          </a>
+        </div>
+      } @else {
+        <div class="bg-white/70 border border-[#E2D7B7] px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-[11px] text-gray-600">
+          <span>Pedido rápido sin cuenta.</span>
+          <a
+            routerLink="/auth/log-in"
+            [queryParams]="{ returnUrl: '/menu' }"
+            class="font-bold text-orange-600 hover:underline shrink-0"
+          >
+            ¿Tienes cuenta? Inicia sesión
+          </a>
+        </div>
+      }
       
       <!-- SUB-SECCIÓN: COMEDOR / MESA -->
       @if (serviceCode() === 'mesa') {
@@ -49,10 +75,18 @@ import { OrderRequestLocation } from '@core/models/order.model';
             </span>
             @if (geoStatus() === 'success') {
               <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                ✓ Ubicación precisa capturada
+                ✓ Ubicación actual capturada
+              </span>
+            } @else {
+              <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                Requiere confirmar ubicación actual
               </span>
             }
           </div>
+
+          <p class="text-[11px] text-gray-500">
+            Para evitar entregas en un punto anterior, confirma tu ubicación GPS actual o elige envío solo con dirección escrita.
+          </p>
 
           <!-- Botón de Captura GPS -->
           <button 
@@ -107,10 +141,14 @@ import { OrderRequestLocation } from '@core/models/order.model';
                 <button 
                   type="button" 
                   (click)="enableManualAddress.emit()" 
-                  class="text-[11px] font-semibold text-orange-600 hover:underline"
+                  class="text-[11px] font-semibold text-orange-600 hover:underline cursor-pointer"
                 >
-                  Prefiero escribir mi dirección
+                  {{ form().get('direccion')?.value ? 'Confirmar solo con dirección escrita (sin GPS)' : 'Prefiero escribir mi dirección' }}
                 </button>
+              } @else if (manualAddressMode() && geoStatus() !== 'success') {
+                <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                  Solo dirección escrita confirmada
+                </span>
               }
             </div>
 
@@ -242,6 +280,7 @@ export class CheckoutDataStepComponent {
   geoStatus = input.required<'idle' | 'requesting' | 'success' | 'denied' | 'error'>();
   capturedLocation = input<OrderRequestLocation | null>(null);
   manualAddressMode = input<boolean>(false);
+  isCustomerSession = input<boolean>(false);
 
   requestLocation = output<void>();
   enableManualAddress = output<void>();

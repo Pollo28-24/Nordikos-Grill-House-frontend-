@@ -13,6 +13,15 @@ export default[
     canActivate: [publicGuard],
   },
   {
+    path: 'verify-otp',
+    loadComponent: () => import('../verify-otp/verify-otp').then(m => m.default),
+    canActivate: [publicGuard],
+  },
+  {
+    path: 'forgot-password',
+    loadComponent: () => import('../forgot-password/forgot-password').then(m => m.default),
+  },
+  {
     path: 'change-password',
     loadComponent: () => import('../change-password/change-password').then(m => m.default),
     canActivate: [changePasswordGuard],

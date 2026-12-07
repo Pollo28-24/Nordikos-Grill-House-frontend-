@@ -4,7 +4,7 @@ import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
 import { SignInWithPasswordCredentials, User } from '@supabase/supabase-js';
 
-export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente';
+export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente' | 'cliente';
 export type AccountType = 'personal' | 'cliente';
 export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero';
 
@@ -35,6 +35,14 @@ export interface EmailSignUp {
   email: string;
   password: string;
   name?: string;
+  telefono?: string;
+  captchaToken?: string;
+}
+
+export interface VerifyEmailOtpParams {
+  email: string;
+  token: string;
+  type: 'signup' | 'recovery' | 'email_change';
 }
 
 @Injectable({
@@ -87,9 +95,19 @@ export class AuthService {
     return this.isActiveStaff() && POS_ROLES.includes(this.role());
   });
 
+  readonly isCustomer = computed<boolean>(() => {
+    if (this._isAuthenticated() !== true) return false;
+    if (this._legacyRbacFallback()) return false;
+    const p = this._profile();
+    return Boolean(p && p.activo && p.rol === 'cliente');
+  });
+
   readonly mustChangePassword = computed<boolean>(() => {
     return this.isActiveStaff() && Boolean(this._profile()?.debe_cambiar_clave);
   });
+
+  private readonly _passwordRecoveryMode = signal<boolean>(false);
+  readonly passwordRecoveryMode = this._passwordRecoveryMode.asReadonly();
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
@@ -202,10 +220,16 @@ export class AuthService {
   }
 
   private setupAuthListener() {
-    this.supabase.auth.onAuthStateChange((_event, session) => {
+    this.supabase.auth.onAuthStateChange((event, session) => {
       const user = session?.user ?? null;
       this._user.set(user);
       this._isAuthenticated.set(!!user);
+
+      if (event === 'PASSWORD_RECOVERY') {
+        this._passwordRecoveryMode.set(true);
+      } else if (event === 'SIGNED_OUT') {
+        this._passwordRecoveryMode.set(false);
+      }
 
       if (user) {
         void this.loadUserProfile(user.id);
@@ -248,16 +272,78 @@ export class AuthService {
   }
 
   signUp(credentials: EmailSignUp) {
+    const cleanedName = credentials.name?.trim() || undefined;
+    const cleanedPhone = credentials.telefono?.trim() || undefined;
     return this.supabase.auth.signUp({
-      email: credentials.email,
+      email: credentials.email.trim(),
       password: credentials.password,
       options: {
         data: {
-          name: credentials.name,
+          name: cleanedName,
+          nombre_completo: cleanedName,
+          ...(cleanedPhone ? { telefono: cleanedPhone } : {}),
         },
-        emailRedirectTo: isPlatformBrowser(this.platformId) ? `${window.location.origin}/auth/log-in` : '',
+        ...(credentials.captchaToken ? { captchaToken: credentials.captchaToken } : {}),
+        emailRedirectTo: isPlatformBrowser(this.platformId)
+          ? `${window.location.origin}/auth/verify-otp`
+          : '',
       },
     });
+  }
+
+  async verifyEmailOtp(params: VerifyEmailOtpParams) {
+    const res = await this.supabase.auth.verifyOtp({
+      email: params.email.trim(),
+      token: params.token.trim(),
+      type: params.type,
+    });
+    if (!res.error && res.data.user) {
+      this._user.set(res.data.user);
+      this._isAuthenticated.set(true);
+      if (params.type === 'recovery') {
+        this._passwordRecoveryMode.set(true);
+      }
+      await this.loadUserProfile(res.data.user.id);
+    }
+    return res;
+  }
+
+  resendConfirmationOtp(email: string, captchaToken?: string) {
+    return this.supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: {
+        ...(captchaToken ? { captchaToken } : {}),
+      },
+    });
+  }
+
+  requestPasswordRecovery(email: string, captchaToken?: string) {
+    return this.supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: isPlatformBrowser(this.platformId)
+        ? `${window.location.origin}/auth/forgot-password`
+        : '',
+      ...(captchaToken ? { captchaToken } : {}),
+    });
+  }
+
+  reauthenticateForSensitiveAction() {
+    return this.supabase.auth.reauthenticate();
+  }
+
+  async updateAuthenticatedPassword(newPassword: string, nonce?: string) {
+    const res = await this.supabase.auth.updateUser({
+      password: newPassword,
+      ...(nonce?.trim() ? { nonce: nonce.trim() } : {}),
+    });
+    if (!res.error) {
+      this._passwordRecoveryMode.set(false);
+      if (res.data?.user) {
+        this._user.set(res.data.user);
+      }
+      await this.refreshProfile();
+    }
+    return res;
   }
 
   async logIn(credentials: SignInWithPasswordCredentials) {

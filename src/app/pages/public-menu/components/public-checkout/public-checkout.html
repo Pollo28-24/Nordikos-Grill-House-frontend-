@@ -40,8 +40,9 @@
             [geoStatus]="geoStatus()"
             [capturedLocation]="capturedLocation()"
             [manualAddressMode]="manualAddressMode()"
+            [isCustomerSession]="isCustomer()"
             (requestLocation)="requestCurrentLocation()"
-            (enableManualAddress)="manualAddressMode.set(true)"
+            (enableManualAddress)="enableManualDeliveryMode()"
             (openGoogleMaps)="openGoogleMaps()"
           ></app-checkout-data-step>
         }
@@ -58,7 +59,7 @@
             [order]="currentSubmittedOrder()"
             [total]="submittedTotal() > 0 ? submittedTotal() : total()"
             [whatsappUrl]="getWhatsAppShareUrl()"
-            [ordersCount]="clientOrdersService.ordersCount()"
+            [ordersCount]="displayedOrdersCount()"
             (viewHistory)="openOrdersHistory.emit()"
             (newOrder)="startNewOrder()"
             (close)="onClose()"

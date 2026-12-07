@@ -56,7 +56,11 @@ export class ClientOrdersService {
     if (!isPlatformBrowser(this.platformId)) return null;
     try {
       const saved = localStorage.getItem(this.PROFILE_KEY);
-      return saved ? JSON.parse(saved) : null;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as CustomerProfile;
+      // Política de seguridad/frescura: nunca reciclar GPS viejo entre sesiones/pedidos
+      const { location: _discardedLocation, ...cleanProfile } = parsed;
+      return cleanProfile;
     } catch {
       return null;
     }
@@ -65,7 +69,9 @@ export class ClientOrdersService {
   saveCustomerProfile(profile: CustomerProfile) {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
-      localStorage.setItem(this.PROFILE_KEY, JSON.stringify(profile));
+      // Nunca persistir coordenadas GPS en el perfil del cliente
+      const { location: _discardedLocation, ...profileWithoutLocation } = profile;
+      localStorage.setItem(this.PROFILE_KEY, JSON.stringify(profileWithoutLocation));
     } catch (e) {
       console.warn('Error al guardar datos del cliente:', e);
     }

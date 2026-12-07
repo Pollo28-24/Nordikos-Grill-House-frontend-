@@ -144,11 +144,15 @@ export interface CheckoutDraft {
 }
 
 export interface CustomerProfile {
+  id?: number;
   nombre: string;
   telefono: string;
   email?: string;
   direccion?: string;
   referencias?: string;
+  fecha_nacimiento?: string | null;
+  puntos_disponibles?: number;
+  /** @deprecated No persistir ubicación GPS entre pedidos; capturar fresca en cada delivery */
   location?: OrderRequestLocation | null;
 }
 
@@ -186,6 +190,10 @@ export interface ClientSubmittedOrder {
   metodo_pago?: string | null;
   nota_general?: string | null;
   location?: OrderRequestLocation | null;
+  estado_label?: string;
+  estado_tone?: 'pending' | 'preparing' | 'delivered' | 'rejected';
+  motivo_estado?: string | null;
+  numero_orden?: number | null;
 }
 
 export interface PaymentMethod {

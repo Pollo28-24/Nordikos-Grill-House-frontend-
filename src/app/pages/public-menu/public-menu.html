@@ -125,14 +125,14 @@
   }
 
   <!-- FLOATING BOTÓN MIS PEDIDOS ENVIADOS (SI EL CARRITO ESTÁ VACÍO Y HAY PEDIDOS PREVIOS) -->
-  @if (cartService.totalItems() === 0 && clientOrdersService.hasOrders()) {
+  @if (cartService.totalItems() === 0 && hasDisplayedOrders()) {
   <div class="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-4 sm:px-5 flex justify-center pointer-events-none">
     <button (click)="openOrdersModal()"
       class="bg-zinc-900/95 backdrop-blur-md text-white h-12 rounded-full shadow-2xl flex items-center gap-2.5 px-5 active:scale-95 transition transform duration-200 pointer-events-auto border border-white/10 cursor-pointer touch-manipulation">
       <lucide-icon name="receipt" class="w-4 h-4 text-orange-400"></lucide-icon>
       <span class="text-xs font-bold">Mis Pedidos Enviados</span>
       <span class="bg-orange-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
-        {{ clientOrdersService.ordersCount() }}
+        {{ displayedOrdersCount() }}
       </span>
     </button>
   </div>
