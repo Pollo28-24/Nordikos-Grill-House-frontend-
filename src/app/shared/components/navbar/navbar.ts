@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, PLATFORM_
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { AuthService } from '@auth/data-access/auth.services';
+import { AuthService, USER_ROLE_LABELS } from '@auth/data-access/auth.services';
 import { ToastService } from '@core/services/toast.service';
 import { OrdersRequestsService } from '@core/services/orders-requests.service';
 import { filter } from 'rxjs';
@@ -27,11 +27,19 @@ export class Navbar {
   private platformId = inject(PLATFORM_ID);
 
   user = this.authService.user;
+  profile = this.authService.profile;
   isAuthenticated = computed(() => !!this.user());
   isActiveStaff = this.authService.isActiveStaff;
   isAdmin = this.authService.isAdmin;
   isAdminOrManager = this.authService.isAdminOrManager;
   isPosStaff = this.authService.isPosStaff;
+  staffDisplayName = computed(() => {
+    return this.profile()?.nombre_completo?.trim() || 'Mi Perfil';
+  });
+  staffRoleLabel = computed(() => {
+    const role = this.profile()?.rol;
+    return role ? (USER_ROLE_LABELS[role] ?? role) : '';
+  });
   menuOpen = signal(false);
 
   constructor() {

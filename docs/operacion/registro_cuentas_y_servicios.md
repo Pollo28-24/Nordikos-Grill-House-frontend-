@@ -16,11 +16,11 @@
 
 | Servicio | Cuenta / Identificador | Estado Actual | Configuración / Parámetros | Dónde viven sus secretos |
 | :--- | :--- | :--- | :--- | :--- |
-| **GitHub** | `Pollo28-24/Nordikos-Grill-House-frontend-` | Activo | Flujo por PR hacia `main` (`PR #10` 2C-1 y PR de cierre 2C-2/2C-3). | Acceso GitHub del propietario |
+| **GitHub** | `Pollo28-24/Nordikos-Grill-House-frontend-` | Activo | Flujo por PR hacia `main` (`PR #10` 2C-1, `PR #11` 2C-2/2C-3, `PR #12` acceso `/menu` y cierre 2C). | Acceso GitHub del propietario |
 | **Vercel** | Proyecto `nordikos-grill-house-frontend` (`prj_8eRink9giK000kTl4S2KQ9SnhWCS`) | Activo (Production `READY`) | URL pública: `https://nordikos-grill-house-frontend.vercel.app`. Rama `main`. | Dashboard Vercel (cuenta `maelu080-2709`) |
-| **Supabase** | Proyecto `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`, Org `Pollo_sueño FREE`) | Activo (30 migraciones al cerrar Etapa 2C) | API URL: `https://dbltmjhhukhjrhyvurlo.supabase.co`. Edge Functions activas (`verify_jwt=false`): `crear-cuenta-personal`, `gestionar-personal`. | Dashboard Supabase + CLI local |
-| **Gmail SMTP (Google)** | `nordicosgrillhouse@gmail.com` | **App Password lista · Activar en Dashboard post-despliegue 2C** | Host `smtp.gmail.com`, Puerto `465` (SSL/TLS), Username & Sender `nordicosgrillhouse@gmail.com`, Sender name `Nórdikos Grill House`. Límite gratuito sin dominio propio: ~500 correos/día. | Verificación 2FA + App Password en Google Account (`nordicosgrillhouse@gmail.com`) -> activar en Supabase `Authentication -> Emails -> SMTP Settings` |
-| **Cloudflare Turnstile** | Widget `Nordikos Grill House` (registrado con `nordicosgrillhouse@gmail.com`) | **Integrado en Angular 2C-2 (`Site Key` en `environment*`)** | Modo `Managed` (gratis), Pre-clearance OFF. Hostnames permitidos: `nordikos-grill-house-frontend.vercel.app`, `localhost`. **`Site Key` pública:** `0x4AAAAAAGkz3xzDuM-honLV`. **Nota Zero-Trust:** rotar la `Secret Key` en Cloudflare Dashboard antes de activarla en producción y encender Attack Protection **después** de confirmar `READY` en Vercel. | `Site Key` pública en Angular `environment*`; `Secret Key` privada SOLO en Supabase `Authentication -> Attack Protection` (nunca en Git) |
+| **Supabase** | Proyecto `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`, Org `Pollo_sueño FREE`) | Activo (30 migraciones al cerrar Etapa 2C) | API URL: `https://dbltmjhhukhjrhyvurlo.supabase.co`. Edge Functions activas (`verify_jwt=false`): `crear-cuenta-personal`, `gestionar-personal`. Custom Access Token Hook (`privado.custom_access_token_hook`) habilitado. | Dashboard Supabase + CLI local |
+| **Gmail SMTP (Google)** | `nordicosgrillhouse@gmail.com` | **Activo en Supabase Dashboard** | Host `smtp.gmail.com`, Puerto `465` (SSL/TLS), Username & Sender `nordicosgrillhouse@gmail.com`, Sender name `Nórdikos Grill House`. Límite gratuito sin dominio propio: ~500 correos/día. *(El banner amarillo "personal SMTP" en Supabase es meramente informativo).* | Verificación 2FA + App Password en Google Account (`nordicosgrillhouse@gmail.com`) guardada en Supabase `Authentication -> Emails -> SMTP Settings` |
+| **Cloudflare Turnstile** | Widget `Nordikos Grill House` (registrado con `nordicosgrillhouse@gmail.com`) | **Activo en Angular y Attack Protection** | Modo `Managed` (gratis), Pre-clearance OFF. Hostnames permitidos: `nordikos-grill-house-frontend.vercel.app`, `localhost`. **`Site Key` pública:** `0x4AAAAAAGkz3xzDuM-honLV`. Attack Protection encendido en Supabase Dashboard con proveedor `Turnstile by Cloudflare`. | `Site Key` pública en Angular `environment*`; `Secret Key` privada SOLO en Supabase `Authentication -> Attack Protection` (nunca en Git) |
 | **Brevo / Resend** | `nordicosgrillhouse@gmail.com` | **Diferido (cuando exista dominio `.com`/`.mx`)** | En espera de dominio propio verificado (`SPF` + `DKIM` + `DMARC`) para evitar marcas de Spam/DMARC al remitir desde `@gmail.com`. | — |
 | **Google Cloud OAuth 2.0** | — | **Excluido de Etapa 2C** | Descartado por ahora: sin dominio propio verificable en Google Search Console, modo Testing limita a 100 testers manuales y expiración de 7 días. | — |
 
@@ -50,21 +50,22 @@
 - `Attack Protection`:
   - `Enable Captcha protection`: **OFF** **ESTRICTO** hasta desplegar el widget Turnstile en Angular (si se enciende antes, bloquea el login de los administradores).
 
-### Estado objetivo al finalizar despliegue de Etapa 2C (Orden obligatorio de activación en Dashboard)
-1. **Emails -> SMTP Settings**: `Enable custom SMTP = ON` (`smtp.gmail.com`, puerto `465` SSL/TLS, usuario y remitente `nordicosgrillhouse@gmail.com`, `App Password` real generada).
-2. **Emails -> Email Templates (`{{ .Token }}`)**:
-   - `Confirm signup`: incluir `{{ .Token }}` (código de 6 dígitos para `/auth/verify-otp`).
-   - `Reset password`: incluir `{{ .Token }}` (código de 6 dígitos para `/auth/forgot-password`).
-   - `Reauthentication`: incluir `{{ .Token }}` (código de 6 dígitos para cambio voluntario de contraseña en `/mi-cuenta`).
+### Estado objetivo al finalizar despliegue de Etapa 2C (Verificado en Dashboard)
+1. **Emails -> SMTP Settings**: `Enable custom SMTP = ON` (`smtp.gmail.com`, puerto `465` SSL/TLS, usuario y remitente `nordicosgrillhouse@gmail.com`, `App Password` configurada).
+2. **Emails -> Email Templates (Diseño Nórdikos Dark/Amber con `{{ .Token }}`)**:
+   - `Confirm signup`: código OTP de 6 dígitos (`{{ .Token }}`) para `/auth/verify-otp`.
+   - `Reset password`: código OTP de 6 dígitos (`{{ .Token }}`) para `/auth/forgot-password`.
+   - `Reauthentication`: código OTP de 6 dígitos (`{{ .Token }}`) para respaldo ante operaciones sensibles en `/mi-perfil` y `/mi-cuenta`.
+   - `Invite user`, `Magic link or OTP` y `Change email address`: plantillas HTML uniformes de marca configuradas.
 3. **Sign In / Providers (`Email` + `User Signups`)**:
    - `Allow new users to sign up = ON` (toda alta pública crea `rol = 'cliente'`, `tipo_cuenta = 'cliente'` y solo vincula `public.clientes` al confirmar `email_confirmed_at`).
-   - `Confirm email = ON`, `Enable magic links and email OTP = ON`, `Email OTP expiration = 600` (10 min), `Email OTP length = 6` dígitos (requerido por `/auth/verify-otp` y `/auth/forgot-password`).
-   - `Secure password change = ON` (integrado con `reauthenticate()` + código en `/mi-cuenta`).
+   - `Confirm email = ON`, `Enable magic links and email OTP = ON`, `Email OTP expiration = 600` (10 min), `Email OTP length = 6` dígitos.
+   - `Require current password when updating = ON` y `Secure password change = OFF` recomendados para cambio ágil con `contraseña actual` en `/mi-perfil` y `/mi-cuenta` (con respaldo automático a `reauthenticate()` + OTP de 6 dígitos si `Secure password change` se mantiene activo).
    - `Allow anonymous sign-ins = OFF` (invitados piden directo por `/menu` sin crear usuarios auth).
-4. **Attack Protection (SOLO tras Vercel Production `READY`)**:
-   - Rotar `Secret Key` de Cloudflare Turnstile si aplica y habilitar `Enable Captcha protection = ON` pegando la nueva `Secret Key`.
+4. **Attack Protection**:
+   - `Enable Captcha protection = ON` con proveedor `Turnstile by Cloudflare` y `Secret Key` guardada únicamente en Dashboard.
 5. **Authentication -> Hooks (Etapa 2C-3)**:
-   - Activar `Customize Access Token (JWT) Claims` apuntando a `privado.custom_access_token_hook` (fail-open, lee `public.perfiles`; nunca hacer `DROP FUNCTION` mientras el hook permanezca activo en Dashboard).
+   - `Customize Access Token (JWT) Claims hook` = **ENABLED** apuntando a `privado.custom_access_token_hook` (fail-open, lee `public.perfiles`; nunca hacer `DROP FUNCTION` mientras el hook permanezca activo en Dashboard).
 6. **Próximo hito en la hoja de ruta del proyecto:** **Fase 2 (Cajas, Arqueo Ciego y Split Bill)**.
 
 ---

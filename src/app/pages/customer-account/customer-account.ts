@@ -7,19 +7,20 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '@auth/data-access/auth.services';
+import {
+  PASSWORD_POLICY_REGEX,
+  evaluatePasswordPolicy,
+  mapPasswordUpdateError,
+  passwordsMatchValidator,
+} from '@auth/utils/password-policy';
 import {
   CustomerAccountService,
   type CustomerUnifiedOrder,
@@ -28,22 +29,24 @@ import { ToastService } from '@core/services/toast.service';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { getGoogleMapsUrl } from '@core/utils/order-location.utils';
 import type { OrderRequestLocation } from '@core/models/order.model';
+import {
+  TurnstileStatus,
+  TurnstileWidgetComponent,
+} from '@shared/components/turnstile-widget/turnstile-widget';
 
 type AccountTab = 'orders' | 'profile' | 'security';
-
-const PASSWORD_POLICY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/;
-
-function passwordsMatchValidator(group: AbstractControl): ValidationErrors | null {
-  const next = group.get('newPassword')?.value as string | undefined;
-  const confirm = group.get('confirmPassword')?.value as string | undefined;
-  if (!next || !confirm) return null;
-  return next === confirm ? null : { passwordMismatch: true };
-}
 
 @Component({
   selector: 'app-customer-account',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, RouterLink, CurrencyMxnPipe],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    LucideAngularModule,
+    RouterLink,
+    CurrencyMxnPipe,
+    TurnstileWidgetComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[#E2D7B7] text-gray-900 pb-16">
@@ -468,97 +471,168 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
             <div>
               <h3 class="text-base font-extrabold text-gray-900">Cambiar mi contraseña</h3>
               <p class="text-xs text-gray-600 mt-0.5">
-                Por tu seguridad, primero enviamos un código de verificación a tu correo actual antes de cambiar tu contraseña.
+                Confirma tu contraseña actual y define una nueva clave segura para tu cuenta.
               </p>
             </div>
 
-            @if (securityStep() === 'idle') {
-              <div class="p-4 rounded-2xl bg-white border border-[#E2D7B7] space-y-3">
-                <p class="text-xs text-gray-700">
-                  Enviaremos un código de 6 dígitos a <strong>{{ displayEmail() }}</strong>.
-                </p>
-                <button
-                  type="button"
-                  (click)="requestPasswordChangeCode()"
-                  [disabled]="securityBusy()"
-                  class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition inline-flex items-center gap-2 cursor-pointer"
-                >
-                  <lucide-icon name="mail" class="w-4 h-4"></lucide-icon>
-                  <span>{{ securityBusy() ? 'Enviando código...' : 'Enviar código de verificación' }}</span>
-                </button>
+            @if (securityError()) {
+              <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 font-medium">
+                {{ securityError() }}
               </div>
-            } @else {
-              <form [formGroup]="securityForm" (ngSubmit)="submitPasswordChange()" class="space-y-4">
-                <div>
-                  <label for="sec-nonce" class="block text-xs font-bold text-gray-700 mb-1">
-                    Código de verificación enviado a {{ displayEmail() }}
-                  </label>
-                  <input
-                    id="sec-nonce"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="6"
-                    formControlName="nonce"
-                    placeholder="000000"
-                    class="w-full sm:w-48 px-4 py-2.5 rounded-xl bg-white border border-[#D5C7A0] text-center font-mono text-base tracking-[0.3em] outline-none focus:border-orange-500"
-                  />
-                </div>
+            }
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label for="sec-new" class="block text-xs font-bold text-gray-700 mb-1">
-                      Nueva contraseña
-                    </label>
+            <form [formGroup]="securityForm" (ngSubmit)="submitPasswordChange()" class="space-y-4">
+              <div>
+                <label for="sec-current" class="block text-xs font-bold text-gray-700 mb-1">
+                  Contraseña actual
+                </label>
+                <div class="flex items-center gap-2 bg-white border border-[#D5C7A0] focus-within:border-orange-500 px-3.5 py-2.5 rounded-xl transition">
+                  <lucide-icon name="lock" class="w-4 h-4 text-gray-400 shrink-0"></lucide-icon>
+                  <input
+                    id="sec-current"
+                    [type]="showCurrentPassword() ? 'text' : 'password'"
+                    formControlName="currentPassword"
+                    autocomplete="current-password"
+                    placeholder="Ingresa tu contraseña actual"
+                    [readonly]="needsReauthOtp()"
+                    class="w-full bg-transparent outline-none text-sm text-gray-900 read-only:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    (click)="showCurrentPassword.set(!showCurrentPassword())"
+                    class="text-gray-400 hover:text-gray-700 cursor-pointer p-1"
+                  >
+                    <lucide-icon [name]="showCurrentPassword() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                </div>
+                @if (securityForm.controls.currentPassword.touched && securityForm.controls.currentPassword.invalid) {
+                  <p class="text-xs text-red-600 mt-1">Ingresa tu contraseña actual.</p>
+                }
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="sec-new" class="block text-xs font-bold text-gray-700 mb-1">
+                    Nueva contraseña
+                  </label>
+                  <div class="flex items-center gap-2 bg-white border border-[#D5C7A0] focus-within:border-orange-500 px-3.5 py-2.5 rounded-xl transition">
+                    <lucide-icon name="lock" class="w-4 h-4 text-gray-400 shrink-0"></lucide-icon>
                     <input
                       id="sec-new"
-                      type="password"
+                      [type]="showNewPassword() ? 'text' : 'password'"
                       formControlName="newPassword"
                       autocomplete="new-password"
                       placeholder="Mínimo 8 caracteres"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#D5C7A0] text-sm outline-none focus:border-orange-500"
+                      [readonly]="needsReauthOtp()"
+                      class="w-full bg-transparent outline-none text-sm text-gray-900 read-only:opacity-60"
                     />
-                    <p class="text-[11px] text-gray-500 mt-1">
-                      Mín. 8 caracteres con mayúscula, minúscula y número.
-                    </p>
+                    <button
+                      type="button"
+                      (click)="showNewPassword.set(!showNewPassword())"
+                      class="text-gray-400 hover:text-gray-700 cursor-pointer p-1"
+                    >
+                      <lucide-icon [name]="showNewPassword() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
+                    </button>
                   </div>
+                </div>
 
-                  <div>
-                    <label for="sec-confirm" class="block text-xs font-bold text-gray-700 mb-1">
-                      Confirmar contraseña
-                    </label>
+                <div>
+                  <label for="sec-confirm" class="block text-xs font-bold text-gray-700 mb-1">
+                    Confirmar contraseña
+                  </label>
+                  <div class="flex items-center gap-2 bg-white border border-[#D5C7A0] focus-within:border-orange-500 px-3.5 py-2.5 rounded-xl transition">
+                    <lucide-icon name="shield" class="w-4 h-4 text-gray-400 shrink-0"></lucide-icon>
                     <input
                       id="sec-confirm"
-                      type="password"
+                      [type]="showConfirmPassword() ? 'text' : 'password'"
                       formControlName="confirmPassword"
                       autocomplete="new-password"
                       placeholder="Repite tu contraseña"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#D5C7A0] text-sm outline-none focus:border-orange-500"
+                      [readonly]="needsReauthOtp()"
+                      class="w-full bg-transparent outline-none text-sm text-gray-900 read-only:opacity-60"
                     />
-                    @if (securityForm.hasError('passwordMismatch') && securityForm.controls.confirmPassword.touched) {
-                      <p class="text-xs text-red-600 mt-1">Las contraseñas no coinciden.</p>
-                    }
+                    <button
+                      type="button"
+                      (click)="showConfirmPassword.set(!showConfirmPassword())"
+                      class="text-gray-400 hover:text-gray-700 cursor-pointer p-1"
+                    >
+                      <lucide-icon [name]="showConfirmPassword() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
+                    </button>
+                  </div>
+                  @if (securityForm.hasError('passwordMismatch') && securityForm.controls.confirmPassword.touched) {
+                    <p class="text-xs text-red-600 mt-1">Las contraseñas no coinciden.</p>
+                  }
+                </div>
+              </div>
+
+              <ul class="text-xs space-y-1 bg-white border border-[#E2D7B7] rounded-xl p-3 text-gray-500">
+                <li [class.text-emerald-700]="securityPolicy().hasMinLength" [class.font-semibold]="securityPolicy().hasMinLength">
+                  • Al menos 8 caracteres
+                </li>
+                <li [class.text-emerald-700]="securityPolicy().hasUpperAndLower" [class.font-semibold]="securityPolicy().hasUpperAndLower">
+                  • Mayúsculas y minúsculas
+                </li>
+                <li [class.text-emerald-700]="securityPolicy().hasDigit" [class.font-semibold]="securityPolicy().hasDigit">
+                  • Al menos un número
+                </li>
+              </ul>
+
+              @if (!needsReauthOtp()) {
+                <app-turnstile-widget
+                  theme="light"
+                  (tokenChange)="securityCaptchaToken.set($event)"
+                  (statusChange)="securityCaptchaStatus.set($event)"
+                ></app-turnstile-widget>
+              } @else {
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                  <p class="text-xs text-amber-900 leading-relaxed">
+                    Para completar el cambio por seguridad adicional, ingresa el código de 6 dígitos enviado a <strong>{{ displayEmail() }}</strong>.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <input
+                      id="sec-nonce"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      [value]="securityNonce()"
+                      (input)="onSecurityOtpInput($event)"
+                      placeholder="000000"
+                      class="w-44 px-4 py-2.5 rounded-xl bg-white border border-[#D5C7A0] text-center font-mono text-base tracking-[0.3em] outline-none focus:border-orange-500"
+                    />
+                    <button
+                      type="button"
+                      (click)="requestPasswordChangeCode()"
+                      [disabled]="securityBusy() || securityCooldown() > 0"
+                      class="px-4 py-2.5 rounded-xl border border-[#D5C7A0] bg-white text-xs font-semibold text-gray-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {{ securityCooldown() > 0 ? 'Reenviar en ' + securityCooldown() + 's' : 'Reenviar código' }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="cancelSecurityOtp()"
+                      [disabled]="securityBusy()"
+                      class="px-3 py-2 text-xs text-gray-600 hover:text-gray-900 underline cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
                   </div>
                 </div>
+              }
 
-                <div class="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="submit"
-                    [disabled]="securityForm.invalid || securityBusy()"
-                    class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    {{ securityBusy() ? 'Actualizando...' : 'Actualizar contraseña' }}
-                  </button>
-                  <button
-                    type="button"
-                    (click)="requestPasswordChangeCode()"
-                    [disabled]="securityBusy() || securityCooldown() > 0"
-                    class="px-4 py-2.5 rounded-xl border border-[#D5C7A0] bg-white text-xs font-semibold text-gray-700 disabled:opacity-50 cursor-pointer"
-                  >
-                    {{ securityCooldown() > 0 ? 'Reenviar en ' + securityCooldown() + 's' : 'Reenviar código' }}
-                  </button>
-                </div>
-              </form>
-            }
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="submit"
+                  [disabled]="securityForm.invalid || securityBusy() || (needsReauthOtp() && securityNonce().length !== 6)"
+                  class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-2"
+                >
+                  <lucide-icon [name]="securityBusy() ? 'loader-2' : 'check'" class="w-4 h-4" [class.animate-spin]="securityBusy()"></lucide-icon>
+                  <span>
+                    {{ securityBusy() ? 'Actualizando...' : needsReauthOtp() ? 'Confirmar y actualizar contraseña' : 'Actualizar contraseña' }}
+                  </span>
+                </button>
+              </div>
+            </form>
           </section>
         }
       </main>
@@ -574,11 +648,21 @@ export default class CustomerAccountPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
 
+  private readonly turnstileWidget = viewChild(TurnstileWidgetComponent);
+
   readonly activeTab = signal<AccountTab>('orders');
   readonly reorderingKey = signal<string | null>(null);
-  readonly securityStep = signal<'idle' | 'verify'>('idle');
+  readonly needsReauthOtp = signal(false);
   readonly securityBusy = signal(false);
   readonly securityCooldown = signal(0);
+  readonly securityError = signal<string | null>(null);
+  readonly securityNonce = signal('');
+  readonly showCurrentPassword = signal(false);
+  readonly showNewPassword = signal(false);
+  readonly showConfirmPassword = signal(false);
+  readonly securityCaptchaToken = signal<string | null>(null);
+  readonly securityCaptchaStatus = signal<TurnstileStatus>('loading');
+  private readonly securityPasswordDraft = signal('');
   private securityTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly displayName = computed(() => {
@@ -612,12 +696,14 @@ export default class CustomerAccountPage {
 
   readonly securityForm = this.fb.nonNullable.group(
     {
-      nonce: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+      currentPassword: ['', [Validators.required]],
       newPassword: ['', [Validators.required, Validators.pattern(PASSWORD_POLICY_REGEX)]],
       confirmPassword: ['', [Validators.required]],
     },
     { validators: [passwordsMatchValidator] }
   );
+
+  readonly securityPolicy = computed(() => evaluatePasswordPolicy(this.securityPasswordDraft()));
 
   constructor() {
     effect(() => {
@@ -645,14 +731,9 @@ export default class CustomerAccountPage {
       }
     });
 
-    this.securityForm.controls.nonce.valueChanges
+    this.securityForm.controls.newPassword.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((val) => {
-        const clean = val.replace(/\D/g, '').slice(0, 6);
-        if (clean !== val) {
-          this.securityForm.controls.nonce.setValue(clean, { emitEvent: false });
-        }
-      });
+      .subscribe((val) => this.securityPasswordDraft.set(val));
 
     this.destroyRef.onDestroy(() => {
       if (this.securityTimer) {
@@ -741,16 +822,34 @@ export default class CustomerAccountPage {
     }
   }
 
+  onSecurityOtpInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const clean = input.value.replace(/\D/g, '').slice(0, 6);
+    input.value = clean;
+    this.securityNonce.set(clean);
+  }
+
+  cancelSecurityOtp(): void {
+    this.needsReauthOtp.set(false);
+    this.securityNonce.set('');
+    this.securityError.set(null);
+    this.turnstileWidget()?.reset();
+    this.securityCaptchaToken.set(null);
+  }
+
   async requestPasswordChangeCode(): Promise<void> {
     if (this.securityBusy() || this.securityCooldown() > 0) return;
     this.securityBusy.set(true);
+    this.securityError.set(null);
     try {
       const { error } = await this.authService.reauthenticateForSensitiveAction();
       if (error) {
-        this.toastService.show(error.message || 'No se pudo enviar el código de verificación.', 'error');
+        const msg = error.message || 'No se pudo enviar el código de verificación.';
+        this.securityError.set(msg);
+        this.toastService.show(msg, 'error');
         return;
       }
-      this.securityStep.set('verify');
+      this.needsReauthOtp.set(true);
       this.toastService.show('Enviamos un código de confirmación a tu correo.', 'success');
       this.startSecurityCooldown(60);
     } finally {
@@ -764,23 +863,60 @@ export default class CustomerAccountPage {
       return;
     }
 
+    const { currentPassword, newPassword } = this.securityForm.getRawValue();
+    const usingNonce = this.needsReauthOtp();
+
+    if (usingNonce && !/^\d{6}$/.test(this.securityNonce())) {
+      this.securityError.set('Ingresa el código de 6 dígitos enviado a tu correo.');
+      return;
+    }
+
+    const token = this.securityCaptchaToken();
+    if (!usingNonce && !token && this.securityCaptchaStatus() !== 'error') {
+      this.toastService.show('Completa la verificación de seguridad primero.', 'warning');
+      return;
+    }
+
     this.securityBusy.set(true);
+    this.securityError.set(null);
     try {
-      const { nonce, newPassword } = this.securityForm.getRawValue();
-      const { error } = await this.authService.updateAuthenticatedPassword(newPassword, nonce);
-      if (error) {
-        const lower = error.message?.toLowerCase() ?? '';
-        const msg = lower.includes('same password')
-          ? 'La nueva contraseña debe ser diferente a la actual.'
-          : lower.includes('nonce') || lower.includes('expired') || lower.includes('invalid')
-            ? 'Código inválido o expirado. Solicita uno nuevo.'
-            : error.message || 'No se pudo cambiar la contraseña.';
+      const res = await this.authService.verifyAndChangePassword({
+        currentPassword,
+        newPassword,
+        captchaToken: token ?? undefined,
+        nonce: usingNonce ? this.securityNonce() : undefined,
+      });
+
+      if (!usingNonce) {
+        this.turnstileWidget()?.reset();
+        this.securityCaptchaToken.set(null);
+      }
+
+      if (res.needsReauthOtp) {
+        this.needsReauthOtp.set(true);
+        const reauth = await this.authService.reauthenticateForSensitiveAction();
+        if (reauth.error) {
+          const msg = reauth.error.message || 'Se requiere código de verificación por correo.';
+          this.securityError.set(msg);
+          this.toastService.show(msg, 'error');
+          return;
+        }
+        this.startSecurityCooldown(60);
+        this.toastService.show('Enviamos un código de confirmación a tu correo.', 'success');
+        return;
+      }
+
+      if (res.error) {
+        const msg = mapPasswordUpdateError(res.error, usingNonce);
+        this.securityError.set(msg);
         this.toastService.show(msg, 'error');
         return;
       }
 
       this.securityForm.reset();
-      this.securityStep.set('idle');
+      this.securityPasswordDraft.set('');
+      this.securityNonce.set('');
+      this.needsReauthOtp.set(false);
       this.toastService.show('Contraseña actualizada correctamente.', 'success');
     } finally {
       this.securityBusy.set(false);

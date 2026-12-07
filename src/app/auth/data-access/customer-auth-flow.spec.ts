@@ -35,6 +35,7 @@ describe('Fase 1 Etapa 2C-2 — Cliente Autoregistrable, Guards, GPS Fresco y Re
   let authReauthSpy: jasmine.Spy;
   let authUpdateUserSpy: jasmine.Spy;
   let authSignUpSpy: jasmine.Spy;
+  let authSignInWithPasswordSpy: jasmine.Spy;
 
   function configureModule(options: {
     sessionUser?: { id: string; email?: string } | null;
@@ -74,6 +75,10 @@ describe('Fase 1 Etapa 2C-2 — Cliente Autoregistrable, Guards, GPS Fresco y Re
       data: { user: { id: 'u-cli', email: 'ana@test.com' }, session: null },
       error: null,
     });
+    authSignInWithPasswordSpy = jasmine.createSpy('signInWithPassword').and.resolveTo({
+      data: { user: options.sessionUser ?? { id: 'u-cli', email: 'ana@test.com' }, session: {} },
+      error: null,
+    });
 
     const supabaseMock = {
       supabaseClient: {
@@ -85,7 +90,7 @@ describe('Fase 1 Etapa 2C-2 — Cliente Autoregistrable, Guards, GPS Fresco y Re
           onAuthStateChange: jasmine.createSpy('onAuthStateChange').and.returnValue({
             data: { subscription: { unsubscribe: () => {} } },
           }),
-          signInWithPassword: jasmine.createSpy('signInWithPassword'),
+          signInWithPassword: authSignInWithPasswordSpy,
           signOut: jasmine.createSpy('signOut').and.resolveTo({ error: null }),
           signUp: authSignUpSpy,
           verifyOtp: authVerifyOtpSpy,
@@ -460,5 +465,100 @@ describe('Fase 1 Etapa 2C-2 — Cliente Autoregistrable, Guards, GPS Fresco y Re
     // Precio vigente: (140 - 10 = 130 base) + 25 Carne extra = 155 (omite Mod Agotado)
     expect(cartService.items()[0].precio_total_unitario).toBe(155);
     expect(cartService.items()[0].modificadores?.length).toBe(1);
+  });
+
+  it('AuthService.verifyAndChangePassword valida contraseña actual, maneja reautenticación y protege la sesión ante error', async () => {
+    configureModule({
+      sessionUser: { id: 'u-staff-2', email: 'cajero@test.com' },
+      profile: {
+        usuario_id: 'u-staff-2',
+        nombre_completo: 'Cajero Test',
+        email: 'cajero@test.com',
+        rol: 'cajero',
+        tipo_cuenta: 'personal',
+        activo: true,
+        debe_cambiar_clave: false,
+      },
+    });
+    const authService = TestBed.inject(AuthService);
+    await authService.init();
+
+    // 1. Bloquea misma contraseña antes de invocar red
+    const sameRes = await authService.verifyAndChangePassword({
+      currentPassword: 'Password1!',
+      newPassword: 'Password1!',
+      captchaToken: 'cf-1',
+    });
+    expect(sameRes.error?.message).toContain('diferente');
+    expect(authSignInWithPasswordSpy).not.toHaveBeenCalled();
+
+    // 2. Contraseña actual inválida: NO actualiza ni pierde sesión
+    authSignInWithPasswordSpy.and.resolveTo({
+      data: { user: null, session: null },
+      error: { message: 'Invalid login credentials' },
+    });
+    const badRes = await authService.verifyAndChangePassword({
+      currentPassword: 'WrongPassword1!',
+      newPassword: 'NewPassword2!',
+      captchaToken: 'cf-2',
+    });
+    expect(badRes.error?.message).toContain('incorrecta');
+    expect(authUpdateUserSpy).not.toHaveBeenCalled();
+    expect(authService.isAuthenticated()).toBeTrue();
+    expect(authService.profile()?.rol).toBe('cajero');
+
+    // 3. Flujo directo exitoso enviando current_password
+    authSignInWithPasswordSpy.and.resolveTo({
+      data: { user: { id: 'u-staff-2', email: 'cajero@test.com' }, session: {} },
+      error: null,
+    });
+    const okRes = await authService.verifyAndChangePassword({
+      currentPassword: 'Password1!',
+      newPassword: 'NewPassword2!',
+      captchaToken: 'cf-3',
+    });
+    expect(okRes.error).toBeNull();
+    expect(authSignInWithPasswordSpy).toHaveBeenCalledWith({
+      email: 'cajero@test.com',
+      password: 'Password1!',
+      options: { captchaToken: 'cf-3' },
+    });
+    expect(authUpdateUserSpy).toHaveBeenCalledWith({
+      password: 'NewPassword2!',
+      current_password: 'Password1!',
+    });
+
+    // 4. Fallback si Supabase exige reauthentication OTP nonce
+    authSignInWithPasswordSpy.calls.reset();
+    authUpdateUserSpy.calls.reset();
+    authUpdateUserSpy.and.resolveTo({
+      data: { user: null },
+      error: { message: 'Password update requires reauthentication' },
+    });
+    const reauthRes = await authService.verifyAndChangePassword({
+      currentPassword: 'NewPassword2!',
+      newPassword: 'NewPassword3!',
+      captchaToken: 'cf-4',
+    });
+    expect(reauthRes.needsReauthOtp).toBeTrue();
+
+    // Segundo paso con OTP nonce no repite signInWithPassword
+    authSignInWithPasswordSpy.calls.reset();
+    authUpdateUserSpy.and.resolveTo({
+      data: { user: { id: 'u-staff-2', email: 'cajero@test.com' } },
+      error: null,
+    });
+    const otpOk = await authService.verifyAndChangePassword({
+      currentPassword: 'NewPassword2!',
+      newPassword: 'NewPassword3!',
+      nonce: '778899',
+    });
+    expect(otpOk.error).toBeNull();
+    expect(authSignInWithPasswordSpy).not.toHaveBeenCalled();
+    expect(authUpdateUserSpy).toHaveBeenCalledWith({
+      password: 'NewPassword3!',
+      current_password: 'NewPassword2!',
+      nonce: '778899',
+    });
   });
 });

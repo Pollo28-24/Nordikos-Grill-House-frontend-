@@ -31,6 +31,28 @@ export const POS_ROLES: readonly UserRole[] = ['admin', 'gerente', 'cajero', 'me
 export const ASSIGNABLE_STAFF_ROLES: readonly AssignableStaffRole[] = ['gerente', 'cajero', 'mesero'];
 export const MANAGER_ROLES: readonly UserRole[] = ['admin', 'gerente'];
 
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Administrador',
+  gerente: 'Gerente',
+  cajero: 'Cajero',
+  mesero: 'Mesero',
+  cocinero: 'Cocinero',
+  pendiente: 'Pendiente',
+  cliente: 'Cliente',
+};
+
+export interface VerifyAndChangePasswordParams {
+  currentPassword: string;
+  newPassword: string;
+  captchaToken?: string;
+  nonce?: string;
+}
+
+export interface VerifyAndChangePasswordResult {
+  error: Error | null;
+  needsReauthOtp?: boolean;
+}
+
 export interface EmailSignUp {
   email: string;
   password: string;
@@ -344,6 +366,76 @@ export class AuthService {
       await this.refreshProfile();
     }
     return res;
+  }
+
+  /**
+   * Verifica la contraseña actual mediante re-autenticación por contraseña (salvo en segundo paso con OTP nonce)
+   * y aplica la nueva contraseña enviando `current_password` a Supabase Auth.
+   */
+  async verifyAndChangePassword(
+    params: VerifyAndChangePasswordParams
+  ): Promise<VerifyAndChangePasswordResult> {
+    const email = this._user()?.email ?? this._profile()?.email ?? null;
+    if (!email) {
+      return { error: new Error('No se encontró una sesión activa con correo válido.') };
+    }
+
+    if (params.currentPassword === params.newPassword) {
+      return { error: new Error('La nueva contraseña debe ser diferente a la actual.') };
+    }
+
+    const nonce = params.nonce?.trim();
+    if (!nonce) {
+      const verifyRes = await this.supabase.auth.signInWithPassword({
+        email,
+        password: params.currentPassword,
+        options: {
+          ...(params.captchaToken ? { captchaToken: params.captchaToken } : {}),
+        },
+      });
+
+      if (verifyRes.error) {
+        const lower = verifyRes.error.message?.toLowerCase() ?? '';
+        if (lower.includes('captcha')) {
+          return {
+            error: new Error(
+              'La verificación de seguridad falló o expiró. Recarga el widget e intenta nuevamente.'
+            ),
+          };
+        }
+        if (lower.includes('rate limit') || (verifyRes.error as { status?: number }).status === 429) {
+          return {
+            error: new Error('Demasiados intentos seguidos. Espera un momento antes de intentar de nuevo.'),
+          };
+        }
+        return { error: new Error('La contraseña actual es incorrecta.') };
+      }
+
+      if (verifyRes.data?.user) {
+        this._user.set(verifyRes.data.user);
+      }
+    }
+
+    const updateRes = await this.supabase.auth.updateUser({
+      password: params.newPassword,
+      current_password: params.currentPassword,
+      ...(nonce ? { nonce } : {}),
+    });
+
+    if (updateRes.error) {
+      const lower = updateRes.error.message?.toLowerCase() ?? '';
+      if (lower.includes('reauth') || lower.includes('nonce')) {
+        return { error: updateRes.error, needsReauthOtp: true };
+      }
+      return { error: updateRes.error };
+    }
+
+    this._passwordRecoveryMode.set(false);
+    if (updateRes.data?.user) {
+      this._user.set(updateRes.data.user);
+    }
+    await this.refreshProfile();
+    return { error: null };
   }
 
   async logIn(credentials: SignInWithPasswordCredentials) {

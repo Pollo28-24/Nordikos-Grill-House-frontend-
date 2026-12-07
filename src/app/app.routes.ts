@@ -22,6 +22,11 @@ export const routes: Routes = [
     canActivate: [privateGuard],
   },
   {
+    path: 'mi-perfil',
+    loadComponent: () => import('./pages/staff-profile/staff-profile').then((m) => m.default),
+    canActivate: [privateGuard],
+  },
+  {
     path: 'products',
     loadComponent: () => import('./pages/manageProducts/products/products').then((m) => m.Products),
     canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
