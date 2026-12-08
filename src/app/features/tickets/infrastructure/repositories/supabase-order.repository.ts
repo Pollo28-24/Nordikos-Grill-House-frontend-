@@ -14,7 +14,7 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
 
   async findById(orderId: number): Promise<PrintableOrder | null> {
     try {
-      const [orderResult, itemsResult] = await Promise.all([
+      const [orderResult, itemsResult, pagosResult] = await Promise.all([
         this.supabase
           .from('orders')
           .select(`
@@ -24,6 +24,9 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
             fecha_creacion,
             estado_pedido,
             estado_pago,
+            subtotal,
+            total_descuentos,
+            total_pagado,
             total,
             propina,
             nota_general,
@@ -50,7 +53,22 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
               precio_unitario
             )
           `)
+          .eq('order_id', orderId),
+
+        this.supabase
+          .from('pagos_pedido')
+          .select(`
+            tipo_transaccion,
+            numero_comensal,
+            monto,
+            propina,
+            cambio_entregado,
+            estado,
+            metodos_pago (nombre)
+          `)
           .eq('order_id', orderId)
+          .eq('estado', 'aprobado')
+          .order('id', { ascending: true })
       ]);
 
       if (orderResult.error) {
@@ -62,7 +80,11 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
         throw itemsResult.error;
       }
 
-      return SupabaseOrderAssembler.toPrintableOrder(orderResult.data, itemsResult.data || []);
+      return SupabaseOrderAssembler.toPrintableOrder(
+        orderResult.data,
+        itemsResult.data || [],
+        pagosResult.error ? [] : (pagosResult.data || [])
+      );
     } catch (error) {
       this.logger.error('Error retrieving PrintableOrder by order ID', error, 'SupabaseOrderRepository');
       return null;

@@ -1,5 +1,5 @@
 export type OrderStatus = 'pendiente' | 'confirmado' | 'entregado' | 'cancelado';
-export type PaymentStatus = 'pendiente' | 'pagado' | 'fallido' | 'reembolsado';
+export type PaymentStatus = 'pendiente' | 'parcial' | 'pagado' | 'fallido' | 'reembolsado';
 
 export interface OrderCreateModifier {
   modificador_id?: number | string;
@@ -60,6 +60,10 @@ export interface Order {
   turno_id: number | null;
   estado_pedido: OrderStatus;
   estado_pago: PaymentStatus;
+  subtotal?: number | null;
+  total_descuentos?: number | null;
+  total_pagado?: number | null;
+  turno_caja_id?: number | null;
   total: number;
   propina: number;
   nota_general?: string;
@@ -101,6 +105,10 @@ export interface OrderSummary {
   nota_general?: string;
   fecha_creacion: string;
   fecha_cierre?: string;
+  subtotal?: number;
+  total_descuentos?: number;
+  total_pagado?: number;
+  turno_caja_id?: number | null;
   total: number;
   propina?: number;
   estado_pedido: string;

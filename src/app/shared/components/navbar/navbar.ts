@@ -5,6 +5,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { AuthService, USER_ROLE_LABELS } from '@auth/data-access/auth.services';
 import { ToastService } from '@core/services/toast.service';
 import { OrdersRequestsService } from '@core/services/orders-requests.service';
+import { CashRegisterService } from '@core/services/cash-register.service';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -24,6 +25,7 @@ export class Navbar {
   private router = inject(Router);
   private toastService = inject(ToastService);
   public requestsService = inject(OrdersRequestsService);
+  public cashRegisterService = inject(CashRegisterService);
   private platformId = inject(PLATFORM_ID);
 
   user = this.authService.user;
@@ -33,6 +35,7 @@ export class Navbar {
   isAdmin = this.authService.isAdmin;
   isAdminOrManager = this.authService.isAdminOrManager;
   isPosStaff = this.authService.isPosStaff;
+  hasOpenCashShift = this.cashRegisterService.hasOpenShift;
   staffDisplayName = computed(() => {
     return this.profile()?.nombre_completo?.trim() || 'Mi Perfil';
   });
@@ -59,6 +62,7 @@ export class Navbar {
     ) {
       this.requestsService.loadRequests('pending');
       this.requestsService.subscribeRealtime();
+      void this.cashRegisterService.ensureLoaded();
     }
   }
 
@@ -71,6 +75,7 @@ export class Navbar {
       const { error } = await this.authService.signOut();
       if (error) throw error;
 
+      this.cashRegisterService.resetSessionState();
       this.toastService.show('Sesión cerrada correctamente', 'success');
       this.router.navigateByUrl('/auth/log-in');
     } catch (error: unknown) {

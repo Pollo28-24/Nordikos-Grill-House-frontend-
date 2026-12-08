@@ -290,20 +290,34 @@
       </div>
     }
 
-    <!-- Botón Confirmar / Actualizar con Altura 52px y acento Nordikos -->
-    <button
-      class="w-full h-13 rounded-xl bg-[#FFB300] text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-widest shadow-lg shadow-[#FFB300]/10 hover:brightness-110 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
-      [disabled]="creating() || cart().length === 0 || form.invalid"
-      (click)="submit()"
-    >
-      @if (creating()) {
-        <lucide-icon name="loader-2" class="w-4 h-4 animate-spin text-zinc-950" />
-        <span>PROCESANDO...</span>
-      } @else {
-        <lucide-icon [name]="isEditingOrder() ? 'save' : 'check-circle'" class="w-4 h-4 text-zinc-950" />
-        <span>{{ isEditingOrder() ? 'ACTUALIZAR ORDEN #' + editingOrderId() : 'CONFIRMAR ORDEN' }}</span>
+    <!-- Botones de Acción POS -->
+    <div class="space-y-2">
+      <button
+        class="w-full h-13 rounded-xl bg-[#FFB300] text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-widest shadow-lg shadow-[#FFB300]/10 hover:brightness-110 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+        [disabled]="creating() || cart().length === 0 || form.invalid"
+        (click)="submit()"
+      >
+        @if (creating()) {
+          <lucide-icon name="loader-2" class="w-4 h-4 animate-spin text-zinc-950" />
+          <span>PROCESANDO...</span>
+        } @else {
+          <lucide-icon [name]="isEditingOrder() ? 'save' : 'check-circle'" class="w-4 h-4 text-zinc-950" />
+          <span>{{ isEditingOrder() ? 'ACTUALIZAR ORDEN #' + editingOrderId() : 'CONFIRMAR ORDEN' }}</span>
+        }
+      </button>
+
+      @if (!isEditingOrder()) {
+        <button
+          type="button"
+          class="w-full h-11 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-black text-xs uppercase tracking-widest active:scale-[0.98] disabled:opacity-40 transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+          [disabled]="creating() || cart().length === 0 || form.invalid"
+          (click)="submitAndCharge()"
+        >
+          <lucide-icon name="credit-card" class="w-4 h-4" />
+          <span>CREAR Y COBRAR EN CAJA</span>
+        </button>
       }
-    </button>
+    </div>
   </div>
 
 </section>

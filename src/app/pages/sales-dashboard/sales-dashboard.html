@@ -110,12 +110,78 @@
         [pendingAmount]="pendingCollectionAmount()"
         [pendingCount]="pendingCollectionCount()"
         [totalTips]="totalTips()"
+        [totalDiscounts]="totalDiscounts()"
+        [partialCount]="partialOrdersCount()"
       />
  
       <!-- Desglose por Servicio -->
       <app-sales-breakdown 
         [breakdown]="serviceBreakdown()"
       />
+
+      <!-- Métodos de pago y Auditoría de Arqueos (Fase 2) -->
+      @if (paymentMethodsBreakdown().length > 0 || arqueosAuditSummary()) {
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          @if (paymentMethodsBreakdown().length > 0) {
+            <section class="bg-[#181818] border border-white/10 rounded-2xl p-6 space-y-4">
+              <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+                <lucide-icon name="credit-card" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                Ingresos Cobrados por Método de Pago
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                @for (m of paymentMethodsBreakdown(); track m.metodo_pago_id) {
+                  <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 text-xs space-y-1">
+                    <span class="text-zinc-400 font-bold block">{{ m.metodo_nombre }}</span>
+                    <span class="text-base font-black font-mono text-white block">
+                      &#36;{{ m.monto_neto | number:'1.2-2' }}
+                    </span>
+                    <span class="text-[11px] text-zinc-500 block">
+                      {{ m.cobros_count }} cobro(s) · Prop: &#36;{{ m.propinas | number:'1.2-2' }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (arqueosAuditSummary(); as arq) {
+            <section class="bg-[#181818] border border-white/10 rounded-2xl p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+                  <lucide-icon name="wallet" class="w-4 h-4 text-emerald-400"></lucide-icon>
+                  Resumen de Arqueos de Caja
+                </h3>
+                <a routerLink="/cash-register" class="text-xs font-bold text-[#FFB300] hover:underline">
+                  Ver cortes completos
+                </a>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-500 font-sans block">Abiertos</span>
+                  <span class="text-sm font-black text-emerald-400">{{ arq.turnos_abiertos }}</span>
+                </div>
+                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-500 font-sans block">Cerrados</span>
+                  <span class="text-sm font-black text-white">{{ arq.turnos_cerrados }}</span>
+                </div>
+                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-500 font-sans block">Faltantes</span>
+                  <span class="text-sm font-black text-red-400">{{ arq.faltantes_count }}</span>
+                </div>
+                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-500 font-sans block">Dif. Neta</span>
+                  <span
+                    class="text-sm font-black"
+                    [class]="arq.diferencia_acumulada === 0 ? 'text-emerald-400' : arq.diferencia_acumulada > 0 ? 'text-cyan-300' : 'text-red-400'"
+                  >
+                    {{ arq.diferencia_acumulada >= 0 ? '+' : '' }}&#36;{{ arq.diferencia_acumulada | number:'1.2-2' }}
+                  </span>
+                </div>
+              </div>
+            </section>
+          }
+        </div>
+      }
  
       <!-- Tabla de Transacciones -->
       <app-sales-transactions 

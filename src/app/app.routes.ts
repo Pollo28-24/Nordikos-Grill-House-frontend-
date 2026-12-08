@@ -85,6 +85,12 @@ export const routes: Routes = [
     canActivate: [privateGuard, roleGuard(POS_ROLES)],
   },
   {
+    path: 'cash-register',
+    loadComponent: () =>
+      import('./pages/cash-register/cash-register').then((m) => m.CashRegisterPage),
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
+  },
+  {
     path: 'sales',
     loadComponent: () => import('./pages/sales-dashboard/sales-dashboard').then((m) => m.SalesDashboard),
     canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],

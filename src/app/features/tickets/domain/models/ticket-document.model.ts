@@ -66,7 +66,7 @@ export interface ItemsSection extends BaseTicketSection {
 }
 
 export interface TotalEntry {
-  readonly key: 'subtotal' | 'tip' | 'discount' | 'total';
+  readonly key: 'subtotal' | 'tip' | 'discount' | 'total' | 'paid' | 'change' | 'balance';
   readonly label: string;
   readonly amount: number;
   readonly isHighlighted?: boolean;

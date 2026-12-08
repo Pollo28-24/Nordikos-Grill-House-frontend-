@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { Navbar } from '@shared/components/navbar/navbar';
 import { ToastService } from '@core/services/toast.service';
-import { CommonModule } from '@angular/common';
+import { CashRegisterService } from '@core/services/cash-register.service';
+import { AuthService } from '@auth/data-access/auth.services';
 
 @Component({
   selector: 'app-home',
-  imports: [LucideAngularModule, Navbar, CommonModule],
+  imports: [LucideAngularModule, Navbar, CommonModule, RouterLink],
   templateUrl: './home.html',
   styles: `
     :host {
@@ -15,9 +18,23 @@ import { CommonModule } from '@angular/common';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Home {
+export class Home implements OnInit {
   private toastService = inject(ToastService);
+  private authService = inject(AuthService);
+  private platformId = inject(PLATFORM_ID);
+  readonly cashRegisterService = inject(CashRegisterService);
+
+  readonly isPosStaff = this.authService.isPosStaff;
+  readonly activeShift = this.cashRegisterService.activeShift;
+  readonly hasOpenCashShift = this.cashRegisterService.hasOpenShift;
+
   menuUrl = 'https://nordikos-grill-house-frontend.vercel.app/menu';
+
+  ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId) && this.isPosStaff()) {
+      void this.cashRegisterService.ensureLoaded();
+    }
+  }
 
   copyLink() {
     navigator.clipboard.writeText(this.menuUrl).then(() => {

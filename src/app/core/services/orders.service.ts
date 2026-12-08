@@ -117,6 +117,10 @@ export class OrdersService {
       nota_general: o.nota_general,
       fecha_creacion: o.fecha_creacion,
       fecha_cierre: o.fecha_cierre,
+      subtotal: o.subtotal !== undefined && o.subtotal !== null ? Number(o.subtotal) : undefined,
+      total_descuentos: Number(o.total_descuentos || 0),
+      total_pagado: Number(o.total_pagado || 0),
+      turno_caja_id: o.turno_caja_id ?? null,
       total: o.total,
       propina: Number(o.propina || 0),
       estado_pedido: o.estado_pedido,
@@ -323,6 +327,10 @@ export class OrdersService {
                 estado_pedido: updatedOrder.estado_pedido ?? o.estado_pedido,
                 estado_pago: updatedOrder.estado_pago ?? o.estado_pago,
                 total: updatedOrder.total !== undefined ? updatedOrder.total : o.total,
+                subtotal: updatedOrder.subtotal !== undefined ? Number(updatedOrder.subtotal) : o.subtotal,
+                total_descuentos: updatedOrder.total_descuentos !== undefined ? Number(updatedOrder.total_descuentos) : o.total_descuentos,
+                total_pagado: updatedOrder.total_pagado !== undefined ? Number(updatedOrder.total_pagado) : o.total_pagado,
+                turno_caja_id: updatedOrder.turno_caja_id !== undefined ? updatedOrder.turno_caja_id : o.turno_caja_id,
                 fecha_cierre: updatedOrder.fecha_cierre !== undefined ? updatedOrder.fecha_cierre : o.fecha_cierre,
                 nota_general: updatedOrder.nota_general !== undefined ? updatedOrder.nota_general : o.nota_general,
                 metodo_pago_id: updatedOrder.metodo_pago_id ?? o.metodo_pago_id,
@@ -564,7 +572,9 @@ export class OrdersService {
   async updateOrderStatus(orderId: number, status: string, closeDate: string | null = null) { return this.api.updateOrderStatus(orderId, status, closeDate); }
   async updatePaymentStatus(orderId: number, status: string) { return this.api.updatePaymentStatus(orderId, status); }
   async bulkUpdateOrderStatus(ids: number[], status: string, closeDate: string | null = null) { return this.api.bulkUpdateOrderStatus(ids, status, closeDate); }
-  async bulkUpdatePaymentStatus(ids: number[], status: string) { return this.api.bulkUpdatePaymentStatus(ids, status); }
+  async bulkUpdatePaymentStatus(ids: number[], status: string, turnoCajaId: number | null = null) {
+    return this.api.bulkUpdatePaymentStatus(ids, status, turnoCajaId);
+  }
   private cachedPaymentMethods: { data: any; error: any } | null = null;
   private cachedServiceTypes: { data: any; error: any } | null = null;
 

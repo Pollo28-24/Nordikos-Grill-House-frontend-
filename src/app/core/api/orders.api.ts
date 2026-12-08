@@ -10,7 +10,8 @@ export class OrdersApi {
     let query = this.supabase
       .from('orders')
       .select(`
-        id, numero_orden, nota_general, fecha_creacion, fecha_cierre, total, propina,
+        id, numero_orden, nota_general, fecha_creacion, fecha_cierre,
+        subtotal, total_descuentos, total_pagado, turno_caja_id, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre)
       `)
@@ -28,7 +29,8 @@ export class OrdersApi {
     return this.supabase
       .from('orders')
       .select(`
-        id, numero_orden, nota_general, fecha_creacion, fecha_cierre, total, 
+        id, numero_orden, nota_general, fecha_creacion, fecha_cierre,
+        subtotal, total_descuentos, total_pagado, turno_caja_id, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre),
         order_items (
@@ -109,7 +111,21 @@ export class OrdersApi {
     return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el estado de las órdenes.');
   }
 
-  async bulkUpdatePaymentStatus(ids: number[], status: string) {
+  async bulkUpdatePaymentStatus(
+    ids: number[],
+    status: string,
+    turnoCajaId: number | null = null
+  ) {
+    if (status === 'pagado') {
+      const res = await this.supabase.rpc('cobrar_ordenes_masivo_v1', {
+        p_order_ids: ids,
+        p_turno_caja_id: turnoCajaId ?? undefined,
+      });
+      return unwrapOrderRpcResult(
+        res as any,
+        'No se pudo registrar el cobro masivo de las órdenes.'
+      );
+    }
     const res = await this.supabase.rpc('actualizar_estado_pago_masivo_v1', {
       p_order_ids: ids,
       p_estado_pago: status,

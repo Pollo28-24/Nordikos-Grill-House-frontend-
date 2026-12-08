@@ -102,12 +102,22 @@ export class TicketDocumentBuilder {
         const modsSum = p.modifiers.reduce((mAcc, m) => mAcc + m.total, 0);
         return acc + p.total + modsSum;
       }, 0);
+      const subtotalDisplay = order.subtotal !== undefined ? order.subtotal : subtotalCalculado;
+      const descuentos = Number(order.totalDescuentos || 0);
 
-      if (order.propina > 0 || subtotalCalculado !== order.total) {
+      if (order.propina > 0 || descuentos > 0 || subtotalDisplay !== order.total) {
         entries.push({
           key: 'subtotal',
           label: 'Subtotal',
-          amount: subtotalCalculado
+          amount: subtotalDisplay
+        });
+      }
+
+      if (descuentos > 0) {
+        entries.push({
+          key: 'discount',
+          label: 'Descuento (-)',
+          amount: descuentos
         });
       }
 
@@ -125,6 +135,40 @@ export class TicketDocumentBuilder {
         amount: order.total,
         isHighlighted: true
       });
+
+      if (order.pagos && order.pagos.length > 0) {
+        let totalCambio = 0;
+        for (const p of order.pagos) {
+          if (p.tipoTransaccion === 'cobro') {
+            const label = p.numeroComensal
+              ? `Pago ${p.metodoNombre} (C${p.numeroComensal})`
+              : `Pago ${p.metodoNombre}`;
+            entries.push({
+              key: 'paid',
+              label,
+              amount: p.monto + p.propina
+            });
+            totalCambio += Number(p.cambioEntregado || 0);
+          }
+        }
+        if (totalCambio > 0) {
+          entries.push({
+            key: 'change',
+            label: 'Cambio',
+            amount: totalCambio
+          });
+        }
+      }
+
+      const neto = Math.max(0, subtotalDisplay - descuentos);
+      const pagado = Number(order.totalPagado || 0);
+      if (pagado > 0 && pagado < neto) {
+        entries.push({
+          key: 'balance',
+          label: 'Saldo Pendiente',
+          amount: Math.max(0, neto - pagado)
+        });
+      }
 
       const totalsSection: TotalsSection = {
         id: 'section-totals',

@@ -1,15 +1,30 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@auth/data-access/auth.services';
 import { UserRole } from '@core/domain/order/order.types';
 import { OrdersService } from '@core/services/orders.service';
+import { CashRegisterService } from '@core/services/cash-register.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
 import { LoggerService } from '@core/services/logger.service';
 import { TickService } from '@core/services/tick.service';
+import { ToastService } from '@core/services/toast.service';
 import { TicketPrintComponent } from '@features/tickets/components/ticket-print.component';
 import { TicketService } from '@features/tickets/services/ticket.service';
+import { PaymentCheckoutModal } from '@features/payments/payment-checkout-modal/payment-checkout-modal';
+import {
+  SupervisorPinModal,
+  type SupervisorPinConfirmEvent,
+} from '@shared/components/supervisor-pin-modal/supervisor-pin-modal';
+import type {
+  DescuentoPedidoItem,
+  DescuentoTipo,
+  OrderFinancialDetail,
+  PagoPedidoItem,
+  RegisterPaymentRpcResponse,
+} from '@core/models/cash-register.model';
 
 import { OrderDetailHeader } from './components/order-detail-header/order-detail-header';
 import { OrderDetailSummary, ServiceTypeChangeEvent } from './components/order-detail-summary/order-detail-summary';
@@ -21,12 +36,15 @@ import { OrderDetailTotals } from './components/order-detail-totals/order-detail
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     LucideAngularModule,
     TicketPrintComponent,
     OrderDetailHeader,
     OrderDetailSummary,
     OrderDetailItems,
-    OrderDetailTotals
+    OrderDetailTotals,
+    PaymentCheckoutModal,
+    SupervisorPinModal
   ],
   templateUrl: './order-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,10 +54,12 @@ export class OrderDetail implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private ordersService = inject(OrdersService);
+  private cashRegisterService = inject(CashRegisterService);
   private feedback = inject(UserFeedbackService);
   private logger = inject(LoggerService);
   private ticketService = inject(TicketService);
   private tickService = inject(TickService);
+  private toastService = inject(ToastService);
   private authService = inject(AuthService, { optional: true });
 
   readonly userRole = computed<UserRole>(() => {
@@ -58,6 +78,49 @@ export class OrderDetail implements OnInit {
   // Estado local como respaldo / inicialización
   private rawOrder = signal<any>(null);
   private rawItems = signal<any[]>([]);
+
+  readonly financialDetail = signal<OrderFinancialDetail | null>(null);
+  readonly paymentModalOpen = signal(false);
+  readonly showDiscountForm = signal(false);
+  readonly discountTipo = signal<DescuentoTipo>('porcentaje');
+  readonly discountEtiqueta = signal('');
+  readonly discountValor = signal<number>(10);
+
+  readonly pinModalOpen = signal(false);
+  readonly pinAction = signal<'apply_discount' | 'void_discount' | 'void_payment' | 'cancel_order' | null>(null);
+  readonly pinTargetId = signal<number | null>(null);
+  readonly pinBusy = signal(false);
+  readonly pinError = signal<string | null>(null);
+  readonly pinModalTitle = signal('Autorización de Supervisor');
+  readonly pinModalSubtitle = signal('');
+  readonly pendingOpenPaymentFromRoute = signal(false);
+
+  readonly subtotalResumen = computed(() => {
+    const r = this.financialDetail()?.resumen;
+    if (r) return Number(r.subtotal || 0);
+    const o = this.order();
+    if (o?.subtotal !== undefined && o?.subtotal !== null) return Number(o.subtotal);
+    return Math.max(0, Number(o?.total || 0) - Number(o?.propina || 0));
+  });
+
+  readonly descuentosResumen = computed(() => {
+    const r = this.financialDetail()?.resumen;
+    if (r) return Number(r.total_descuentos || 0);
+    return Number(this.order()?.total_descuentos || 0);
+  });
+
+  readonly pagadoResumen = computed(() => {
+    const r = this.financialDetail()?.resumen;
+    if (r) return Number(r.total_pagado || 0);
+    return Number(this.order()?.total_pagado || 0);
+  });
+
+  readonly saldoPendiente = computed(() => {
+    const r = this.financialDetail()?.resumen;
+    if (r) return Number(r.saldo_pendiente || 0);
+    const neto = Math.max(0, this.subtotalResumen() - this.descuentosResumen());
+    return Math.max(0, neto - this.pagadoResumen());
+  });
 
   // Reactividad pura hacia el Aggregate Root del dominio
   order = computed(() => {
@@ -92,6 +155,9 @@ export class OrderDetail implements OnInit {
     
     if (id && /^\d+$/.test(id)) {
       this.orderId.set(id);
+      this.pendingOpenPaymentFromRoute.set(
+        this.route.snapshot.queryParamMap.get('openPayment') === '1'
+      );
       this.loadOrder(id);
     } else if (id === 'new') {
       this.router.navigate(['/orders/new']);
@@ -121,6 +187,23 @@ export class OrderDetail implements OnInit {
         this.rawOrder.set(order);
         if (itemsError) throw itemsError;
         this.rawItems.set(items || []);
+      }
+
+      const finRes = await this.cashRegisterService.getOrderFinancialDetail(Number(id));
+      if (!finRes.error && finRes.data) {
+        this.financialDetail.set(finRes.data);
+      }
+
+      const loaded = this.order();
+      if (
+        this.pendingOpenPaymentFromRoute() &&
+        loaded &&
+        loaded.estado_pedido !== 'cancelado' &&
+        loaded.estado_pago !== 'pagado' &&
+        loaded.estado_pago !== 'reembolsado'
+      ) {
+        this.pendingOpenPaymentFromRoute.set(false);
+        this.paymentModalOpen.set(true);
       }
     } catch (error: any) {
       this.logger.error('Error loading order', error, 'OrderDetail');
@@ -271,43 +354,109 @@ export class OrderDetail implements OnInit {
     const id = this.orderIdNumber();
     const currentOrder = this.order();
     if (!id || !currentOrder) return;
+    if (
+      currentOrder.estado_pedido === 'cancelado' ||
+      currentOrder.estado_pago === 'pagado' ||
+      currentOrder.estado_pago === 'reembolsado'
+    ) {
+      return;
+    }
+    this.paymentModalOpen.set(true);
+  }
 
-    const total = currentOrder.total;
-    this.feedback.confirmAndExecute({
-      title: '¿Registrar cobro?',
-      message: `Total a cobrar: $${total.toFixed(2)} MXN`,
-      confirmText: 'Cobro recibido',
-      cancelText: 'Cancelar',
-      action: async () => {
-        const { error } = await this.ordersService.updatePaymentStatus(id, 'pagado');
-        if (error) throw error;
-        await this.loadOrder(String(id));
-      },
-      successMsg: 'Pago registrado con éxito',
-      errorMsg: 'Error al registrar cobro'
-    });
+  async onPaymentCompleted(res: RegisterPaymentRpcResponse) {
+    this.paymentModalOpen.set(false);
+    const id = this.orderIdNumber();
+    if (res.cambio_total > 0) {
+      this.toastService.show(
+        `Cobro registrado. Cambio a entregar: $${res.cambio_total.toFixed(2)}`,
+        'success',
+        6000
+      );
+    } else {
+      this.toastService.show(
+        res.estado_pago === 'parcial'
+          ? `Pago parcial registrado. Saldo restante: $${res.saldo_pendiente.toFixed(2)}`
+          : 'Orden liquidada en su totalidad',
+        'success'
+      );
+    }
+    if (id) {
+      await this.loadOrder(String(id));
+    }
+  }
+
+  requestApplyDiscount() {
+    const label =
+      this.discountTipo() === 'cortesia'
+        ? this.discountEtiqueta().trim() || 'Cortesía'
+        : this.discountEtiqueta().trim();
+    if (!label) {
+      this.toastService.show('Captura una etiqueta para el descuento.', 'warning');
+      return;
+    }
+    if (this.discountTipo() !== 'cortesia' && Number(this.discountValor() || 0) <= 0) {
+      this.toastService.show('Ingresa un valor mayor a cero.', 'warning');
+      return;
+    }
+    this.pinAction.set('apply_discount');
+    this.pinTargetId.set(null);
+    this.pinModalTitle.set('Autorizar Descuento / Cortesía');
+    this.pinModalSubtitle.set(`Aplicar "${label}" sobre la orden #${this.order()?.numero_orden || this.orderId()}.`);
+    this.pinError.set(null);
+    this.pinModalOpen.set(true);
+  }
+
+  requestVoidDiscount(d: DescuentoPedidoItem) {
+    this.pinAction.set('void_discount');
+    this.pinTargetId.set(d.id);
+    this.pinModalTitle.set('Anular Descuento Aplicado');
+    this.pinModalSubtitle.set(`Se revertirá "${d.etiqueta}" (-$${Number(d.monto).toFixed(2)}).`);
+    this.pinError.set(null);
+    this.pinModalOpen.set(true);
+  }
+
+  requestVoidPayment(pago: PagoPedidoItem) {
+    this.pinAction.set('void_payment');
+    this.pinTargetId.set(pago.id);
+    this.pinModalTitle.set('Anular Pago Registrado');
+    this.pinModalSubtitle.set(
+      `Se anulará el cobro #${pago.id} por $${Number(pago.monto).toFixed(2)} (${pago.metodo_nombre}).`
+    );
+    this.pinError.set(null);
+    this.pinModalOpen.set(true);
   }
 
   async cancelOrder() {
     const id = this.orderId();
     if (!id) return;
 
-    const isPaid = this.order()?.estado_pago === 'pagado';
+    const isPaidOrPartial =
+      this.order()?.estado_pago === 'pagado' ||
+      this.order()?.estado_pago === 'parcial' ||
+      this.pagadoResumen() > 0;
     const isDelivered = this.order()?.estado_pedido === 'entregado';
 
-    let msg = 'Ingresa el motivo de la cancelación. Esta acción cambiará el estado de la orden y no se podrá revertir.';
-    if (isPaid && isDelivered) {
-      msg = 'Esta orden ya fue entregada y pagada. Ingresa el motivo de la cancelación para registrar el ajuste.';
-    } else if (isPaid) {
-      msg = 'Esta orden ya fue pagada. Ingresa el motivo de la cancelación para registrar el ajuste.';
+    if (isPaidOrPartial || isDelivered) {
+      this.pinAction.set('cancel_order');
+      this.pinTargetId.set(Number(id));
+      this.pinModalTitle.set('Autorizar Cancelación Auditada');
+      this.pinModalSubtitle.set(
+        isPaidOrPartial
+          ? 'Esta orden tiene cobros registrados. Su cancelación emitirá el reembolso correspondiente en caja.'
+          : 'Esta orden ya fue entregada. Requiere aprobación gerencial y motivo obligatorio.'
+      );
+      this.pinError.set(null);
+      this.pinModalOpen.set(true);
+      return;
     }
 
     this.feedback.confirmAndExecute({
       title: '¿Cancelar orden?',
-      message: msg,
+      message: 'Ingresa el motivo de la cancelación. Esta acción cambiará el estado de la orden y no se podrá revertir.',
       confirmText: 'Sí, cancelar orden',
       showInput: true,
-      inputPlaceholder: 'Ej. Error de cobro, Devolución de dinero, Error de captura...',
+      inputPlaceholder: 'Ej. Error de captura, cliente desistió...',
       isDanger: true,
       action: async (reason?: string) => {
         const result = await this.ordersService.cancelOrder(Number(id), reason?.trim() || '');
@@ -320,6 +469,74 @@ export class OrderDetail implements OnInit {
       successMsg: 'Orden cancelada con éxito',
       errorMsg: 'Error al cancelar la orden'
     });
+  }
+
+  async confirmSupervisorPinAction(event: SupervisorPinConfirmEvent) {
+    const action = this.pinAction();
+    const id = this.orderIdNumber();
+    if (!action || !id) return;
+
+    this.pinBusy.set(true);
+    this.pinError.set(null);
+
+    try {
+      let res: { error: Error | null };
+
+      if (action === 'apply_discount') {
+        const label =
+          this.discountTipo() === 'cortesia'
+            ? this.discountEtiqueta().trim() || 'Cortesía'
+            : this.discountEtiqueta().trim();
+        res = await this.cashRegisterService.applyOrderDiscount({
+          orderId: id,
+          tipo: this.discountTipo(),
+          etiqueta: label,
+          motivo: event.motivo,
+          valor: this.discountTipo() === 'cortesia' ? null : Number(this.discountValor() || 0),
+          supervisorId: event.supervisorId,
+          pin: event.pin,
+        });
+      } else if (action === 'void_discount' && this.pinTargetId()) {
+        res = await this.cashRegisterService.voidOrderDiscount({
+          descuentoId: this.pinTargetId()!,
+          motivo: event.motivo,
+          supervisorId: event.supervisorId,
+          pin: event.pin,
+        });
+      } else if (action === 'void_payment' && this.pinTargetId()) {
+        res = await this.cashRegisterService.voidPayment({
+          pagoId: this.pinTargetId()!,
+          motivo: event.motivo,
+          supervisorId: event.supervisorId,
+          pin: event.pin,
+          turnoCajaId: this.cashRegisterService.defaultChargeShiftId(),
+        });
+      } else if (action === 'cancel_order') {
+        res = await this.cashRegisterService.cancelOrderAudited({
+          orderId: id,
+          motivo: event.motivo,
+          reembolsarEfectivo: false,
+          supervisorId: event.supervisorId,
+          pin: event.pin,
+          turnoCajaId: this.cashRegisterService.defaultChargeShiftId(),
+        });
+      } else {
+        return;
+      }
+
+      if (res.error) {
+        this.pinError.set(res.error.message);
+        return;
+      }
+
+      this.pinModalOpen.set(false);
+      this.showDiscountForm.set(false);
+      this.discountEtiqueta.set('');
+      this.toastService.show('Operación autorizada y registrada en bitácora.', 'success');
+      await this.loadOrder(String(id));
+    } finally {
+      this.pinBusy.set(false);
+    }
   }
 
   addMoreProducts() {

@@ -1,7 +1,7 @@
-import { PrintableOrder, PrintableItem } from '../../domain/models/printable-order.model';
+import { PrintableOrder, PrintableItem, PrintablePaymentLine } from '../../domain/models/printable-order.model';
 
 export class SupabaseOrderAssembler {
-  static toPrintableOrder(orderRaw: any, itemsRaw: any[]): PrintableOrder {
+  static toPrintableOrder(orderRaw: any, itemsRaw: any[], pagosRaw: any[] = []): PrintableOrder {
     const clienteRaw = Array.isArray(orderRaw?.clientes) ? orderRaw.clientes[0] : orderRaw?.clientes;
     const tipoServicioRaw = Array.isArray(orderRaw?.tipos_servicio)
       ? orderRaw.tipos_servicio[0]?.nombre
@@ -26,6 +26,20 @@ export class SupabaseOrderAssembler {
         }))
       }));
 
+    const pagos: PrintablePaymentLine[] = (pagosRaw || [])
+      .filter(p => !p.estado || p.estado === 'aprobado')
+      .map(p => {
+        const mp = Array.isArray(p.metodos_pago) ? p.metodos_pago[0] : p.metodos_pago;
+        return {
+          metodoNombre: mp?.nombre || 'Pago',
+          tipoTransaccion: p.tipo_transaccion || 'cobro',
+          numeroComensal: p.numero_comensal ?? null,
+          monto: Number(p.monto || 0),
+          propina: Number(p.propina || 0),
+          cambioEntregado: Number(p.cambio_entregado || 0),
+        };
+      });
+
     return {
       id: orderRaw.id,
       numeroOrden: orderRaw.numero_orden,
@@ -33,8 +47,12 @@ export class SupabaseOrderAssembler {
       fechaCreacion: orderRaw.fecha_creacion,
       estadoPedido: orderRaw.estado_pedido,
       estadoPago: orderRaw.estado_pago,
+      subtotal: orderRaw.subtotal !== undefined && orderRaw.subtotal !== null ? Number(orderRaw.subtotal) : undefined,
+      totalDescuentos: Number(orderRaw.total_descuentos || 0),
+      totalPagado: Number(orderRaw.total_pagado || 0),
       total: Number(orderRaw.total || 0),
       propina: Number(orderRaw.propina || 0),
+      pagos: pagos.length > 0 ? pagos : undefined,
       notaGeneral: orderRaw.nota_general,
       cliente: clienteRaw ? {
         nombre: clienteRaw.nombre,

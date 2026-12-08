@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 
 export type OrderStatusFilterValue = 'all' | 'pendiente' | 'confirmado' | 'entregado' | 'cancelado';
-export type PaymentStatusFilterValue = 'all' | 'pendiente' | 'pagado';
+export type PaymentStatusFilterValue = 'all' | 'pendiente' | 'parcial' | 'pagado';
 
 interface FilterChip<T> {
   value: T;
@@ -105,6 +105,7 @@ export class OrderStatusFilter {
   paymentChips: FilterChip<PaymentStatusFilterValue>[] = [
     { value: 'all', label: 'Todos', icon: 'receipt', colorClass: 'text-zinc-400' },
     { value: 'pendiente', label: 'Sin pagar', icon: 'alert-circle', colorClass: 'text-rose-400' },
+    { value: 'parcial', label: 'Parciales', icon: 'split', colorClass: 'text-amber-400' },
     { value: 'pagado', label: 'Pagadas', icon: 'check-circle2', colorClass: 'text-teal-400' },
   ];
 

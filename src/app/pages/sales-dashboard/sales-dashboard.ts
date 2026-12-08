@@ -1,9 +1,11 @@
-import { Component, inject, signal, computed, effect } from '@angular/core';
-import { CommonModule, DecimalPipe, DatePipe, Location } from '@angular/common';
+import { Component, PLATFORM_ID, inject, signal, computed, effect } from '@angular/core';
+import { CommonModule, DecimalPipe, DatePipe, Location, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { OrdersService } from '@core/services/orders.service';
+import { CashRegisterService } from '@core/services/cash-register.service';
+import type { VentasResumenResponse } from '@core/models/cash-register.model';
 import { SalesKpis } from './components/sales-kpis/sales-kpis';
 import { SalesBreakdown } from './components/sales-breakdown/sales-breakdown';
 import { SalesTransactions } from './components/sales-transactions/sales-transactions';
@@ -52,7 +54,8 @@ function addDaysYmd(ymd: string, deltaDays: number): string {
   imports: [
     CommonModule, 
     FormsModule, 
-    LucideAngularModule, 
+    LucideAngularModule,
+    RouterLink,
     SalesKpis,
     SalesBreakdown,
     SalesTransactions
@@ -61,8 +64,11 @@ function addDaysYmd(ymd: string, deltaDays: number): string {
 })
 export class SalesDashboard {
   private ordersService = inject(OrdersService);
+  private cashRegisterService = inject(CashRegisterService, { optional: true });
+  private platformId = inject(PLATFORM_ID);
   private router = inject(Router);
   private location = inject(Location);
+  readonly serverSummary = signal<VentasResumenResponse | null>(null);
   
   // State (default 'today' evita pedir todo el historial y truncar en .limit)
   selectedDateRange = signal<'today' | 'week' | 'month' | 'custom' | 'all'>('today');
@@ -84,9 +90,9 @@ export class SalesDashboard {
     return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && o.estado_pago === 'pagado');
   });
 
-  // Cuentas activas aún pendientes por cobrar
+  // Cuentas activas aún pendientes o parciales por cobrar
   pendingCollectionOrders = computed(() => {
-    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && o.estado_pago === 'pendiente');
+    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && (o.estado_pago === 'pendiente' || o.estado_pago === 'parcial'));
   });
 
   // Retrocompatibilidad interna: ingresos reales basados solo en órdenes cobradas
@@ -114,31 +120,71 @@ export class SalesDashboard {
     return [...orders].sort((a, b) => new Date(b.fecha_creacion).getTime() - new Date(a.fecha_creacion).getTime());
   });
   
-  // KPIs - Ingresos cobrados reales + Propina cobrada + Por cobrar
+  // KPIs - Ingresos cobrados reales + Propina cobrada + Por cobrar (respaldados por RPC si está disponible)
   totalRevenue = computed(() => {
-    return this.paidOrders().reduce((acc, order) => acc + Number(order.total || 0), 0);
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.total_ingresos_cobrados || 0);
+    return this.allOrders()
+      .filter(o => o.estado_pedido !== 'cancelado' && (o.estado_pago === 'pagado' || o.estado_pago === 'parcial'))
+      .reduce((acc, order) => {
+        const cobrado = order.estado_pago === 'parcial'
+          ? Number(order.total_pagado || 0) + Number(order.propina || 0)
+          : Number(order.total || 0);
+        return acc + cobrado;
+      }, 0);
   });
 
   totalTips = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.total_propinas || 0);
     return this.paidOrders().reduce((acc, order) => acc + Number(order.propina || 0), 0);
   });
 
+  totalDiscounts = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.total_descuentos || 0);
+    return this.allOrders()
+      .filter(o => o.estado_pedido !== 'cancelado')
+      .reduce((acc, order) => acc + Number(order.total_descuentos || 0), 0);
+  });
+
+  partialOrdersCount = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.ordenes_parciales || 0);
+    return this.allOrders().filter(o => o.estado_pedido !== 'cancelado' && o.estado_pago === 'parcial').length;
+  });
+
   pendingCollectionAmount = computed(() => {
-    return this.pendingCollectionOrders().reduce((acc, order) => acc + Number(order.total || 0), 0);
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.monto_por_cobrar || 0);
+    return this.pendingCollectionOrders().reduce((acc, order) => {
+      const neto = Math.max(0, Number(order.total || 0) - Number(order.propina || 0));
+      const pagado = Number(order.total_pagado || 0);
+      return acc + Math.max(0, neto - pagado);
+    }, 0);
   });
 
   pendingCollectionCount = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.ordenes_pendientes_cobro || 0);
     return this.pendingCollectionOrders().length;
   });
-  
+
   totalOrdersCount = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.ordenes_pagadas || 0);
     return this.paidOrders().length;
   });
-  
+
   averageTicket = computed(() => {
+    const srv = this.serverSummary();
+    if (srv) return Number(srv.kpis?.ticket_promedio || 0);
     const count = this.totalOrdersCount();
     return count > 0 ? this.totalRevenue() / count : 0;
   });
+
+  paymentMethodsBreakdown = computed(() => this.serverSummary()?.desglose_metodos_pago ?? []);
+  arqueosAuditSummary = computed(() => this.serverSummary()?.resumen_arqueos ?? null);
   
   // Breakdown - Solo órdenes cobradas reales
   serviceBreakdown = computed(() => {
@@ -212,6 +258,7 @@ export class SalesDashboard {
   private loadDataForRange(range: 'today' | 'week' | 'month' | 'custom' | 'all') {
     if (range === 'all') {
       this.ordersService.loadOrders();
+      void this.fetchServerSummary(null, null);
       return;
     }
 
@@ -245,6 +292,15 @@ export class SalesDashboard {
     }
 
     this.ordersService.loadOrders({ start: startStr, end: endStr });
+    void this.fetchServerSummary(startStr, endStr);
+  }
+
+  private async fetchServerSummary(fechaInicio: string | null, fechaFin: string | null) {
+    if (!isPlatformBrowser(this.platformId) || !this.cashRegisterService) return;
+    const res = await this.cashRegisterService.getSalesSummary({ fechaInicio, fechaFin });
+    if (!res.error && res.data) {
+      this.serverSummary.set(res.data);
+    }
   }
 }
 // Trigger rebuild for Angular compiler watch mode after kpis fix

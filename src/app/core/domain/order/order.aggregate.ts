@@ -525,12 +525,18 @@ export class OrderAggregate {
       .filter((item) => item.estado !== 'cancelado')
       .reduce((sum, item) => sum + Number(item.total || 0), 0);
 
+    const totalDescuentos = Math.min(
+      activeSubtotal,
+      Math.max(0, Number(snapshot.total_descuentos || 0))
+    );
+    const netoConsumo = Math.max(0, activeSubtotal - totalDescuentos);
     const propina = Number(snapshot.propina || 0);
-    const total = activeSubtotal + propina;
+    const total = netoConsumo + propina;
 
     return {
       ...snapshot,
       subtotal: Number(activeSubtotal.toFixed(2)),
+      total_descuentos: Number(totalDescuentos.toFixed(2)),
       propina: Number(propina.toFixed(2)),
       total: Number(total.toFixed(2)),
     };
