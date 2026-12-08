@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categorias": {
+            "cajas": {
+                  Row: {
+                    "activo": boolean,"codigo": string,"created_at": string,"id": number,"nombre": string,"sucursal_id": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"codigo": string,"created_at"?: string,"id"?: never,"nombre": string,"sucursal_id"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "activo"?: boolean,"codigo"?: string,"created_at"?: string,"id"?: never,"nombre"?: string,"sucursal_id"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"categorias": {
                   Row: {
                     "created_at": string | null,"descripcion": string | null,"id": number,"nombre": string,"orden": number | null,"updated_at": string | null,"visible": boolean | null
                   }
@@ -37,19 +51,85 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"categorias_movimiento_caja": {
+                  Row: {
+                    "activo": boolean,"created_at": string,"id": number,"nombre": string,"requiere_autorizacion_gerente": boolean,"sucursal_id": number,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"created_at"?: string,"id"?: never,"nombre": string,"requiere_autorizacion_gerente"?: boolean,"sucursal_id"?: number,"tipo": string
+                  }
+                  Update: {
+                    "activo"?: boolean,"created_at"?: string,"id"?: never,"nombre"?: string,"requiere_autorizacion_gerente"?: boolean,"sucursal_id"?: number,"tipo"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"clientes": {
                   Row: {
                     "created_at": string | null,"direccion": string | null,"email": string | null,"fecha_nacimiento": string | null,"id": number,"nombre": string | null,"puntos_disponibles": number,"referencias_habituales": string | null,"telefono": string | null,"telefono_normalizado": string | null,"updated_at": string,"usuario_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"updated_at"?: string,"usuario_id"?: string | null
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"telefono_normalizado"?: never,"updated_at"?: string,"usuario_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"updated_at"?: string,"usuario_id"?: string | null
+                    "created_at"?: string | null,"direccion"?: string | null,"email"?: string | null,"fecha_nacimiento"?: string | null,"id"?: never,"nombre"?: string | null,"puntos_disponibles"?: number,"referencias_habituales"?: string | null,"telefono"?: string | null,"telefono_normalizado"?: never,"updated_at"?: string,"usuario_id"?: string | null
                   }
                   Relationships: [
                     
+                  ]
+                },"cuentas_financieras": {
+                  Row: {
+                    "activo": boolean,"created_at": string,"id": number,"moneda": string,"nombre": string,"sucursal_id": number,"tipo_cuenta": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"created_at"?: string,"id"?: never,"moneda"?: string,"nombre": string,"sucursal_id"?: number,"tipo_cuenta": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "activo"?: boolean,"created_at"?: string,"id"?: never,"moneda"?: string,"nombre"?: string,"sucursal_id"?: number,"tipo_cuenta"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"descuentos_pedido": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"aplicado_por": string,"autorizado_por": string | null,"created_at": string,"estado": string,"etiqueta": string,"id": number,"monto": number,"motivo": string,"order_id": number,"porcentaje": number | null,"sucursal_id": number,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aplicado_por": string,"autorizado_por"?: string | null,"created_at"?: string,"estado"?: string,"etiqueta": string,"id"?: never,"monto": number,"motivo": string,"order_id": number,"porcentaje"?: number | null,"sucursal_id"?: number,"tipo": string
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"aplicado_por"?: string,"autorizado_por"?: string | null,"created_at"?: string,"estado"?: string,"etiqueta"?: string,"id"?: never,"monto"?: number,"motivo"?: string,"order_id"?: number,"porcentaje"?: number | null,"sucursal_id"?: number,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "descuentos_pedido_anulado_por_fkey"
+      columns: ["anulado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "descuentos_pedido_aplicado_por_fkey"
+      columns: ["aplicado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "descuentos_pedido_autorizado_por_fkey"
+      columns: ["autorizado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "descuentos_pedido_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"eventos_pedido": {
                   Row: {
@@ -79,17 +159,23 @@ isOneToOne: false
                   ]
                 },"metodos_pago": {
                   Row: {
-                    "created_at": string | null,"id": number,"nombre": string,"tipo": string,"updated_at": string | null
+                    "activo": boolean,"created_at": string | null,"cuenta_financiera_id": number | null,"disponible_menu_web": boolean,"disponible_pos": boolean,"id": number,"nombre": string,"sucursal_id": number,"tipo": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"id"?: never,"nombre": string,"tipo": string,"updated_at"?: string | null
+                    "activo"?: boolean,"created_at"?: string | null,"cuenta_financiera_id"?: number | null,"disponible_menu_web"?: boolean,"disponible_pos"?: boolean,"id"?: never,"nombre": string,"sucursal_id"?: number,"tipo": string,"updated_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"id"?: never,"nombre"?: string,"tipo"?: string,"updated_at"?: string | null
+                    "activo"?: boolean,"created_at"?: string | null,"cuenta_financiera_id"?: number | null,"disponible_menu_web"?: boolean,"disponible_pos"?: boolean,"id"?: never,"nombre"?: string,"sucursal_id"?: number,"tipo"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "metodos_pago_cuenta_financiera_id_fkey"
+      columns: ["cuenta_financiera_id"]
+isOneToOne: false
+      referencedRelation: "cuentas_financieras"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"modificador_categorias": {
                   Row: {
@@ -122,6 +208,50 @@ isOneToOne: false
       columns: ["categoria_id"]
 isOneToOne: false
       referencedRelation: "modificador_categorias"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"movimientos_caja": {
+                  Row: {
+                    "autorizado_por": string | null,"categoria_id": number,"created_at": string,"descripcion": string,"estado": string,"id": number,"monto": number,"registrado_por": string,"sucursal_id": number,"tipo": string,"turno_caja_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "autorizado_por"?: string | null,"categoria_id": number,"created_at"?: string,"descripcion": string,"estado"?: string,"id"?: never,"monto": number,"registrado_por": string,"sucursal_id"?: number,"tipo": string,"turno_caja_id": number
+                  }
+                  Update: {
+                    "autorizado_por"?: string | null,"categoria_id"?: number,"created_at"?: string,"descripcion"?: string,"estado"?: string,"id"?: never,"monto"?: number,"registrado_por"?: string,"sucursal_id"?: number,"tipo"?: string,"turno_caja_id"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "movimientos_caja_autorizado_por_fkey"
+      columns: ["autorizado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "movimientos_caja_categoria_id_fkey"
+      columns: ["categoria_id"]
+isOneToOne: false
+      referencedRelation: "categorias_movimiento_caja"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_caja_registrado_por_fkey"
+      columns: ["registrado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "movimientos_caja_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "turnos_caja"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_caja_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "v_mi_turno_caja_actual"
       referencedColumns: ["id"]
     }
                   ]
@@ -289,22 +419,40 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "accuracy": number | null,"client_request_id": string | null,"cliente_id": number | null,"direccion_entrega": string | null,"estado_pago": string,"estado_pedido": string,"fecha_cierre": string | null,"fecha_creacion": string | null,"fecha_operativa": string | null,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_cancelacion": string | null,"nota_general": string | null,"numero_mesa": string | null,"numero_orden": number | null,"propina": number | null,"referencias": string | null,"tipo_servicio_id": number | null,"total": number,"turno_id": number | null
+                    "accuracy": number | null,"aprobado_cancelacion_por": string | null,"cancelado_en": string | null,"cancelado_por": string | null,"cargo_servicio": number,"client_request_id": string | null,"cliente_id": number | null,"costo_envio": number,"creado_por": string | null,"direccion_entrega": string | null,"estado_pago": string,"estado_pedido": string,"fecha_cierre": string | null,"fecha_creacion": string | null,"fecha_operativa": string | null,"id": number,"latitude": number | null,"longitude": number | null,"metodo_pago_id": number | null,"motivo_cancelacion": string | null,"nota_general": string | null,"numero_mesa": string | null,"numero_orden": number | null,"propina": number | null,"referencias": string | null,"subtotal": number,"sucursal_id": number,"tipo_servicio_id": number | null,"total": number,"total_descuentos": number,"total_impuestos": number,"total_pagado": number,"turno_caja_id": number | null,"turno_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total": number,"turno_id"?: number | null
+                    "accuracy"?: number | null,"aprobado_cancelacion_por"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cargo_servicio"?: number,"client_request_id"?: string | null,"cliente_id"?: number | null,"costo_envio"?: number,"creado_por"?: string | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"subtotal"?: number,"sucursal_id"?: number,"tipo_servicio_id"?: number | null,"total": number,"total_descuentos"?: number,"total_impuestos"?: number,"total_pagado"?: number,"turno_caja_id"?: number | null,"turno_id"?: number | null
                   }
                   Update: {
-                    "accuracy"?: number | null,"client_request_id"?: string | null,"cliente_id"?: number | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"tipo_servicio_id"?: number | null,"total"?: number,"turno_id"?: number | null
+                    "accuracy"?: number | null,"aprobado_cancelacion_por"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cargo_servicio"?: number,"client_request_id"?: string | null,"cliente_id"?: number | null,"costo_envio"?: number,"creado_por"?: string | null,"direccion_entrega"?: string | null,"estado_pago"?: string,"estado_pedido"?: string,"fecha_cierre"?: string | null,"fecha_creacion"?: string | null,"fecha_operativa"?: never,"id"?: never,"latitude"?: number | null,"longitude"?: number | null,"metodo_pago_id"?: number | null,"motivo_cancelacion"?: string | null,"nota_general"?: string | null,"numero_mesa"?: string | null,"numero_orden"?: number | null,"propina"?: number | null,"referencias"?: string | null,"subtotal"?: number,"sucursal_id"?: number,"tipo_servicio_id"?: number | null,"total"?: number,"total_descuentos"?: number,"total_impuestos"?: number,"total_pagado"?: number,"turno_caja_id"?: number | null,"turno_id"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "orders_aprobado_cancelacion_por_fkey"
+      columns: ["aprobado_cancelacion_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "orders_cancelado_por_fkey"
+      columns: ["cancelado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
       foreignKeyName: "orders_cliente_id_fkey"
       columns: ["cliente_id"]
 isOneToOne: false
       referencedRelation: "clientes"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_creado_por_fkey"
+      columns: ["creado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
     },{
       foreignKeyName: "orders_metodo_pago_id_fkey"
       columns: ["metodo_pago_id"]
@@ -318,10 +466,72 @@ isOneToOne: false
       referencedRelation: "tipos_servicio"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "orders_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "turnos_caja"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "v_mi_turno_caja_actual"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "orders_turno_id_fkey"
       columns: ["turno_id"]
 isOneToOne: false
       referencedRelation: "turnos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pagos_pedido": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"cambio_entregado": number,"created_at": string,"estado": string,"id": number,"metodo_pago_id": number,"monto": number,"monto_recibido": number | null,"motivo_anulacion": string | null,"numero_comensal": number | null,"order_id": number,"propina": number,"referencia_externa": string | null,"registrado_por": string | null,"sucursal_id": number,"tipo_transaccion": string,"turno_caja_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"cambio_entregado"?: number,"created_at"?: string,"estado"?: string,"id"?: never,"metodo_pago_id": number,"monto": number,"monto_recibido"?: number | null,"motivo_anulacion"?: string | null,"numero_comensal"?: number | null,"order_id": number,"propina"?: number,"referencia_externa"?: string | null,"registrado_por"?: string | null,"sucursal_id"?: number,"tipo_transaccion"?: string,"turno_caja_id"?: number | null
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"cambio_entregado"?: number,"created_at"?: string,"estado"?: string,"id"?: never,"metodo_pago_id"?: number,"monto"?: number,"monto_recibido"?: number | null,"motivo_anulacion"?: string | null,"numero_comensal"?: number | null,"order_id"?: number,"propina"?: number,"referencia_externa"?: string | null,"registrado_por"?: string | null,"sucursal_id"?: number,"tipo_transaccion"?: string,"turno_caja_id"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pagos_pedido_anulado_por_fkey"
+      columns: ["anulado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "pagos_pedido_metodo_pago_id_fkey"
+      columns: ["metodo_pago_id"]
+isOneToOne: false
+      referencedRelation: "metodos_pago"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pagos_pedido_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pagos_pedido_registrado_por_fkey"
+      columns: ["registrado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "pagos_pedido_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "turnos_caja"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pagos_pedido_turno_caja_id_fkey"
+      columns: ["turno_caja_id"]
+isOneToOne: false
+      referencedRelation: "v_mi_turno_caja_actual"
       referencedColumns: ["id"]
     }
                   ]
@@ -427,14 +637,14 @@ isOneToOne: false
                   ]
                 },"registros_auditoria": {
                   Row: {
-                    "accion": string,"actor_usuario_id": string | null,"created_at": string,"datos_anteriores": Json | null,"datos_nuevos": Json | null,"id": number,"registro_id": string,"tabla": string
+                    "accion": string,"actor_usuario_id": string | null,"created_at": string,"datos_anteriores": Json | null,"datos_nuevos": Json | null,"id": number,"motivo": string | null,"registro_id": string,"rol_actor": string | null,"tabla": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accion": string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"registro_id": string,"tabla": string
+                    "accion": string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"motivo"?: string | null,"registro_id": string,"rol_actor"?: string | null,"tabla": string
                   }
                   Update: {
-                    "accion"?: string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"registro_id"?: string,"tabla"?: string
+                    "accion"?: string,"actor_usuario_id"?: string | null,"created_at"?: string,"datos_anteriores"?: Json | null,"datos_nuevos"?: Json | null,"id"?: number,"motivo"?: string | null,"registro_id"?: string,"rol_actor"?: string | null,"tabla"?: string
                   }
                   Relationships: [
                     {
@@ -493,41 +703,128 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"turnos_caja": {
+                  Row: {
+                    "abierto_en": string,"caja_id": number,"cerrado_en": string | null,"created_at": string,"desglose_denominaciones": NonNullable<Json>,"diferencia_efectivo": number | null,"efectivo_contado": number | null,"efectivo_esperado": number,"estado": string,"id": number,"monto_apertura": number,"observaciones_cierre": string | null,"sucursal_id": number,"tarjeta_contada": number | null,"total_egresos_manuales": number,"total_ingresos_manuales": number,"total_propinas": number,"total_reembolsos_efectivo": number,"total_ventas_efectivo": number,"total_ventas_tarjeta": number,"total_ventas_transferencia": number,"transferencia_contada": number | null,"turno_catalogo_id": number | null,"updated_at": string,"usuario_apertura_id": string,"usuario_cierre_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abierto_en"?: string,"caja_id": number,"cerrado_en"?: string | null,"created_at"?: string,"desglose_denominaciones"?: NonNullable<Json>,"diferencia_efectivo"?: number | null,"efectivo_contado"?: number | null,"efectivo_esperado"?: number,"estado"?: string,"id"?: never,"monto_apertura"?: number,"observaciones_cierre"?: string | null,"sucursal_id"?: number,"tarjeta_contada"?: number | null,"total_egresos_manuales"?: number,"total_ingresos_manuales"?: number,"total_propinas"?: number,"total_reembolsos_efectivo"?: number,"total_ventas_efectivo"?: number,"total_ventas_tarjeta"?: number,"total_ventas_transferencia"?: number,"transferencia_contada"?: number | null,"turno_catalogo_id"?: number | null,"updated_at"?: string,"usuario_apertura_id": string,"usuario_cierre_id"?: string | null
+                  }
+                  Update: {
+                    "abierto_en"?: string,"caja_id"?: number,"cerrado_en"?: string | null,"created_at"?: string,"desglose_denominaciones"?: NonNullable<Json>,"diferencia_efectivo"?: number | null,"efectivo_contado"?: number | null,"efectivo_esperado"?: number,"estado"?: string,"id"?: never,"monto_apertura"?: number,"observaciones_cierre"?: string | null,"sucursal_id"?: number,"tarjeta_contada"?: number | null,"total_egresos_manuales"?: number,"total_ingresos_manuales"?: number,"total_propinas"?: number,"total_reembolsos_efectivo"?: number,"total_ventas_efectivo"?: number,"total_ventas_tarjeta"?: number,"total_ventas_transferencia"?: number,"transferencia_contada"?: number | null,"turno_catalogo_id"?: number | null,"updated_at"?: string,"usuario_apertura_id"?: string,"usuario_cierre_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "turnos_caja_caja_id_fkey"
+      columns: ["caja_id"]
+isOneToOne: false
+      referencedRelation: "cajas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "turnos_caja_turno_catalogo_id_fkey"
+      columns: ["turno_catalogo_id"]
+isOneToOne: false
+      referencedRelation: "turnos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "turnos_caja_usuario_apertura_id_fkey"
+      columns: ["usuario_apertura_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "turnos_caja_usuario_cierre_id_fkey"
+      columns: ["usuario_cierre_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    }
+                  ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "v_mi_turno_caja_actual": {
+                  Row: {
+                    "abierto_en": string,"caja_codigo": string,"caja_id": number,"caja_nombre": string,"estado": string,"id": number,"monto_apertura": number,"movimientos_count": number | null,"pagos_count": number | null,"sucursal_id": number,"turno_catalogo_id": number | null,"turno_nombre": string | null,"usuario_apertura_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "turnos_caja_caja_id_fkey"
+      columns: ["caja_id"]
+isOneToOne: false
+      referencedRelation: "cajas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "turnos_caja_turno_catalogo_id_fkey"
+      columns: ["turno_catalogo_id"]
+isOneToOne: false
+      referencedRelation: "turnos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "turnos_caja_usuario_apertura_id_fkey"
+      columns: ["usuario_apertura_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    }
+                  ]
+                },"v_resumen_ventas_diarias": {
+                  Row: {
+                    "fecha_operativa": string | null,"ingreso_cobrado_real": number | null,"ingreso_neto_cobrado": number | null,"ordenes_canceladas": number | null,"ordenes_pagadas": number | null,"ordenes_parciales": number | null,"ordenes_pendientes_cobro": number | null,"ordenes_reembolsadas": number | null,"ordenes_totales": number | null,"subtotal_bruto": number | null,"sucursal_id": number,"tipo_servicio_id": number | null,"tipo_servicio_nombre": string | null,"total_descuentos": number | null,"total_propinas": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "orders_tipo_servicio_id_fkey"
+      columns: ["tipo_servicio_id"]
+isOneToOne: false
+      referencedRelation: "tipos_servicio"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
-            "accept_order_request":
+            "abrir_turno_caja_v1":
+{ Args: { "p_caja_id": number,"p_monto_apertura": number,"p_turno_catalogo_id"?: number }; Returns: Json
+                           },
+"accept_order_request":
 { Args: { "p_metodo_pago_id": number,"p_request_id": number,"p_turno_id"?: number }; Returns: Json
                            },
 "actualizar_estado_pago_masivo_v1":
-{ Args: { "p_estado_pago": string,"p_order_ids": number[] }; Returns: Json
+{ Args: { "p_estado_pago": string,"p_order_ids": (number)[] }; Returns: Json
                            },
 "actualizar_estado_pago_orden_v1":
-{ Args: { "p_estado_pago": string,"p_metodo_pago_id"?: number | null,"p_order_id": number,"p_propina"?: number | null }; Returns: Json
+{ Args: { "p_estado_pago": string,"p_metodo_pago_id"?: number,"p_order_id": number,"p_propina"?: number }; Returns: Json
                            },
 "actualizar_estado_pedido_masivo_v1":
-{ Args: { "p_estado_pedido": string,"p_order_ids": number[] }; Returns: Json
+{ Args: { "p_estado_pedido": string,"p_order_ids": (number)[] }; Returns: Json
                            },
 "actualizar_estado_pedido_v1":
 { Args: { "p_estado_pedido": string,"p_order_id": number }; Returns: Json
                            },
 "actualizar_mi_perfil_cliente_v1":
-{ Args: { "p_direccion"?: string | null,"p_fecha_nacimiento"?: string | null,"p_nombre": string,"p_referencias_habituales"?: string | null,"p_telefono"?: string | null }; Returns: Json
+{ Args: { "p_direccion"?: string,"p_fecha_nacimiento"?: string,"p_nombre": string,"p_referencias_habituales"?: string,"p_telefono"?: string }; Returns: Json
                            },
 "actualizar_mi_perfil_personal_v1":
-{ Args: { "p_nombre_completo": string,"p_telefono"?: string | null }; Returns: Json
+{ Args: { "p_nombre_completo": string,"p_telefono"?: string }; Returns: Json
                            },
 "admin_actualizar_producto_v1":
-{ Args: { "p_producto": Json,"p_producto_id": number,"p_variantes"?: Json | null }; Returns: Json
+{ Args: { "p_producto": Json,"p_producto_id": number,"p_variantes"?: Json }; Returns: Json
                            },
 "admin_crear_producto_v1":
-{ Args: { "p_producto": Json,"p_variantes"?: Json | null }; Returns: Json
+{ Args: { "p_producto": Json,"p_variantes"?: Json }; Returns: Json
+                           },
+"admin_existe_email_perfil_v1":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
+"admin_gestionar_personal_v1":
+{ Args: { "p_accion": string,"p_activo"?: boolean,"p_actor_id": string,"p_rol"?: string,"p_target_id": string }; Returns: Json
                            },
 "admin_guardar_modificador_v1":
-{ Args: { "p_modificador_id"?: number | null,"p_payload"?: Json }; Returns: Json
+{ Args: { "p_modificador_id"?: number,"p_payload"?: Json }; Returns: Json
                            },
 "admin_obtener_costos_catalogo_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -538,20 +835,62 @@ isOneToOne: false
 "ajustar_cantidad_item_orden_v1":
 { Args: { "p_item_id": number,"p_motivo"?: string,"p_nueva_cantidad": number,"p_order_id": number }; Returns: Json
                            },
+"anular_descuento_orden_v1":
+{ Args: { "p_descuento_id": number,"p_motivo": string,"p_pin"?: string,"p_supervisor_id"?: string }; Returns: Json
+                           },
+"anular_pago_pedido_v1":
+{ Args: { "p_motivo": string,"p_pago_id": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_turno_caja_id"?: number }; Returns: Json
+                           },
+"aplicar_descuento_orden_v1":
+{ Args: { "p_etiqueta": string,"p_motivo": string,"p_order_id": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_tipo": string,"p_valor"?: number }; Returns: Json
+                           },
 "cancelar_item_orden_v1":
 { Args: { "p_item_id": number,"p_motivo"?: string,"p_order_id": number }; Returns: Json
                            },
+"cancelar_orden_auditada_v1":
+{ Args: { "p_motivo": string,"p_order_id": number,"p_pin"?: string,"p_reembolsar_efectivo"?: boolean,"p_supervisor_id"?: string,"p_turno_caja_id"?: number }; Returns: Json
+                           },
 "cancelar_orden_v1":
-{ Args: { "p_motivo_cancelacion"?: string | null,"p_nota_general"?: string | null,"p_order_id": number }; Returns: Json
+{ Args: { "p_motivo_cancelacion"?: string,"p_nota_general"?: string,"p_order_id": number }; Returns: Json
+                           },
+"cerrar_turno_caja_v1":
+{ Args: { "p_desglose"?: Json,"p_efectivo_contado": number,"p_observaciones"?: string,"p_tarjeta_contada"?: number,"p_transferencia_contada"?: number,"p_turno_caja_id": number }; Returns: Json
+                           },
+"cobrar_ordenes_masivo_v1":
+{ Args: { "p_order_ids": (number)[],"p_turno_caja_id"?: number }; Returns: Json
                            },
 "completar_primer_cambio_clave_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"configurar_pin_supervisor_v1":
+{ Args: { "p_pin": string,"p_target_usuario_id"?: string }; Returns: Json
+                           },
 "create_public_order_request_v1":
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
                            },
+"estado_mi_pin_supervisor_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"gestionar_caja_v1":
+{ Args: { "p_accion": string,"p_activo"?: boolean,"p_caja_id"?: number,"p_codigo"?: string,"p_nombre"?: string }; Returns: Json
+                           },
 "get_next_order_number":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"listar_supervisores_autorizadores_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_arqueos_caja_v1":
+{ Args: { "p_fecha_fin"?: string,"p_fecha_inicio"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"obtener_detalle_financiero_orden_v1":
+{ Args: { "p_order_id": number }; Returns: Json
+                           },
+"obtener_mi_turno_caja_actual_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_resumen_ventas_v1":
+{ Args: { "p_fecha_fin"?: string,"p_fecha_inicio"?: string }; Returns: Json
                            },
 "orders_create_v1":
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_items": Json,"p_metodo_pago_id": number,"p_propina": number,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
@@ -559,7 +898,16 @@ isOneToOne: false
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_direccion_entrega": string,"p_items": Json,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_propina": number,"p_referencias": string,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
                            },
 "rechazar_solicitud_pedido_v1":
-{ Args: { "p_motivo_rechazo"?: string | null,"p_request_id": number }; Returns: Json
+{ Args: { "p_motivo_rechazo"?: string,"p_request_id": number }; Returns: Json
+                           },
+"registrar_movimiento_caja_v1":
+{ Args: { "p_categoria_id": number,"p_descripcion": string,"p_monto": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_turno_caja_id": number }; Returns: Json
+                           },
+"registrar_pago_orden_v1":
+{ Args: { "p_order_id": number,"p_pagos": Json,"p_turno_caja_id"?: number }; Returns: Json
+                           },
+"revocar_sesiones_usuario_v1":
+{ Args: { "p_usuario_id": string }; Returns: Json
                            }
           }
           Enums: {
