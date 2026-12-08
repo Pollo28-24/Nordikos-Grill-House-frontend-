@@ -14,6 +14,7 @@ import {
   XCircle,
   AlertTriangle,
   X,
+  CreditCard,
 } from 'lucide-angular';
 
 import { OrdersService } from './orders.service';
@@ -320,6 +321,7 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
             XCircle,
             AlertTriangle,
             X,
+            CreditCard,
           }),
         ],
         providers: [
