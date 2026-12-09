@@ -165,4 +165,71 @@ describe('Modales Fase 2: PaymentCheckoutModal & SupervisorPinModal', () => {
       motivo: 'Cortesía autorizada por demora',
     });
   });
+
+  it('PaymentCheckoutModal indica con claridad al rol operativo cuando CAJA-01 está ocupada por otra persona', async () => {
+    const cashMock = {
+      activeShift: signal(null),
+      openShifts: signal([]),
+      registers: signal([
+        {
+          id: 1,
+          codigo: 'CAJA-01',
+          nombre: 'Caja Principal Salón',
+          activo: true,
+          turno_abierto_id: 99,
+          usuario_abierto_id: 'admin-1',
+          usuario_abierto_nombre: 'Administrador',
+        },
+      ]),
+      defaultChargeShiftId: () => null,
+      refreshActiveState: jasmine.createSpy('refreshActiveState').and.resolveTo(true),
+    };
+
+    const ordersMock = {
+      getPaymentMethods: jasmine.createSpy('getPaymentMethods').and.resolveTo({
+        data: [{ id: 4, nombre: 'Efectivo', tipo: 'manual' }],
+        error: null,
+      }),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [
+        PaymentCheckoutModal,
+        LucideAngularModule.pick({
+          CreditCard,
+          X,
+          AlertTriangle,
+          Banknote,
+          Layers,
+          Split,
+          Smartphone,
+          Plus,
+          Trash2,
+          AlertCircle,
+          Loader2,
+          CheckCircle,
+        }),
+      ],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: CashRegisterService, useValue: cashMock },
+        { provide: OrdersService, useValue: ordersMock },
+        { provide: AuthService, useValue: { profile: signal({ rol: 'mesero' }) } },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PaymentCheckoutModal);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('orderId', 11);
+    fixture.componentRef.setInput('subtotal', 200);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const comp = fixture.componentInstance;
+    expect(comp.needsShiftToCharge()).toBeTrue();
+    expect(comp.hasOtherOccupiedRegister()).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('CAJA-01');
+    expect(fixture.nativeElement.textContent).toContain('propio turno abierto');
+  });
 });

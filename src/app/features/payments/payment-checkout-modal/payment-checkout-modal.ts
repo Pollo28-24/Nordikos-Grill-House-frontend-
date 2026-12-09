@@ -131,10 +131,19 @@ interface SplitGuestDraft {
                 <div class="flex items-start gap-2.5">
                   <lucide-icon name="alert-triangle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
                   <div>
-                    <p class="font-bold text-red-200">Turno de caja requerido para cobrar</p>
-                    <p class="text-red-200/80 mt-0.5">
-                      Todo cobro (Efectivo, Tarjeta o Transferencia) debe asociarse a un turno de caja
-                      abierto.
+                    <p class="font-bold text-red-200">Necesitas una caja abierta para cobrar</p>
+                    <p class="text-red-200/85 mt-0.5 leading-relaxed">
+                      Todo cobro (Efectivo, Tarjeta o Transferencia) se registra dentro de un turno de caja abierto.
+                      @if (!isSupervisor() && hasOtherOccupiedRegister()) {
+                        <span class="block mt-1">
+                          Con tu rol operativo necesitas tu <strong>propio turno abierto</strong>. Si
+                          <code class="text-[#FFB300]">CAJA-01</code> ya está ocupada por otra persona, pide a Gerencia o Administración crearte otra caja en <em>Caja → Cajas Operativas</em>.
+                        </span>
+                      } @else if (!isSupervisor()) {
+                        <span class="block mt-1">
+                          Abre tu turno en <strong>Caja</strong> antes de registrar este cobro.
+                        </span>
+                      }
                     </p>
                   </div>
                 </div>
@@ -143,7 +152,7 @@ interface SplitGuestDraft {
                   (click)="goToCashRegister()"
                   class="h-10 px-4 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider shrink-0 cursor-pointer"
                 >
-                  Abrir Caja
+                  Ir a Abrir Caja
                 </button>
               </div>
             } @else if (showShiftSelector()) {
@@ -653,6 +662,14 @@ export class PaymentCheckoutModal {
 
   readonly openShifts = this.cashRegisterService.openShifts;
   readonly activeShift = this.cashRegisterService.activeShift;
+
+  readonly hasOtherOccupiedRegister = computed(() => {
+    const regs =
+      typeof this.cashRegisterService.registers === 'function'
+        ? this.cashRegisterService.registers()
+        : [];
+    return !this.activeShift() && regs.some((r) => Boolean(r.turno_abierto_id));
+  });
 
   readonly isSupervisor = computed(() => {
     const rol = this.authService.profile()?.rol;

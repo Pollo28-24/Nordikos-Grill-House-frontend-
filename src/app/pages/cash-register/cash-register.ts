@@ -43,7 +43,7 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
               Caja, Movimientos y Arqueo Ciego
             </h1>
             <p class="text-xs sm:text-sm text-zinc-400">
-              Control operativo de turnos de caja, flujos de efectivo y corte ciego por cierre.
+              Abre el turno declarando el efectivo real del cajón, registra entradas o salidas de dinero y cuenta los billetes al cerrar.
             </p>
           </div>
         </div>
@@ -57,7 +57,7 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
           } @else {
             <span class="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-2">
               <lucide-icon name="alert-circle" class="w-4 h-4" />
-              Sin turno abierto en esta sesión
+              Tu caja está cerrada — ábrela para cobrar
             </span>
           }
 
@@ -189,8 +189,8 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
             <section class="lg:col-span-2 bg-[#181818] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
               <div>
                 <h2 class="text-lg font-black text-white">Abrir Turno de Caja</h2>
-                <p class="text-xs text-zinc-400 mt-0.5">
-                  Selecciona una caja operativa libre y declara tu fondo inicial para comenzar a cobrar órdenes.
+                <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                  <strong>Paso 1:</strong> Elige una caja libre. <strong>Paso 2:</strong> Escribe cuánto efectivo físico hay en el cajón (o toca <strong>$0 (Vacía)</strong>). Por seguridad, el monto inicial queda sellado al abrir.
                 </p>
               </div>
 
@@ -241,18 +241,22 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                     type="number"
                     min="0"
                     step="10"
+                    placeholder="Ej. 0 o 500"
                     [ngModel]="openingAmount()"
-                    (ngModelChange)="openingAmount.set(+$event || 0)"
-                    class="w-full bg-[#121212] border border-white/15 rounded-xl px-4 py-3 text-lg font-black font-mono text-[#FFB300] focus:outline-none focus:border-[#FFB300]"
+                    (ngModelChange)="onOpeningAmountChange($event)"
+                    class="w-full bg-[#121212] border border-white/15 rounded-xl px-4 py-3 text-lg font-black font-mono text-[#FFB300] placeholder:text-zinc-600 placeholder:text-sm placeholder:font-sans focus:outline-none focus:border-[#FFB300]"
                   />
                   <div class="flex flex-wrap gap-1.5 mt-2">
                     @for (preset of [0, 500, 1000, 1500, 2000]; track preset) {
                       <button
                         type="button"
                         (click)="openingAmount.set(preset)"
-                        class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono font-bold text-zinc-300 cursor-pointer"
+                        class="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer"
+                        [class]="openingAmount() === preset
+                          ? 'bg-[#FFB300]/20 border-[#FFB300] text-[#FFB300]'
+                          : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300'"
                       >
-                        \${{ preset }}
+                        {{ preset === 0 ? '$0 (Vacía)' : ('$' + preset) }}
                       </button>
                     }
                   </div>
@@ -275,11 +279,23 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                 </div>
               </div>
 
-              <div class="pt-2 flex justify-end">
+              <div class="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/25 text-xs text-amber-100/90 flex items-start gap-2.5 leading-relaxed">
+                <lucide-icon name="info" class="w-4 h-4 text-[#FFB300] shrink-0 mt-0.5" />
+                <div>
+                  <p class="font-bold text-white">¿Se puede corregir este monto después?</p>
+                  <p class="text-zinc-300 mt-0.5">
+                    El monto inicial queda sellado contra alteraciones. Si luego metes más cambio, usa
+                    <strong class="text-white">Movimientos de Efectivo → Ingreso de cambio</strong> (sin PIN).
+                    Si te equivocaste y pusiste de más antes de cobrar órdenes, cierra la caja de inmediato declarando el efectivo real con una nota y vuelve a abrirla.
+                  </p>
+                </div>
+              </div>
+
+              <div class="pt-1 flex justify-end">
                 <button
                   type="button"
                   (click)="handleOpenShift()"
-                  [disabled]="submitting() || !selectedCajaId()"
+                  [disabled]="submitting() || !selectedCajaId() || !isOpeningAmountValid()"
                   class="h-12 px-6 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
                   @if (submitting()) {
@@ -287,41 +303,65 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                     <span>Abriendo turno...</span>
                   } @else {
                     <lucide-icon name="check-circle" class="w-4 h-4" />
-                    <span>Abrir Turno de Caja</span>
+                    <span>
+                      {{ isOpeningAmountValid()
+                        ? ('Abrir Turno con $' + (openingAmount()! | number: '1.2-2'))
+                        : 'Elige o escribe el monto inicial' }}
+                    </span>
                   }
                 </button>
               </div>
             </section>
 
-            <!-- Turnos abiertos actualmente (para visibilidad de gerentes) -->
-            <aside class="bg-[#181818] border border-white/10 rounded-2xl p-5 space-y-4">
-              <h3 class="text-xs font-black uppercase tracking-wider text-zinc-400 flex items-center gap-2">
-                <lucide-icon name="users" class="w-4 h-4 text-[#FFB300]" />
-                Cajas Abiertas Ahora
-              </h3>
+            <!-- Turnos abiertos actualmente + Guía rápida -->
+            <div class="space-y-4">
+              <aside class="bg-[#181818] border border-white/10 rounded-2xl p-5 space-y-4">
+                <h3 class="text-xs font-black uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                  <lucide-icon name="users" class="w-4 h-4 text-[#FFB300]" />
+                  Cajas Abiertas Ahora
+                </h3>
 
-              @if (openShifts().length === 0) {
-                <p class="text-xs text-zinc-500 py-4 text-center">
-                  No hay ningún turno abierto en este momento.
-                </p>
-              } @else {
-                <div class="space-y-2.5">
-                  @for (s of openShifts(); track s.id) {
-                    <div class="bg-[#121212] border border-white/10 rounded-xl p-3 text-xs space-y-1">
-                      <div class="flex items-center justify-between">
-                        <span class="font-black text-white">{{ s.caja_codigo }}</span>
-                        <span class="text-emerald-400 font-bold">Abierta</span>
+                @if (openShifts().length === 0) {
+                  <p class="text-xs text-zinc-500 py-4 text-center">
+                    No hay ningún turno abierto en este momento.
+                  </p>
+                } @else {
+                  <div class="space-y-2.5">
+                    @for (s of openShifts(); track s.id) {
+                      <div class="bg-[#121212] border border-white/10 rounded-xl p-3 text-xs space-y-1">
+                        <div class="flex items-center justify-between">
+                          <span class="font-black text-white">{{ s.caja_codigo }}</span>
+                          <span class="text-emerald-400 font-bold">Abierta</span>
+                        </div>
+                        <p class="text-zinc-400">Responsable: {{ s.usuario_apertura_nombre }}</p>
+                        <p class="text-zinc-500 font-mono">
+                          Fondo: \${{ s.monto_apertura | number: '1.2-2' }} ·
+                          {{ s.abierto_en | date: 'short' }}
+                        </p>
                       </div>
-                      <p class="text-zinc-400">Responsable: {{ s.usuario_apertura_nombre }}</p>
-                      <p class="text-zinc-500 font-mono">
-                        Fondo: \${{ s.monto_apertura | number: '1.2-2' }} ·
-                        {{ s.abierto_en | date: 'short' }}
-                      </p>
-                    </div>
-                  }
-                </div>
-              }
-            </aside>
+                    }
+                  </div>
+                }
+              </aside>
+
+              <aside class="bg-[#181818] border border-white/10 rounded-2xl p-5 space-y-2.5 text-xs">
+                <h3 class="font-black uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                  <lucide-icon name="help-circle" class="w-4 h-4 text-[#FFB300]" />
+                  ¿Cómo funciona?
+                </h3>
+                <ul class="space-y-2 text-zinc-400 leading-relaxed list-disc pl-4">
+                  <li>
+                    <strong class="text-zinc-200">Cajero / Mesero:</strong> quien cobra con su cuenta necesita su propia caja abierta. Si <code class="text-[#FFB300]">CAJA-01</code> está ocupada, Gerencia puede crear otra en <em>Cajas Operativas</em>.
+                  </li>
+                  <li>
+                    <strong class="text-zinc-200">Admin / Gerente:</strong> pueden cobrar sobre la única caja abierta del turno aunque la haya abierto un cajero.
+                  </li>
+                  <li>
+                    <strong class="text-zinc-200">PIN POS:</strong> se configura en <em>Mi Perfil → Seguridad</em> (solo Admin/Gerente) para aprobar cortesías, anulaciones o retiros sensibles.
+                  </li>
+                </ul>
+              </aside>
+            </div>
           </div>
         } @else {
           <!-- TURNO ACTIVO: MOVIMIENTOS + CORTE CIEGO -->
@@ -348,7 +388,7 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
 
             <div class="flex flex-wrap gap-3 text-xs">
               <div class="bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
-                <span class="text-zinc-500 block">Fondo Inicial</span>
+                <span class="text-zinc-500 block">Fondo Inicial (Sellado)</span>
                 <span class="text-sm font-black font-mono text-white">
                   \${{ turno.monto_apertura | number: '1.2-2' }}
                 </span>
@@ -360,8 +400,8 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                 </span>
               </div>
               <div class="bg-[#121212] border border-amber-500/20 rounded-xl px-4 py-2.5 flex items-center gap-2">
-                <lucide-icon name="eye-off" class="w-4 h-4 text-amber-400" />
-                <span class="text-amber-200 font-semibold">Modo Arqueo Ciego Activo</span>
+                <lucide-icon name="eye-off" class="w-4 h-4 text-amber-400 shrink-0" />
+                <span class="text-amber-200 font-semibold">Conteo Ciego: el esperado se muestra al cerrar</span>
               </div>
             </div>
           </section>
@@ -374,8 +414,8 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                   <lucide-icon name="arrow-up-right" class="w-4 h-4 text-[#FFB300]" />
                   Movimientos de Efectivo
                 </h2>
-                <p class="text-xs text-zinc-400 mt-0.5">
-                  Registra ingresos de cambio o retiros/pagos a proveedores. Los egresos sensibles piden PIN gerencial.
+                <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                  Usa <strong>Ingreso de cambio</strong> para sumar efectivo sin pedir PIN. Los retiros o pagos marcados con <strong>(PIN Gerente)</strong> los autoriza Gerencia/Admin.
                 </p>
               </div>
 
@@ -422,7 +462,7 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                     maxlength="200"
                     [ngModel]="movementDescription()"
                     (ngModelChange)="movementDescription.set($event)"
-                    placeholder="Ej. Pago de hielo / retiro parcial a bóveda"
+                    placeholder="Ej. Metí cambio adicional / hielo / retiro a caja fuerte"
                     class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#FFB300]"
                   />
                 </div>
@@ -473,10 +513,10 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                 <div>
                   <h2 class="text-base font-black text-white flex items-center gap-2">
                     <lucide-icon name="coins" class="w-4 h-4 text-[#FFB300]" />
-                    Conteo Físico de Caja (Arqueo Ciego)
+                    Conteo Físico de Caja (Cierre de Turno)
                   </h2>
-                  <p class="text-xs text-zinc-400 mt-0.5">
-                    Cuenta billetes y monedas por denominación antes de sellar el cierre del turno.
+                  <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                    Al terminar tu turno, cuenta el efectivo real en el cajón. Si te equivocaste al abrir y no cobraste nada, ciérralo declarando el efectivo real con una nota y vuelve a abrirlo.
                   </p>
                 </div>
 
@@ -484,10 +524,10 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                   <input
                     type="checkbox"
                     [ngModel]="manualCountMode()"
-                    (ngModelChange)="manualCountMode.set($event)"
+                    (ngModelChange)="onManualModeChange($event)"
                     class="w-4 h-4 accent-[#FFB300]"
                   />
-                  <span>Captura directa de total</span>
+                  <span>Escribir total directo sin contar billetes</span>
                 </label>
               </div>
 
@@ -520,7 +560,7 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                     min="0"
                     step="0.5"
                     [ngModel]="manualCashTotal()"
-                    (ngModelChange)="manualCashTotal.set(+$event || 0)"
+                    (ngModelChange)="onManualCashTotalChange($event)"
                     class="w-full bg-[#121212] border border-white/15 rounded-xl px-4 py-3 text-xl font-black font-mono text-[#FFB300] focus:outline-none focus:border-[#FFB300]"
                   />
                 </div>
@@ -566,35 +606,73 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
                   maxlength="400"
                   [ngModel]="closingNotes()"
                   (ngModelChange)="closingNotes.set($event)"
-                  placeholder="Comentarios del relevo, billetes deteriorados o aclaraciones..."
+                  placeholder="Ej. Sin novedades / error al capturar fondo inicial / billetes dañados..."
                   class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-[#FFB300] resize-none"
                 ></textarea>
               </div>
 
-              <div class="bg-[#121212] border border-[#FFB300]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <span class="text-xs text-zinc-400 uppercase tracking-wider block">
-                    Total Efectivo Declarado
-                  </span>
-                  <span class="text-2xl font-black font-mono text-[#FFB300]">
-                    \${{ effectiveCountedCash() | number: '1.2-2' }}
-                  </span>
+              @if (confirmZeroClose()) {
+                <div class="bg-amber-500/10 border border-amber-500/35 rounded-xl p-4 space-y-3">
+                  <div class="flex items-start gap-2.5 text-xs text-amber-100 leading-relaxed">
+                    <lucide-icon name="alert-triangle" class="w-4 h-4 text-[#FFB300] shrink-0 mt-0.5" />
+                    <div>
+                      <p class="font-black text-white">¿Confirmas cerrar el turno declarando $0.00 en efectivo?</p>
+                      <p class="text-zinc-300 mt-0.5">
+                        Si olvidaste contar billetes y monedas arriba, toca <strong>Seguir contando</strong> antes de sellar el corte.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      (click)="confirmZeroClose.set(false)"
+                      [disabled]="submitting()"
+                      class="h-10 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 cursor-pointer"
+                    >
+                      Seguir contando
+                    </button>
+                    <button
+                      type="button"
+                      (click)="handleCloseShiftBlind()"
+                      [disabled]="submitting()"
+                      class="h-10 px-5 rounded-xl bg-red-500 hover:bg-red-600 disabled:bg-zinc-800 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                    >
+                      @if (submitting()) {
+                        <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
+                        <span>Cerrando turno...</span>
+                      } @else {
+                        <lucide-icon name="lock" class="w-4 h-4" />
+                        <span>Sí, cerrar en $0.00</span>
+                      }
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  (click)="handleCloseShiftBlind()"
-                  [disabled]="submitting() || effectiveCountedCash() < 0"
-                  class="h-12 px-6 rounded-xl bg-red-500 hover:bg-red-600 disabled:bg-zinc-800 text-white font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  @if (submitting()) {
-                    <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
-                    <span>Cerrando turno...</span>
-                  } @else {
-                    <lucide-icon name="lock" class="w-4 h-4" />
-                    <span>Cerrar Turno y Emitir Corte</span>
-                  }
-                </button>
-              </div>
+              } @else {
+                <div class="bg-[#121212] border border-[#FFB300]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <span class="text-xs text-zinc-400 uppercase tracking-wider block">
+                      Total Efectivo Declarado
+                    </span>
+                    <span class="text-2xl font-black font-mono text-[#FFB300]">
+                      \${{ effectiveCountedCash() | number: '1.2-2' }}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="requestCloseShiftBlind()"
+                    [disabled]="submitting() || effectiveCountedCash() < 0"
+                    class="h-12 px-6 rounded-xl bg-red-500 hover:bg-red-600 disabled:bg-zinc-800 text-white font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    @if (submitting()) {
+                      <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
+                      <span>Cerrando turno...</span>
+                    } @else {
+                      <lucide-icon name="lock" class="w-4 h-4" />
+                      <span>Cerrar Turno y Emitir Corte</span>
+                    }
+                  </button>
+                </div>
+              }
             </section>
           </div>
         }
@@ -700,9 +778,8 @@ type CashRegisterTab = 'operacion' | 'historial' | 'cajas';
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <section class="bg-[#181818] border border-white/10 rounded-2xl p-5 space-y-4">
             <h2 class="text-base font-black text-white">Nueva Caja Operativa</h2>
-            <p class="text-xs text-zinc-400">
-              Agrega cajas adicionales (p. ej. <code class="text-[#FFB300]">BARRA-01</code> o
-              <code class="text-[#FFB300]">EXPRESS-02</code>) para operar en paralelo.
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Por defecto cuentas con <code class="text-[#FFB300]">CAJA-01</code>. Crea cajas adicionales (ej. <code class="text-[#FFB300]">BARRA-01</code> o <code class="text-[#FFB300]">CAJA-02</code>) solo si dos personas cobrarán al mismo tiempo en cajones distintos.
             </p>
 
             <div class="space-y-3">
@@ -810,9 +887,9 @@ export class CashRegisterPage implements OnInit {
   readonly submitting = signal(false);
   readonly lastClosedCorte = signal<ArqueoCajaCorte | null>(null);
 
-  // Apertura
+  // Apertura (inicia vacío/null para evitar aperturas accidentales con un monto prellenado)
   readonly selectedCajaId = signal<number | null>(null);
-  readonly openingAmount = signal<number>(500);
+  readonly openingAmount = signal<number | null>(null);
   readonly selectedTurnoCatalogoId = signal<number | null>(null);
 
   // Movimientos
@@ -829,6 +906,7 @@ export class CashRegisterPage implements OnInit {
   readonly countedCard = signal<number | null>(null);
   readonly countedTransfer = signal<number | null>(null);
   readonly closingNotes = signal<string>('');
+  readonly confirmZeroClose = signal(false);
 
   // Gestión de cajas
   readonly newCajaCodigo = signal('');
@@ -841,6 +919,11 @@ export class CashRegisterPage implements OnInit {
   readonly movementCategories = this.cashRegisterService.movementCategories;
   readonly activeMovements = this.cashRegisterService.activeMovements;
   readonly loading = this.cashRegisterService.loading;
+
+  readonly isOpeningAmountValid = computed(() => {
+    const amount = this.openingAmount();
+    return amount !== null && Number.isFinite(amount) && amount >= 0;
+  });
 
   readonly isSupervisor = computed(() => {
     const rol = this.authService.profile()?.rol;
@@ -891,27 +974,55 @@ export class CashRegisterPage implements OnInit {
     }
   }
 
+  onOpeningAmountChange(rawValue: unknown): void {
+    if (rawValue === '' || rawValue === null || rawValue === undefined) {
+      this.openingAmount.set(null);
+      return;
+    }
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      this.openingAmount.set(null);
+      return;
+    }
+    this.openingAmount.set(Math.round((parsed + Number.EPSILON) * 100) / 100);
+  }
+
   denKey(valor: number): string {
     return String(valor);
   }
 
   setDenominationCount(valor: number, count: number): void {
     const cleanQty = Math.max(0, Math.floor(Number(count || 0)));
+    this.confirmZeroClose.set(false);
     this.denominationCounts.update((prev) => ({
       ...prev,
       [this.denKey(valor)]: cleanQty,
     }));
   }
 
+  onManualModeChange(enabled: boolean): void {
+    this.confirmZeroClose.set(false);
+    this.manualCountMode.set(enabled);
+  }
+
+  onManualCashTotalChange(rawValue: unknown): void {
+    this.confirmZeroClose.set(false);
+    this.manualCashTotal.set(Math.max(0, Number(rawValue || 0)));
+  }
+
   async handleOpenShift(): Promise<void> {
     const cajaId = this.selectedCajaId();
-    if (!cajaId) return;
+    const montoApertura = this.openingAmount();
+    if (!cajaId || montoApertura === null || !Number.isFinite(montoApertura) || montoApertura < 0) {
+      this.toastService.show('Elige un monto inicial (puede ser $0) antes de abrir.', 'warning');
+      return;
+    }
 
     this.submitting.set(true);
     try {
       const res = await this.cashRegisterService.openShift({
         cajaId,
-        montoApertura: Math.max(0, Number(this.openingAmount() || 0)),
+        montoApertura: Math.round((montoApertura + Number.EPSILON) * 100) / 100,
         turnoCatalogoId: this.selectedTurnoCatalogoId(),
       });
 
@@ -920,6 +1031,7 @@ export class CashRegisterPage implements OnInit {
         return;
       }
 
+      this.openingAmount.set(null);
       this.lastClosedCorte.set(null);
       this.toastService.show('Turno de caja abierto correctamente.', 'success');
     } finally {
@@ -983,10 +1095,20 @@ export class CashRegisterPage implements OnInit {
     }
   }
 
+  requestCloseShiftBlind(): void {
+    if (this.submitting()) return;
+    if (this.effectiveCountedCash() === 0 && !this.confirmZeroClose()) {
+      this.confirmZeroClose.set(true);
+      return;
+    }
+    void this.handleCloseShiftBlind();
+  }
+
   async handleCloseShiftBlind(): Promise<void> {
     const turno = this.activeShift();
     if (!turno) return;
 
+    this.confirmZeroClose.set(false);
     this.submitting.set(true);
     try {
       const res = await this.cashRegisterService.closeShiftBlind({
