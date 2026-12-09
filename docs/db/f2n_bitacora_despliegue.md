@@ -1,8 +1,9 @@
 # Bitácora de Implementación y Despliegue — Fase 2: Cajas, Arqueo Ciego, Split Bill y Antifraude
 
-**Rama de trabajo:** `feat/f2-cajas-arqueo-split-bill` (creada desde `main` @ `7573230`)  
+**Rama de implementación:** `feat/f2-cajas-arqueo-split-bill` → **PR `#16` mergeado a `main`** (`9e2dfaa`, base previa `7573230`)  
 **Proyecto Supabase:** `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`)  
-**Fecha de corte:** 2026-12-08  
+**Producción Vercel:** `dpl_9xP6pUMizrVcpRyxC1j6pAgWMJwY` (**`READY`** en `https://nordikos-grill-house-frontend.vercel.app`)  
+**Fecha de cierre en producción:** 2026-12-09  
 
 ---
 
@@ -39,6 +40,8 @@
 ### Respaldos Remotos Pre-Fase 2 (no versionados en Git)
 - `backups/20261208_pre_f2_schema.sql` (242,080 bytes — código 0)
 - `backups/20261208_pre_f2_data.sql` (988,829 bytes — código 0)
+- `backups/20261209_pre_f2_schema.sql` (242,080 bytes — respaldo fresco inmediatamente anterior a `db push`, código 0)
+- `backups/20261209_pre_f2_data.sql` (1,030,868 bytes — respaldo fresco con `1,319` órdenes hasta `2026-12-09 04:55:06Z`, código 0)
 
 ---
 
@@ -54,9 +57,27 @@
 
 ---
 
-## 4. Pasos de Promoción Remota (Pendientes tras PR)
+## 4. Promoción y Verificación en Producción (Completadas 2026-12-09)
 
-1. Abrir Pull Request desde `feat/f2-cajas-arqueo-split-bill` hacia `main` y revisar Preview de Vercel.
-2. En el proyecto vinculado `dbltmjhhukhjrhyvurlo`: ejecutar `npx supabase db push --remote` para aplicar las migraciones `F2N-M1`, `F2N-M2` y `F2N-M3` en producción (respaldado previamente en `backups/20261208_pre_f2_*`).
-3. Ejecutar validación de seguridad Supabase Advisors (`0001/0006/0008/0011` en 0 issues).
-4. Mergear PR a `main` y confirmar que el primer `admin`/`gerente` configure su **PIN POS** desde `/mi-perfil` → **Seguridad** y abra `CAJA-01` desde `/cash-register`.
+1. **GitHub PR `#16` + Preview Vercel**:
+   - Rama `feat/f2-cajas-arqueo-split-bill` subida y validada en Preview (`dpl_3As2rDvUpgvbC9ZfCwqdBGD25vfE` → `READY`).
+   - PR `#16` mergeado a `main` (`9e2dfaad33def5b568dc07583e59087a1c4f04e8`).
+2. **Supabase Producción (`dbltmjhhukhjrhyvurlo`)**:
+   - `npx supabase db push --remote --dry-run` confirmó exactamente las 3 migraciones pendientes (`20261208090000`, `20261208093000`, `20261208100000`).
+   - `npx supabase db push --remote --yes`: aplicado en limpio; `npx supabase migration list --remote` confirma **`34/34` migraciones sincronizadas**.
+   - **Advisors (`supabase_mcp:get_advisors` `security` y `performance`)**: `0` issues críticos/error; `0001_unindexed_foreign_keys = 0`, `0006 = 0`, `0008 = 0`, `0011 = 0` (avisos esperados: `0028 = 1`, `0029 = 37`, `auth_leaked_password_protection = 1`, `0005_unused_index = 43` en tablas/índices recién creados).
+   - **Semillas e invariantes en vivo**: `cajas = 1` (`CAJA-01`), `cuentas_financieras = 3`, `categorias_movimiento_caja = 4`, `orders` con backfill `subtotal > 0` (`1,312`), `auth_can_select_pines = false`, `anon_can_select_turnos_caja = false`, `auth_can_insert_pagos = false`.
+   - **Smoke transaccional en producción (subtransacción revertida sin datos residuales)**: `estado_mi_pin_supervisor_v1` → `abrir_turno_caja_v1` → `orders_create_v1` → `registrar_pago_orden_v1` (`cambio_total: 10`) → `cerrar_turno_caja_v1` (`cerrado_ok`); conteo posterior inalterado (`orders = 1319`, `turnos_caja = 0`).
+3. **Vercel Producción**:
+   - Deployment `dpl_9xP6pUMizrVcpRyxC1j6pAgWMJwY` (`main` @ `9e2dfaa`) en estado **`READY`** bajo `https://nordikos-grill-house-frontend.vercel.app`.
+
+---
+
+## 5. Acciones Operativas del Dueño y Siguiente Fase (Fase 3)
+
+- **Operación inicial recomendada en Producción:**
+  1. Entrar como `admin` a `/mi-perfil` → **Seguridad** y configurar el **PIN POS** de 4 a 6 dígitos.
+  2. Entrar a `/cash-register` y abrir `CAJA-01` antes del primer cobro en POS (`Opción A` activa en todos los canales).
+  3. **APK Android (cuando se requiera actualizar dispositivo físico):** ejecutar `npm run build`, `npx cap sync android` y compilar el nuevo APK desde `android/`.
+- **Qué sigue en el roadmap (`docs/db/plan_maestro_escalamiento/04_FASE_3_SALONES_MESAS_QR_KDS_COCINA_Y_COLA_IMPRESION.md`):**
+  - **Fase 3 (Salones, Mesas QR, KDS y Cola de Impresión)**: tablas `zonas`, `mesas` con `token_qr`, `estaciones_cocina` (`Parrilla`, `Cocina Caliente`, `Barra`), estados KDS por `order_items`, cola transaccional en `public.tickets` (`FOR UPDATE SKIP LOCKED` + `supabase_realtime`) conectada a `TicketService` (`impreso = true`), y vistas `/tables` + `/kds`.
