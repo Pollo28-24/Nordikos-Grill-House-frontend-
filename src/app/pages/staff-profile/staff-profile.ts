@@ -548,8 +548,8 @@ interface RoleCapability {
                     <lucide-icon name="key-round" class="w-4 h-4 text-amber-400"></lucide-icon>
                     PIN de Autorización POS
                   </h2>
-                  <p class="text-xs text-zinc-400 mt-1">
-                    Permite autorizar cortesías, descuentos, retiros de efectivo y cancelaciones desde cualquier terminal POS.
+                  <p class="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    Código numérico personal (4 a 6 dígitos) para aprobar descuentos, cortesías, retiros o cancelaciones cuando un cajero o mesero los solicita en su terminal. (Cuando tú operas desde tu cuenta de Gerente/Admin, apruebas directo indicando el motivo).
                   </p>
                 </div>
 

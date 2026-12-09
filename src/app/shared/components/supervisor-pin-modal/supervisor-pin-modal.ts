@@ -71,7 +71,7 @@ export interface SupervisorPinConfirmEvent {
                 <lucide-icon name="shield-check" class="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
                   Tu sesión tiene rol <strong>{{ currentRoleLabel() }}</strong>; puedes aprobar
-                  directamente dejando constancia en bitácora.
+                  directamente sin teclear PIN, dejando constancia en bitácora con tu usuario.
                 </span>
               </div>
             } @else {
@@ -109,7 +109,7 @@ export interface SupervisorPinConfirmEvent {
                   @if (selectedSupervisor() && !selectedSupervisor()!.tiene_pin) {
                     <p class="mt-1.5 text-[11px] text-amber-300 flex items-center gap-1.5">
                       <lucide-icon name="alert-triangle" class="w-3.5 h-3.5 shrink-0" />
-                      Este supervisor aún debe configurar su PIN POS en Mi Perfil → Seguridad.
+                      Este supervisor aún debe entrar a <strong>Mi Perfil → Seguridad y clave</strong> para crear su PIN POS de 4 a 6 dígitos.
                     </p>
                   }
                 }
