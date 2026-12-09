@@ -240,6 +240,14 @@ export class NewOrderCart {
   }
 
   async submit() {
+    await this.processSubmit(false);
+  }
+
+  async submitAndCharge() {
+    await this.processSubmit(true);
+  }
+
+  private async processSubmit(openPaymentAfterCreate: boolean) {
     this.submitFeedback.set(null);
 
     if (this.form.invalid || this.cart().length === 0) {
@@ -248,13 +256,13 @@ export class NewOrderCart {
     }
 
     if (this.isEditingOrder()) {
-      await this.updateExistingOrder();
+      await this.updateExistingOrder(openPaymentAfterCreate);
     } else {
-      await this.createNewOrder();
+      await this.createNewOrder(openPaymentAfterCreate);
     }
   }
 
-  async createNewOrder() {
+  async createNewOrder(openPaymentAfterCreate = false) {
     const tipoServicioId = Number(this.form.value.tipo_servicio_id);
     const numeroMesa = tipoServicioId === 1 ? (this.form.value.numero_mesa?.trim() || null) : null;
     const direccionEntrega = tipoServicioId === 3 ? (this.form.value.direccion_entrega?.trim() || null) : null;
@@ -281,7 +289,10 @@ export class NewOrderCart {
         res.status === 'conflict' ? `Orden #${res.order_id} ya existe` : `Orden #${res.order_id} creada`,
         'success'
       );
-      this.finalizeSubmit(`/orders/${res.order_id}`);
+      this.finalizeSubmit(
+        `/orders/${res.order_id}`,
+        openPaymentAfterCreate ? { openPayment: '1' } : undefined
+      );
       return;
     }
 
@@ -307,7 +318,7 @@ export class NewOrderCart {
     this.toastService.show(fallbackMsg, 'error');
   }
 
-  async updateExistingOrder() {
+  async updateExistingOrder(openPaymentAfterSave = false) {
     const orderId = Number(this.ordersService.editingOrderId());
     this.ordersService.creating.set(true);
     
@@ -326,7 +337,10 @@ export class NewOrderCart {
       );
 
       this.toastService.show('Orden actualizada correctamente', 'success');
-      this.finalizeSubmit();
+      this.finalizeSubmit(
+        openPaymentAfterSave ? `/orders/${this.editingOrderId()}` : undefined,
+        openPaymentAfterSave ? { openPayment: '1' } : undefined
+      );
     } catch (e: unknown) {
       this.logger.error('Error updating order', e, 'NewOrderCart');
       const message =
@@ -340,12 +354,16 @@ export class NewOrderCart {
     }
   }
 
-  finalizeSubmit(target?: string) {
+  finalizeSubmit(target?: string, queryParams?: Record<string, string>) {
     this.ordersService.clearCart();
     this.ordersService.editingOrderId.set(null);
     this.propina.set(0);
     if (target) {
-      this.router.navigate([target]);
+      if (queryParams) {
+        this.router.navigate([target], { queryParams });
+      } else {
+        this.router.navigate([target]);
+      }
     } else {
       this.router.navigate(['/orders/by-service']);
     }

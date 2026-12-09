@@ -46,6 +46,7 @@
       <span class="px-2 py-0.5 text-[10px] rounded-lg font-bold uppercase tracking-wider border transition-all duration-300"
         [ngClass]="{
           'bg-rose-500/15 text-rose-400 border-rose-500/25': order().estado_pago === 'pendiente',
+          'bg-amber-500/15 text-amber-300 border-amber-500/25': order().estado_pago === 'parcial',
           'bg-emerald-500/15 text-emerald-400 border-emerald-500/25': order().estado_pago === 'pagado',
           'bg-red-500/15 text-red-400 border-red-500/25': order().estado_pago === 'fallido',
           'bg-purple-500/15 text-purple-400 border-purple-500/25': order().estado_pago === 'reembolsado'
@@ -63,7 +64,14 @@
 
   <!-- TOTAL & DURATION -->
   <div class="flex items-center justify-between gap-2 mb-2.5">
-    <span class="text-base sm:text-lg font-extrabold text-white tabular-nums">${{ order().total | number:'1.2-2' }}</span>
+    <div>
+      <span class="text-base sm:text-lg font-extrabold text-white tabular-nums">${{ order().total | number:'1.2-2' }}</span>
+      @if (order().estado_pago === 'parcial' && (order().total_pagado || 0) > 0) {
+        <span class="block text-[10px] font-bold text-amber-300 tabular-nums">
+          Abonado: \${{ order().total_pagado | number:'1.2-2' }}
+        </span>
+      }
+    </div>
     <span class="text-[10px] sm:text-[11px] font-bold text-zinc-400 flex items-center gap-1.5 shrink-0">
       <lucide-icon name="clock" class="w-3.5 h-3.5 text-[#FFB300]"></lucide-icon>
       <span>{{ order().fecha_cierre ? 'Cerrado: ' : 'Duración: ' }}{{ duration }}</span>
@@ -126,12 +134,12 @@
         </button>
       }
 
-      @if (order().estado_pedido !== 'confirmado' && order().estado_pago === 'pendiente') {
+      @if (order().estado_pedido !== 'confirmado' && (order().estado_pago === 'pendiente' || order().estado_pago === 'parcial')) {
         <button 
           (click)="updatePaymentStatus.emit('pagado')"
           class="h-10 px-4 rounded-xl bg-[#FFB300] text-[#121212] font-extrabold text-xs active:scale-95 transition-all shadow-md shadow-amber-500/15 hover:brightness-105 touch-manipulation cursor-pointer flex items-center justify-center"
         >
-          Pagar
+          {{ order().estado_pago === 'parcial' ? 'Liquidar' : 'Pagar' }}
         </button>
       }
     </div>

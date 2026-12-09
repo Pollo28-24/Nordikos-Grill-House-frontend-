@@ -781,9 +781,15 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       });
 
       await ordersApi.bulkUpdatePaymentStatus([1, 2], 'pagado');
+      expect(rpcSpy).toHaveBeenCalledWith('cobrar_ordenes_masivo_v1', {
+        p_order_ids: [1, 2],
+        p_turno_caja_id: undefined,
+      });
+
+      await ordersApi.bulkUpdatePaymentStatus([1, 2], 'reembolsado');
       expect(rpcSpy).toHaveBeenCalledWith('actualizar_estado_pago_masivo_v1', {
         p_order_ids: [1, 2],
-        p_estado_pago: 'pagado',
+        p_estado_pago: 'reembolsado',
       });
 
       await ordersApi.cancelOrder(15, 'Cliente cambió de opinión');

@@ -320,7 +320,13 @@ export class OrdersRepository {
       estado_pedido: order.estado_pedido || 'pendiente',
       estado_pago: order.estado_pago || 'pendiente',
       items,
-      subtotal: Number(order.total || 0) - Number(order.propina || 0),
+      subtotal:
+        order.subtotal !== undefined && order.subtotal !== null
+          ? Number(order.subtotal)
+          : Math.max(0, Number(order.total || 0) - Number(order.propina || 0)),
+      total_descuentos: Number(order.total_descuentos || 0),
+      total_pagado: Number(order.total_pagado || 0),
+      turno_caja_id: order.turno_caja_id ? Number(order.turno_caja_id) : null,
       propina: Number(order.propina || 0),
       total: Number(order.total || 0),
       nota_general: order.nota_general || null,

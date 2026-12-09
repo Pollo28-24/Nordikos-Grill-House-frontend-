@@ -10,7 +10,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions;
 
-SELECT plan(85);
+SELECT plan(86);
 
 -- --------------------------------------------------------------------------------------
 -- 1. INVARIANTES DE SEGURIDAD (0006, 0008, 0011, InitPlan y privilegios ACL)
@@ -137,13 +137,25 @@ SELECT 'refund', c_refund.oid, (SELECT oi.id FROM public.order_items oi WHERE oi
 UNION ALL
 SELECT 'paid_adv', c_paid_adv.oid, (SELECT oi.id FROM public.order_items oi WHERE oi.order_id = c_paid_adv.oid LIMIT 1) FROM c_paid_adv;
 
-SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'confirmado');
-SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'pagado', 4, 10);
-SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'deliv'), 'entregado');
-SELECT public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'canc'), 'Cancelada fixture');
-SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'reembolsado', 4, 0);
-SELECT public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'confirmado');
-SELECT public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'pagado', 4, 0);
+DO $$
+DECLARE
+  v_fx_turno_id bigint;
+BEGIN
+  v_fx_turno_id := ((public.abrir_turno_caja_v1(1, 500.00, 1)->'turno_caja')->>'id')::bigint;
+  IF v_fx_turno_id IS NULL THEN
+    RAISE EXCEPTION 'No se pudo abrir turno fixture para SEC-02';
+  END IF;
+
+  PERFORM public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'confirmado');
+  PERFORM public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid'), 'pagado', 4, 10);
+  PERFORM public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'deliv'), 'entregado');
+  PERFORM public.cancelar_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'canc'), 'Cancelada fixture');
+  PERFORM public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'refund'), 'reembolsado', 4, 0);
+  PERFORM public.actualizar_estado_pedido_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'confirmado');
+  PERFORM public.actualizar_estado_pago_orden_v1((SELECT order_id FROM _sec02_fx WHERE tag = 'paid_adv'), 'pagado', 4, 0);
+
+  PERFORM public.cerrar_turno_caja_v1(v_fx_turno_id, 800.00, 0, 0, '{}'::jsonb, 'Cierre fixture SEC-02');
+END $$;
 
 RESET ROLE;
 
@@ -654,6 +666,12 @@ RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
+
+SELECT is(
+  (public.abrir_turno_caja_v1(1, 500.00)->>'status'),
+  'success',
+  'SEC-02 mesero: abre turno en CAJA-01 para operar cobros POS'
+);
 
 SELECT is(
   (

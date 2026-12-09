@@ -62,6 +62,7 @@ import { UserRole } from '@core/domain/order/order.types';
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all duration-300"
               [ngClass]="{
                 'bg-rose-500/10 text-rose-400 border-rose-500/20': order()?.estado_pago === 'pendiente',
+                'bg-amber-500/10 text-amber-300 border-amber-500/20': order()?.estado_pago === 'parcial',
                 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20': order()?.estado_pago === 'pagado',
                 'bg-red-500/10 text-red-400 border-red-500/20': order()?.estado_pago === 'fallido',
                 'bg-purple-500/10 text-purple-400 border-purple-500/20': order()?.estado_pago === 'reembolsado'
@@ -70,6 +71,7 @@ import { UserRole } from '@core/domain/order/order.types';
               <span class="w-2 h-2 rounded-full"
                 [ngClass]="{
                   'bg-rose-400 animate-pulse shadow-[0_0_8px_rgba(251,113,133,0.6)]': order()?.estado_pago === 'pendiente',
+                  'bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.6)]': order()?.estado_pago === 'parcial',
                   'bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]': order()?.estado_pago === 'pagado',
                   'bg-red-400': order()?.estado_pago === 'fallido',
                   'bg-purple-400': order()?.estado_pago === 'reembolsado'

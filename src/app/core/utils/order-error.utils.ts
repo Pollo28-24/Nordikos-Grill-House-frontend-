@@ -61,6 +61,96 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'La solicitud de pedido ya no existe.',
   REQUEST_NOT_PENDING:
     'La solicitud ya fue procesada o expiró.',
+  SHIFT_REQUIRED:
+    'Debes tener un turno de caja abierto en Caja y Arqueo para registrar este cobro.',
+  SHIFT_NOT_OWNED:
+    'Solo puedes operar cobros o movimientos en tu propio turno de caja.',
+  SHIFT_SELECTION_REQUIRED:
+    'Hay varios turnos de caja abiertos; selecciona explícitamente la caja a utilizar.',
+  SHIFT_NOT_FOUND:
+    'El turno de caja seleccionado no existe.',
+  SHIFT_ALREADY_CLOSED:
+    'Este turno de caja ya fue cerrado previamente.',
+  SHIFT_ID_REQUIRED:
+    'Debes indicar el turno de caja.',
+  CAJA_NOT_FOUND:
+    'La caja seleccionada no existe.',
+  CAJA_INACTIVE:
+    'La caja seleccionada está desactivada.',
+  CAJA_ALREADY_OPEN:
+    'Esta caja ya tiene un turno abierto por otro usuario.',
+  CAJA_HAS_OPEN_SHIFT:
+    'No puedes desactivar la caja mientras tenga un turno abierto.',
+  CAJA_CODE_REQUIRED:
+    'El código de caja es obligatorio.',
+  CAJA_CODE_DUPLICATE:
+    'Ya existe otra caja registrada con ese código.',
+  CAJA_NAME_REQUIRED:
+    'El nombre de la caja es obligatorio.',
+  USER_ALREADY_HAS_OPEN_SHIFT:
+    'Ya tienes un turno de caja abierto; ciérralo antes de abrir otro.',
+  INVALID_PIN_FORMAT:
+    'El PIN de autorización debe tener entre 4 y 6 dígitos numéricos.',
+  INVALID_SUPERVISOR_PIN:
+    'PIN de supervisor incorrecto. Verifica e intenta de nuevo.',
+  SUPERVISOR_PIN_LOCKED:
+    'PIN bloqueado 5 minutos por múltiples intentos fallidos.',
+  SUPERVISOR_PIN_NOT_CONFIGURED:
+    'El supervisor seleccionado aún no configuró su PIN POS en Mi Perfil.',
+  SUPERVISOR_INVALID:
+    'El supervisor seleccionado no está activo o no tiene rol gerencial.',
+  SUPERVISOR_REQUIRED:
+    'Esta operación requiere seleccionar un supervisor y su PIN.',
+  OVERPAYMENT_NOT_ALLOWED:
+    'La suma de los pagos supera el saldo pendiente de la orden.',
+  INSUFFICIENT_AMOUNT_RECEIVED:
+    'El efectivo recibido es menor al monto a cobrar más propina.',
+  INVALID_PAYMENT_AMOUNT:
+    'El importe del pago debe ser numérico y mayor a $0.00.',
+  INVALID_PAYMENT_FORMAT:
+    'El formato de las líneas de pago es inválido.',
+  EMPTY_PAYMENTS:
+    'Debes registrar al menos una línea de pago.',
+  MAX_PAYMENTS_EXCEEDED:
+    'Se superó el máximo de 20 líneas de pago por operación.',
+  DISCOUNT_EXCEEDS_BALANCE:
+    'El descuento o cortesía supera el saldo disponible considerando lo ya cobrado.',
+  INVALID_DISCOUNT_TYPE:
+    'El tipo de descuento indicado es inválido.',
+  INVALID_DISCOUNT_VALUE:
+    'El valor del descuento es inválido.',
+  DISCOUNT_LABEL_REQUIRED:
+    'Debes capturar una etiqueta para el descuento.',
+  DISCOUNT_REASON_REQUIRED:
+    'Debes capturar un motivo válido (mínimo 5 caracteres) para el descuento.',
+  DISCOUNT_NOT_FOUND:
+    'El descuento seleccionado no existe.',
+  DISCOUNT_ALREADY_VOIDED:
+    'Este descuento ya fue anulado.',
+  PAYMENT_NOT_FOUND:
+    'El registro de pago no existe.',
+  PAYMENT_ALREADY_VOIDED:
+    'Este pago ya fue anulado previamente.',
+  PAYMENT_VOID_REASON_REQUIRED:
+    'Debes capturar un motivo válido para anular el pago.',
+  AMOUNT_BELOW_PAID:
+    'El nuevo consumo no puede quedar por debajo del monto ya cobrado sin anular pagos previos.',
+  INSUFFICIENT_CASH_IN_SHIFT:
+    'El turno de caja no cuenta con suficiente efectivo esperado para cubrir este egreso.',
+  ORDER_PARTIAL_PAYMENT:
+    'La orden tiene pagos parciales; liquídala desde el detalle de la orden.',
+  MANAGER_REASON_REQUIRED:
+    'Se requiere motivo y autorización gerencial para este ajuste.',
+  INVALID_MOVEMENT_AMOUNT:
+    'El monto del movimiento debe ser mayor a $0.00.',
+  INVALID_MOVEMENT_CATEGORY:
+    'La categoría de movimiento de caja es inválida o está inactiva.',
+  INVALID_OPENING_AMOUNT:
+    'El fondo inicial de apertura no puede ser negativo.',
+  INVALID_COUNTED_AMOUNT:
+    'El monto contado en el arqueo debe ser un valor válido no negativo.',
+  VOID_REASON_REQUIRED:
+    'Debes indicar el motivo de la anulación.',
   '42501':
     'No tienes permisos suficientes para realizar esta operación.',
 };
@@ -81,17 +171,23 @@ export function translateOrderCreateError(
 export function unwrapOrderRpcResult<T extends Record<string, any> = Record<string, any>>(
   result: { data: T | null; error: any },
   fallbackMessage: string
-): { data: T | null; error: Error | null } {
+): { data: T | null; error: (Error & { error_code?: string }) | null } {
   if (result.error) {
     const code = result.error?.code ?? null;
     const msg = translateOrderCreateError(code, result.error?.message || fallbackMessage);
-    return { data: result.data, error: new Error(msg) };
+    const err = new Error(msg) as Error & { error_code?: string };
+    if (code) err.error_code = code;
+    return { data: result.data, error: err };
   }
   const payload = result.data as { status?: string; error_code?: string; message?: string } | null;
   if (payload && payload.status && payload.status !== 'success') {
+    const err = new Error(
+      translateOrderCreateError(payload.error_code, payload.message || fallbackMessage)
+    ) as Error & { error_code?: string };
+    if (payload.error_code) err.error_code = payload.error_code;
     return {
       data: result.data,
-      error: new Error(translateOrderCreateError(payload.error_code, payload.message || fallbackMessage)),
+      error: err,
     };
   }
   return { data: result.data, error: null };

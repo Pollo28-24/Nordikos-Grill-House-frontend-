@@ -24,6 +24,9 @@ import { LucideAngularModule } from 'lucide-angular';
             @if (totalTips() > 0) {
               <p class="text-[11px] text-emerald-400 font-semibold mt-1 tabular-nums">Propinas: &#36;{{ totalTips() | number:'1.2-2' }}</p>
             }
+            @if (totalDiscounts() > 0) {
+              <p class="text-[11px] text-amber-300 font-semibold mt-0.5 tabular-nums">Descuentos: -&#36;{{ totalDiscounts() | number:'1.2-2' }}</p>
+            }
           </div>
           <div class="w-11 h-11 rounded-xl bg-[#FFB300]/10 flex items-center justify-center border border-[#FFB300]/20">
             <lucide-icon name="dollar-sign" class="w-5 h-5 text-[#FFB300]"></lucide-icon>
@@ -41,6 +44,11 @@ import { LucideAngularModule } from 'lucide-angular';
             @if (pendingCount() > 0) {
               <p class="text-[11px] text-amber-400 font-semibold mt-1 tabular-nums">
                 Por cobrar ({{ pendingCount() }}): &#36;{{ pendingAmount() | number:'1.2-2' }}
+              </p>
+            }
+            @if (partialCount() > 0) {
+              <p class="text-[11px] text-cyan-300 font-semibold mt-0.5 tabular-nums">
+                Con abono parcial: {{ partialCount() }}
               </p>
             }
           </div>
@@ -73,4 +81,6 @@ export class SalesKpis {
   pendingAmount = input<number>(0);
   pendingCount = input<number>(0);
   totalTips = input<number>(0);
+  totalDiscounts = input<number>(0);
+  partialCount = input<number>(0);
 }

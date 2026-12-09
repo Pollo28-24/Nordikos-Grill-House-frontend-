@@ -26,6 +26,7 @@ import {
   mapPasswordUpdateError,
   passwordsMatchValidator,
 } from '@auth/utils/password-policy';
+import { CashRegisterService } from '@core/services/cash-register.service';
 import { ToastService } from '@core/services/toast.service';
 import { Navbar } from '@shared/components/navbar/navbar';
 import {
@@ -538,6 +539,105 @@ interface RoleCapability {
               </div>
             </form>
           </section>
+
+          @if (isAdminOrManager()) {
+            <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <lucide-icon name="key-round" class="w-4 h-4 text-amber-400"></lucide-icon>
+                    PIN de Autorización POS
+                  </h2>
+                  <p class="text-xs text-zinc-400 mt-1">
+                    Permite autorizar cortesías, descuentos, retiros de efectivo y cancelaciones desde cualquier terminal POS.
+                  </p>
+                </div>
+
+                @if (pinStatus(); as status) {
+                  <span
+                    class="px-3 py-1 rounded-full text-xs font-bold border"
+                    [class]="status.tiene_pin
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-300'"
+                  >
+                    {{ status.tiene_pin ? 'PIN Activo' : 'Sin Configurar' }}
+                  </span>
+                }
+              </div>
+
+              @if (pinStatus()?.bloqueado_hasta) {
+                <div class="rounded-xl px-4 py-3 bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center gap-2">
+                  <lucide-icon name="shield-alert" class="w-4 h-4 text-red-400 shrink-0"></lucide-icon>
+                  <span>
+                    Tu PIN está bloqueado temporalmente por intentos fallidos hasta
+                    <strong>{{ pinStatus()!.bloqueado_hasta }}</strong>. Puedes establecer uno nuevo para desbloquearlo.
+                  </span>
+                </div>
+              }
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Nuevo PIN POS (4 a 6 dígitos)
+                  </label>
+                  <input
+                    [type]="showPin() ? 'text' : 'password'"
+                    inputmode="numeric"
+                    maxlength="6"
+                    [value]="pinDraft()"
+                    (input)="onPinDraftInput($event)"
+                    placeholder="Ej. 4829"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Confirmar PIN POS
+                  </label>
+                  <div class="flex gap-2">
+                    <input
+                      [type]="showPin() ? 'text' : 'password'"
+                      inputmode="numeric"
+                      maxlength="6"
+                      [value]="pinConfirm()"
+                      (input)="onPinConfirmInput($event)"
+                      placeholder="Repite el PIN"
+                      class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="button"
+                      (click)="showPin.set(!showPin())"
+                      class="px-3 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+                      aria-label="Mostrar u ocultar PIN"
+                    >
+                      <lucide-icon [name]="showPin() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              @if (pinError()) {
+                <p class="text-xs text-red-400 font-medium">{{ pinError() }}</p>
+              }
+
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  (click)="saveSupervisorPin()"
+                  [disabled]="pinBusy() || pinDraft().length < 4 || pinDraft() !== pinConfirm()"
+                  class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-xs font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer"
+                >
+                  @if (pinBusy()) {
+                    <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
+                    <span>Guardando PIN...</span>
+                  } @else {
+                    <lucide-icon name="key-round" class="w-4 h-4"></lucide-icon>
+                    <span>{{ pinStatus()?.tiene_pin ? 'Actualizar PIN POS' : 'Configurar PIN POS' }}</span>
+                  }
+                </button>
+              </div>
+            </section>
+          }
         }
       </main>
     </div>
@@ -546,6 +646,7 @@ interface RoleCapability {
 export default class StaffProfilePage {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly cashRegisterService = inject(CashRegisterService);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -566,6 +667,13 @@ export default class StaffProfilePage {
   readonly otpNonce = signal('');
   readonly cooldownSeconds = signal(0);
   private readonly passwordDraft = signal('');
+  readonly isAdminOrManager = this.authService.isAdminOrManager;
+  readonly pinStatus = this.cashRegisterService.pinStatus;
+  readonly pinDraft = signal('');
+  readonly pinConfirm = signal('');
+  readonly showPin = signal(false);
+  readonly pinBusy = signal(false);
+  readonly pinError = signal<string | null>(null);
   private timerId: ReturnType<typeof setInterval> | null = null;
 
   readonly profileForm = this.fb.nonNullable.group({
@@ -669,6 +777,9 @@ export default class StaffProfilePage {
           },
           { emitEvent: false }
         );
+      }
+      if (isPlatformBrowser(this.platformId) && (prof?.rol === 'admin' || prof?.rol === 'gerente')) {
+        void this.cashRegisterService.loadMyPinStatus();
       }
     });
 
@@ -824,6 +935,53 @@ export default class StaffProfilePage {
     this.errorMessage.set(null);
     this.turnstileWidget()?.reset();
     this.captchaToken.set(null);
+  }
+
+  onPinDraftInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const clean = input.value.replace(/\D/g, '').slice(0, 6);
+    input.value = clean;
+    this.pinDraft.set(clean);
+    this.pinError.set(null);
+  }
+
+  onPinConfirmInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const clean = input.value.replace(/\D/g, '').slice(0, 6);
+    input.value = clean;
+    this.pinConfirm.set(clean);
+    this.pinError.set(null);
+  }
+
+  async saveSupervisorPin(): Promise<void> {
+    if (this.pinBusy()) return;
+    const pin = this.pinDraft().trim();
+    const confirm = this.pinConfirm().trim();
+
+    if (!/^\d{4,6}$/.test(pin)) {
+      this.pinError.set('El PIN debe tener entre 4 y 6 dígitos numéricos.');
+      return;
+    }
+    if (pin !== confirm) {
+      this.pinError.set('Los PIN ingresados no coinciden.');
+      return;
+    }
+
+    this.pinBusy.set(true);
+    this.pinError.set(null);
+    try {
+      const res = await this.cashRegisterService.configurePin(pin);
+      if (res.error) {
+        this.pinError.set(res.error.message);
+        this.toastService.show(res.error.message, 'error');
+        return;
+      }
+      this.pinDraft.set('');
+      this.pinConfirm.set('');
+      this.toastService.show('PIN POS configurado correctamente.', 'success');
+    } finally {
+      this.pinBusy.set(false);
+    }
   }
 
   private startCooldown(seconds: number): void {

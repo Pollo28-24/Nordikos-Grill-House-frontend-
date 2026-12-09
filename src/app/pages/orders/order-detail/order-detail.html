@@ -42,7 +42,187 @@
         <!-- Resumen Financiero de Totales -->
         <app-order-detail-totals
           [order]="order()"
+          [financialResumen]="financialDetail()?.resumen ?? null"
         />
+
+        <!-- Gestión de Descuentos, Cortesías y Desglose de Pagos -->
+        <section class="p-5 sm:p-6 rounded-2xl bg-[#1A1A1A] border border-white/10 space-y-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-zinc-200 flex items-center gap-2">
+                <lucide-icon name="percent" class="w-4 h-4 text-[#FFB300]" />
+                <span>Descuentos y Pagos Aplicados</span>
+              </h3>
+              <p class="text-[11px] text-zinc-400">
+                Registra cortesías, descuentos parciales o consulta pagos y reembolsos de la orden.
+              </p>
+            </div>
+
+            @if (order().estado_pedido !== 'cancelado' && order().estado_pago !== 'reembolsado' && saldoPendiente() > 0) {
+              <button
+                type="button"
+                (click)="showDiscountForm.set(!showDiscountForm())"
+                class="h-9 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <lucide-icon name="tag" class="w-3.5 h-3.5" />
+                <span>{{ showDiscountForm() ? 'Ocultar' : '+ Descuento / Cortesía' }}</span>
+              </button>
+            }
+          </div>
+
+          @if (showDiscountForm()) {
+            <div class="bg-[#121212] border border-white/10 rounded-xl p-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-zinc-400 uppercase mb-1">Tipo</label>
+                  <select
+                    [ngModel]="discountTipo()"
+                    (ngModelChange)="discountTipo.set($event)"
+                    class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FFB300]"
+                  >
+                    <option value="porcentaje">Porcentaje (%)</option>
+                    <option value="monto_fijo">Monto fijo ($ MXN)</option>
+                    <option value="cortesia">Cortesía 100% saldo</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-zinc-400 uppercase mb-1">Etiqueta</label>
+                  <input
+                    type="text"
+                    maxlength="60"
+                    [ngModel]="discountEtiqueta()"
+                    (ngModelChange)="discountEtiqueta.set($event)"
+                    placeholder="Ej. Descuento empleado / Cortesía"
+                    class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FFB300]"
+                  />
+                </div>
+
+                @if (discountTipo() !== 'cortesia') {
+                  <div>
+                    <label class="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                      {{ discountTipo() === 'porcentaje' ? 'Porcentaje (%)' : 'Monto ($ MXN)' }}
+                    </label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="1"
+                      [ngModel]="discountValor()"
+                      (ngModelChange)="discountValor.set(+$event || 0)"
+                      class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono font-bold text-[#FFB300] focus:outline-none focus:border-[#FFB300]"
+                    />
+                  </div>
+                }
+              </div>
+
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  (click)="showDiscountForm.set(false)"
+                  class="h-9 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  (click)="requestApplyDiscount()"
+                  class="h-9 px-4 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  Solicitar Autorización / Aplicar
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (financialDetail(); as fin) {
+            @if (fin.descuentos.length > 0) {
+              <div class="space-y-2">
+                <h4 class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Descuentos</h4>
+                @for (d of fin.descuentos; track d.id) {
+                  <div class="bg-[#121212] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <span class="font-bold text-white" [class.line-through]="d.estado === 'anulado'">
+                        {{ d.etiqueta }}
+                      </span>
+                      <span class="text-zinc-400 ml-2">({{ d.motivo }})</span>
+                      @if (d.estado === 'anulado') {
+                        <span class="ml-2 px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px]">Anulado</span>
+                      }
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-mono font-black text-amber-300">-\${{ d.monto | number:'1.2-2' }}</span>
+                      @if (d.estado === 'activo' && order().estado_pedido !== 'cancelado') {
+                        <button
+                          type="button"
+                          (click)="requestVoidDiscount(d)"
+                          class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 text-[11px] font-bold cursor-pointer"
+                        >
+                          Anular
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (fin.pagos.length > 0) {
+              <div class="space-y-2">
+                <h4 class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Transacciones de Pago</h4>
+                @for (p of fin.pagos; track p.id) {
+                  <div class="bg-[#121212] border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <span class="font-bold text-white" [class.line-through]="p.estado === 'anulado'">
+                        {{ p.metodo_nombre }}
+                      </span>
+                      @if (p.numero_comensal) {
+                        <span class="ml-1.5 px-2 py-0.5 rounded bg-white/5 text-zinc-300 text-[10px] font-bold">
+                          Comensal {{ p.numero_comensal }}
+                        </span>
+                      }
+                      @if (p.tipo_transaccion === 'reembolso') {
+                        <span class="ml-1.5 px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 text-[10px] font-bold">
+                          Reembolso
+                        </span>
+                      }
+                      @if (p.estado === 'anulado') {
+                        <span class="ml-1.5 px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-bold">
+                          Anulado
+                        </span>
+                      }
+                      <p class="text-[11px] text-zinc-500 mt-0.5">
+                        Propina: \${{ p.propina | number:'1.2-2' }}
+                        @if (p.cambio_entregado > 0) {
+                          · Cambio: \${{ p.cambio_entregado | number:'1.2-2' }}
+                        }
+                        @if (p.referencia_externa) {
+                          · Ref: {{ p.referencia_externa }}
+                        }
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span
+                        class="font-mono font-black"
+                        [class]="p.tipo_transaccion === 'reembolso' ? 'text-purple-300' : p.estado === 'anulado' ? 'text-zinc-500' : 'text-emerald-400'"
+                      >
+                        {{ p.tipo_transaccion === 'reembolso' ? '-' : '' }}\${{ p.monto | number:'1.2-2' }}
+                      </span>
+                      @if (p.estado === 'aprobado' && p.tipo_transaccion === 'cobro' && order().estado_pedido !== 'cancelado') {
+                        <button
+                          type="button"
+                          (click)="requestVoidPayment(p)"
+                          class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 text-[11px] font-bold cursor-pointer"
+                        >
+                          Anular
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </section>
       </div>
     }
 
@@ -67,18 +247,23 @@
         @if (order().estado_pedido === 'pendiente') {
           <button
             (click)="confirmOrder()"
-            class="h-12 px-5 sm:px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition duration-150 active:scale-95 flex items-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer select-none"
+            class="h-12 px-4 sm:px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition duration-150 active:scale-95 flex items-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer select-none"
           >
             <lucide-icon name="check-circle" class="w-5 h-5 text-black" />
             <span>Confirmar Comanda</span>
           </button>
-        } @else if (order().estado_pedido === 'confirmado' && order().estado_pago === 'pendiente') {
+        }
+
+        @if (order().estado_pago === 'pendiente' || order().estado_pago === 'parcial' || order().estado_pago === 'fallido') {
           <button
             (click)="registerPaymentPrompt()"
             class="h-12 px-5 sm:px-6 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 active:bg-[#FFB300]/80 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition duration-150 active:scale-95 flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer select-none"
           >
             <lucide-icon name="credit-card" class="w-5 h-5 text-black" />
-            <span>Cobrar \${{ order().total | number:'1.2-2' }}</span>
+            <span>
+              {{ order().estado_pago === 'parcial' ? 'Liquidar' : 'Cobrar' }}
+              \${{ saldoPendiente() | number:'1.2-2' }}
+            </span>
           </button>
         } @else if (order().estado_pedido === 'confirmado' && order().estado_pago === 'pagado') {
           <button
@@ -101,6 +286,30 @@
 
     </div>
   </div>
+
+  <app-payment-checkout-modal
+    [isOpen]="paymentModalOpen()"
+    [orderId]="order().id"
+    [orderNumber]="order().numero_orden"
+    [subtotal]="subtotalResumen()"
+    [totalDescuentos]="descuentosResumen()"
+    [totalPagado]="pagadoResumen()"
+    [existingPropina]="order().propina || 0"
+    [defaultPaymentMethodId]="order().metodo_pago_id"
+    (cancelled)="paymentModalOpen.set(false)"
+    (paymentSuccess)="onPaymentCompleted($event)"
+  />
+
+  <app-supervisor-pin-modal
+    [isOpen]="pinModalOpen()"
+    [title]="pinModalTitle()"
+    [subtitle]="pinModalSubtitle()"
+    [requireReason]="true"
+    [busy]="pinBusy()"
+    [errorMessage]="pinError()"
+    (cancelled)="pinModalOpen.set(false)"
+    (confirmed)="confirmSupervisorPinAction($event)"
+  />
 }
 
 <!-- Modal de Ticket (Overlay) -->

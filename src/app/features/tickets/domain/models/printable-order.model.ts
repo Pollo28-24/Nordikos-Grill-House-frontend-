@@ -22,6 +22,15 @@ export interface PrintableCustomer {
   readonly telefono?: string;
 }
 
+export interface PrintablePaymentLine {
+  readonly metodoNombre: string;
+  readonly tipoTransaccion: string;
+  readonly numeroComensal?: number | null;
+  readonly monto: number;
+  readonly propina: number;
+  readonly cambioEntregado: number;
+}
+
 export interface PrintableOrder {
   readonly id: number;
   readonly numeroOrden?: number;
@@ -29,8 +38,12 @@ export interface PrintableOrder {
   readonly fechaCreacion: string;
   readonly estadoPedido: string;
   readonly estadoPago: string;
+  readonly subtotal?: number;
+  readonly totalDescuentos?: number;
+  readonly totalPagado?: number;
   readonly total: number;
   readonly propina: number;
+  readonly pagos?: readonly PrintablePaymentLine[];
   readonly notaGeneral?: string;
   readonly cliente?: PrintableCustomer;
   readonly tipoServicio?: string;

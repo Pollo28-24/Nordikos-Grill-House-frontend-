@@ -18,7 +18,7 @@ export class OrderPolicy {
       return false;
     }
 
-    if (order.estado_pago === 'pagado') {
+    if (order.estado_pago === 'pagado' || order.estado_pago === 'parcial' || order.estado_pago === 'reembolsado') {
       return MANAGER_ROLES.includes(role);
     }
 
@@ -37,7 +37,7 @@ export class OrderPolicy {
       return false;
     }
 
-    if (order.estado_pago === 'pagado') {
+    if (order.estado_pago === 'pagado' || order.estado_pago === 'parcial' || order.estado_pago === 'reembolsado') {
       return MANAGER_ROLES.includes(role);
     }
 
@@ -54,7 +54,7 @@ export class OrderPolicy {
       return false;
     }
 
-    if (order.estado_pedido === 'entregado' || order.estado_pago === 'pagado') {
+    if (order.estado_pedido === 'entregado' || order.estado_pago === 'pagado' || order.estado_pago === 'parcial') {
       return MANAGER_ROLES.includes(role);
     }
 
@@ -75,7 +75,7 @@ export class OrderPolicy {
    * Determina si se puede registrar el pago de la comanda.
    */
   static canRegisterPayment(order: OrderSnapshot, role: UserRole = 'cajero'): boolean {
-    if (!POS_ROLES.includes(role) || order.estado_pedido === 'cancelado') {
+    if (!POS_ROLES.includes(role) || order.estado_pedido === 'cancelado' || order.estado_pago === 'reembolsado') {
       return false;
     }
     return order.estado_pago !== 'pagado';

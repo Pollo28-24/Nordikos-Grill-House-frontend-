@@ -4,6 +4,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersService } from '@core/services/orders.service';
 import { OrdersRequestsService } from '@core/services/orders-requests.service';
+import { CashRegisterService } from '@core/services/cash-register.service';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
 import { Navbar } from '@shared/components/navbar/navbar';
 
@@ -69,6 +70,7 @@ export class OrdersByService implements OnInit, OnDestroy {
   private logger = inject(LoggerService);
   private ticketService = inject(TicketService);
   private tickService = inject(TickService);
+  private cashRegisterService = inject(CashRegisterService);
 
   orders = this.ordersService.orders;
   loading = this.ordersService.loadingOrders;
@@ -131,7 +133,7 @@ export class OrdersByService implements OnInit, OnDestroy {
     const pf = this.paymentStatusFilter();
     if (!pf.includes('all')) {
       pf.forEach(p => {
-        const label = p === 'pendiente' ? 'Sin pagar' : 'Pagadas';
+        const label = p === 'pendiente' ? 'Sin pagar' : p === 'parcial' ? 'Parciales' : 'Pagadas';
         badges.push({ id: `payment-${p}`, label, type: 'payment', value: p });
       });
     }
@@ -335,6 +337,7 @@ export class OrdersByService implements OnInit, OnDestroy {
     this.ordersService.subscribeRealtime();
     this.ordersRequestsService.loadRequests();
     this.ordersRequestsService.subscribeRealtime();
+    void this.cashRegisterService.ensureLoaded();
   }
 
   ngOnDestroy(): void {
@@ -434,6 +437,11 @@ export class OrdersByService implements OnInit, OnDestroy {
   }
 
   async updatePaymentStatus(order: any, newStatus: PaymentStatus) {
+    if (order.estado_pago === 'parcial' && newStatus === 'pagado') {
+      this.router.navigate(['/orders', order.id], { queryParams: { openPayment: '1' } });
+      return;
+    }
+
     const oldStatus = order.estado_pago;
     order.estado_pago = newStatus;
     this.orders.set([...this.orders()]);
@@ -442,6 +450,9 @@ export class OrdersByService implements OnInit, OnDestroy {
       const { error } = await this.ordersService.updatePaymentStatus(order.id, newStatus);
       if (error) throw error;
       this.feedback.showSuccess(`Pago ${newStatus}`);
+      if (newStatus === 'pagado') {
+        void this.cashRegisterService.refreshActiveState();
+      }
     } catch (err: any) {
       order.estado_pago = oldStatus;
       this.orders.set([...this.orders()]);
@@ -517,11 +528,17 @@ export class OrdersByService implements OnInit, OnDestroy {
     const newCloseDate = status === 'entregado' ? new Date().toISOString() : undefined;
 
     try {
+      const shiftId = status === 'pagado' ? this.cashRegisterService.defaultChargeShiftId() : null;
       const response = type === 'pedido'
         ? await this.ordersService.bulkUpdateOrderStatus(ids, status as OrderStatus, newCloseDate ?? null)
-        : await this.ordersService.bulkUpdatePaymentStatus(ids, status as PaymentStatus);
+        : shiftId != null
+          ? await this.ordersService.bulkUpdatePaymentStatus(ids, status as PaymentStatus, shiftId)
+          : await this.ordersService.bulkUpdatePaymentStatus(ids, status as PaymentStatus);
 
       if (response.error) throw response.error;
+      if (type === 'pago' && status === 'pagado') {
+        void this.cashRegisterService.refreshActiveState();
+      }
 
       const updatedIds = Array.isArray(response.data?.['updated_ids'])
         ? response.data['updated_ids'].map((id: unknown) => Number(id))

@@ -16,6 +16,64 @@
         </p>
       </div>
 
+      @if (isPosStaff()) {
+        <div class="bg-zinc-900 rounded-2xl p-5 sm:p-6 border border-zinc-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                <lucide-icon name="wallet" class="w-5 h-5 text-amber-400"></lucide-icon>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Estado Operativo POS y Caja</h3>
+                @if (activeShift(); as turno) {
+                  <p class="text-xs text-emerald-400 font-medium">
+                    Turno abierto en {{ turno.caja_codigo }} ({{ turno.caja_nombre }})
+                  </p>
+                } @else if (hasOpenCashShift()) {
+                  <p class="text-xs text-emerald-400 font-medium">
+                    Existe al menos una caja operativa abierta en sucursal
+                  </p>
+                } @else {
+                  <p class="text-xs text-amber-300 font-medium">
+                    Sin turno abierto · Abre caja antes de registrar cobros
+                  </p>
+                }
+              </div>
+            </div>
+            <a
+              routerLink="/cash-register"
+              class="px-4 py-2 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
+            >
+              {{ activeShift() ? 'Gestionar Caja' : 'Abrir Caja' }}
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-bold">
+            <a
+              routerLink="/orders/new"
+              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
+            >
+              <lucide-icon name="plus-circle" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+              <span>Nueva Orden</span>
+            </a>
+            <a
+              routerLink="/orders/by-service"
+              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
+            >
+              <lucide-icon name="list-ordered" class="w-4 h-4 text-cyan-400"></lucide-icon>
+              <span>Comandas Activas</span>
+            </a>
+            <a
+              routerLink="/cash-register"
+              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
+            >
+              <lucide-icon name="calculator" class="w-4 h-4 text-emerald-400"></lucide-icon>
+              <span>Caja y Arqueo Ciego</span>
+            </a>
+          </div>
+        </div>
+      }
+
       <!-- QR Code & Menu Link Section -->
       <div class="bg-zinc-900 rounded-2xl p-6 sm:p-8 border border-zinc-800">
         <div class="text-center mb-6">

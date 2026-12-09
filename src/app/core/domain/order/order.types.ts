@@ -64,6 +64,9 @@ export interface OrderSnapshot {
   readonly estado_pago: PaymentStatus;
   readonly items: readonly OrderItemSnapshot[];
   readonly subtotal: number;
+  readonly total_descuentos?: number;
+  readonly total_pagado?: number;
+  readonly turno_caja_id?: number | null;
   readonly propina: number;
   readonly total: number;
   readonly nota_general?: string | null;
