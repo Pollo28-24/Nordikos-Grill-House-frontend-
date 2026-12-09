@@ -383,4 +383,35 @@ BEGIN
   END IF;
 END $$;
 
+-- Si la migración F3-M1 (20261208110000) ya fue aplicada durante supabase db reset,
+-- asignar estaciones default a las categorías sembradas 4..10 (el backfill de productos
+-- ocurre cuando F3-M1 se aplica antes o en el trigger de INSERT).
+DO $$
+DECLARE
+  v_parrilla_id bigint;
+  v_cocina_id bigint;
+  v_barra_id bigint;
+BEGIN
+  IF to_regclass('public.estaciones_cocina') IS NOT NULL THEN
+    SELECT id INTO v_parrilla_id FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'parrilla';
+    SELECT id INTO v_cocina_id   FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'cocina';
+    SELECT id INTO v_barra_id    FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'barra';
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_parrilla_id
+    WHERE id IN (4, 5, 6, 8)
+      AND estacion_cocina_default_id IS NULL;
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_cocina_id
+    WHERE id IN (7, 10)
+      AND estacion_cocina_default_id IS NULL;
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_barra_id
+    WHERE id = 9
+      AND estacion_cocina_default_id IS NULL;
+  END IF;
+END $$;
+
 COMMIT;
