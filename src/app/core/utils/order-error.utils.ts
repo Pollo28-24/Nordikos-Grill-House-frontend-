@@ -151,6 +151,20 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'El monto contado en el arqueo debe ser un valor válido no negativo.',
   VOID_REASON_REQUIRED:
     'Debes indicar el motivo de la anulación.',
+  TABLE_NOT_AVAILABLE:
+    'La mesa seleccionada no está disponible o se encuentra fuera de servicio.',
+  TABLE_NOT_FOUND:
+    'La mesa solicitada no existe o no está disponible.',
+  TABLE_OCCUPIED:
+    'La mesa seleccionada se encuentra ocupada.',
+  TABLE_HAS_ACTIVE_ORDERS:
+    'La mesa aún tiene cuentas activas; ciérralas o cancélalas antes de cambiar su estado.',
+  INVALID_TABLE_STATE:
+    'El estado de mesa solicitado no es válido para cambio manual.',
+  INVALID_GUEST_COUNT:
+    'El número de comensales debe estar entre 1 y 50.',
+  ORDER_LOCKED_FOR_SERVICE_CHANGE:
+    'Solo administración o gerencia pueden cambiar el servicio o mesa de órdenes cerradas o con cobros.',
   '42501':
     'No tienes permisos suficientes para realizar esta operación.',
 };

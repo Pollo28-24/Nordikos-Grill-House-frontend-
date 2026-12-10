@@ -48,6 +48,11 @@ export const routes: Routes = [
     canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
+    path: 'tables',
+    loadComponent: () => import('./pages/tables/tables').then((m) => m.TablesPage),
+    canActivate: [privateGuard, roleGuard(POS_ROLES)],
+  },
+  {
     path: 'orders/new',
     loadComponent: () => import('./pages/orders/new-order/new-order').then(m => m.NewOrder),
     canActivate: [privateGuard, roleGuard(POS_ROLES)],

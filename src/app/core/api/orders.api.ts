@@ -13,6 +13,7 @@ export class OrdersApi {
         id, numero_orden, nota_general, fecha_creacion, fecha_cierre,
         subtotal, total_descuentos, total_pagado, turno_caja_id, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
+        mesa_id, numero_mesa, numero_comensales,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre)
       `)
       .order('fecha_creacion', { ascending: false });
@@ -32,6 +33,7 @@ export class OrdersApi {
         id, numero_orden, nota_general, fecha_creacion, fecha_cierre,
         subtotal, total_descuentos, total_pagado, turno_caja_id, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
+        mesa_id, numero_mesa, numero_comensales,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre),
         order_items (
           id, cantidad, precio_unitario, nombre_producto, nota, producto_id,
@@ -140,6 +142,28 @@ export class OrdersApi {
       p_nota_general: nota_general ?? null,
     });
     return unwrapOrderRpcResult(res as any, 'No se pudo cancelar la orden.');
+  }
+
+  /** Reasigna canal de servicio o mesa de una comanda de forma atómica con liberación/ocupación en BD. */
+  async changeServiceOrMesa(payload: {
+    p_order_id: number;
+    p_tipo_servicio_id: number;
+    p_mesa_id?: number | null;
+    p_numero_mesa?: string | null;
+    p_numero_comensales?: number | null;
+    p_direccion_entrega?: string | null;
+    p_referencias?: string | null;
+  }) {
+    const res = await this.supabase.rpc('cambiar_servicio_o_mesa_orden_v1', {
+      p_order_id: payload.p_order_id,
+      p_tipo_servicio_id: payload.p_tipo_servicio_id,
+      p_mesa_id: payload.p_mesa_id ?? null,
+      p_numero_mesa: payload.p_numero_mesa ?? null,
+      p_numero_comensales: payload.p_numero_comensales ?? null,
+      p_direccion_entrega: payload.p_direccion_entrega ?? null,
+      p_referencias: payload.p_referencias ?? null,
+    });
+    return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el tipo de servicio o mesa.');
   }
 
   getPaymentMethods() {

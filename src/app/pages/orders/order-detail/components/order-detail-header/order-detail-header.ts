@@ -78,6 +78,16 @@ import { UserRole } from '@core/domain/order/order.types';
                 }"></span>
               <span>Pago: {{ order()?.estado_pago }}</span>
             </div>
+
+            @if (order()?.estado_pago === 'pagado' && (order()?.estado_pedido === 'pendiente' || order()?.estado_pedido === 'confirmado')) {
+              <div
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-extrabold uppercase tracking-wider border bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                data-testid="detail-badge-pagada-falta-entregar"
+              >
+                <lucide-icon name="check-circle-2" class="w-3.5 h-3.5 text-emerald-300" />
+                <span>Pagada · Falta entregar</span>
+              </div>
+            }
           </div>
         }
       </div>

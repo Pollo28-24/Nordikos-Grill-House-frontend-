@@ -128,6 +128,9 @@ export class OrdersService {
       metodo_pago_id: o.metodo_pago_id,
       tipo_servicio_id: o.tipo_servicio_id,
       turno_id: o.turno_id,
+      mesa_id: o.mesa_id ?? null,
+      numero_mesa: o.numero_mesa ?? null,
+      numero_comensales: o.numero_comensales ?? null,
       cliente_nombre: o.clientes?.nombre || 'Consumidor Final',
       tipo_servicio_nombre: o.tipos_servicio?.nombre || 'N/A'
     };
@@ -269,7 +272,9 @@ export class OrdersService {
       p_tipo_servicio_id: dto.tipo_servicio_id,
       p_turno_id: dto.turno_id ?? null,
       p_nota_general: dto.nota_general ?? null,
+      p_mesa_id: dto.mesa_id ?? null,
       p_numero_mesa: dto.numero_mesa ?? null,
+      p_numero_comensales: dto.numero_comensales ?? null,
       p_direccion_entrega: dto.direccion_entrega ?? null,
       p_referencias: dto.referencias ?? null,
     });
@@ -505,7 +510,9 @@ export class OrdersService {
     newServiceTypeId: number,
     newServiceCode: ServiceTypeCode,
     options?: {
+      mesa_id?: number | null;
       numero_mesa?: string | null;
+      numero_comensales?: number | null;
       direccion_entrega?: string | null;
       newServiceName?: string;
     }
@@ -527,7 +534,9 @@ export class OrdersService {
       newServiceTypeId,
       newServiceCode,
       newServiceName: options?.newServiceName,
+      mesa_id: options?.mesa_id,
       numero_mesa: options?.numero_mesa,
+      numero_comensales: options?.numero_comensales,
       direccion_entrega: options?.direccion_entrega,
     };
 
@@ -548,7 +557,11 @@ export class OrdersService {
       newServiceCode,
       nextAggregate.numero_mesa ?? null,
       nextAggregate.direccion_entrega ?? null,
-      commandId
+      commandId,
+      {
+        mesaId: nextAggregate.mesa_id ?? null,
+        numeroComensales: nextAggregate.numero_comensales ?? null,
+      }
     );
 
     if (repoResult.success) {

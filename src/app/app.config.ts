@@ -128,6 +128,7 @@ import {
   Split,
   Delete,
   ShieldAlert,
+  Armchair,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -263,6 +264,7 @@ providers: [
         Split,
         Delete,
         ShieldAlert,
+        Armchair,
       }),
     ),
   ],

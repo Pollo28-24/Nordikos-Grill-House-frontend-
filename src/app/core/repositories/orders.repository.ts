@@ -126,7 +126,7 @@ export class OrdersRepository {
   }
 
   /**
-   * Persiste el cambio de tipo de servicio (Mesa / Llevar / Domicilio).
+   * Persiste el cambio de tipo de servicio o mesa vía RPC atómica en servidor.
    */
   async persistServiceTypeChange(
     orderId: number,
@@ -134,37 +134,59 @@ export class OrdersRepository {
     serviceCode: ServiceTypeCode,
     numeroMesa: string | null,
     direccionEntrega: string | null,
-    commandId: string
-  ): Promise<RepositoryExecutionResult<{ serviceCode: ServiceTypeCode }>> {
+    commandId: string,
+    options?: {
+      mesaId?: number | null;
+      numeroComensales?: number | null;
+    }
+  ): Promise<RepositoryExecutionResult<{ serviceCode: ServiceTypeCode; mesaId?: number | null; numeroMesa?: string | null }>> {
+    const nonRetryableCodes = new Set([
+      'ORDER_NOT_FOUND',
+      'ORDER_CANCELLED',
+      'ORDER_LOCKED_FOR_SERVICE_CHANGE',
+      'TABLE_NOT_AVAILABLE',
+      'INVALID_GUEST_COUNT',
+      'SERVICE_TYPE_INVALID',
+      '42501',
+    ]);
+
     return this.executeWithRetry(async () => {
-      const updatePayload: any = {
-        tipo_servicio_id: serviceTypeId,
-        numero_mesa: serviceCode === 'comedor' ? numeroMesa : null,
+      const { data, error } = await this.api.changeServiceOrMesa({
+        p_order_id: orderId,
+        p_tipo_servicio_id: serviceTypeId,
+        p_mesa_id: serviceCode === 'comedor' ? (options?.mesaId ?? null) : null,
+        p_numero_mesa: serviceCode === 'comedor' ? numeroMesa : null,
+        p_numero_comensales: serviceCode === 'comedor' ? (options?.numeroComensales ?? null) : null,
+        p_direccion_entrega: serviceCode === 'domicilio' ? (direccionEntrega ?? null) : null,
+      });
+
+      if (error) {
+        const err = error as Error & { error_code?: string; nonRetryable?: boolean };
+        if (err.error_code && nonRetryableCodes.has(err.error_code)) {
+          err.nonRetryable = true;
+        }
+        throw err;
+      }
+
+      const persistedMesaId =
+        data && typeof data['mesa_id'] === 'number'
+          ? data['mesa_id']
+          : (serviceCode === 'comedor' ? (options?.mesaId ?? null) : null);
+      const persistedNumeroMesa =
+        data && typeof data['numero_mesa'] === 'string'
+          ? data['numero_mesa']
+          : (serviceCode === 'comedor' ? numeroMesa : null);
+
+      this.logger.info(
+        'Servicio/mesa actualizado vía RPC en Supabase',
+        { orderId, serviceCode, mesaId: persistedMesaId, numeroMesa: persistedNumeroMesa, commandId },
+        'OrdersRepository'
+      );
+      return {
+        serviceCode,
+        mesaId: persistedMesaId,
+        numeroMesa: persistedNumeroMesa,
       };
-
-      if (serviceCode === 'domicilio' && direccionEntrega) {
-        // En esquemas donde la dirección o nota incluye el destino
-        updatePayload.direccion_entrega = direccionEntrega;
-      }
-
-      // Actualizar en BD usando Supabase directamente
-      const { data, error } = await this.supabase
-        .from('orders')
-        .update(updatePayload)
-        .eq('id', orderId)
-        .select('id');
-
-      if (error) throw error;
-      if (!data || data.length === 0) {
-        const noRowsError: any = new Error(
-          'No se pudo actualizar el tipo de servicio (la orden no existe o requiere permisos de gerencia).'
-        );
-        noRowsError.nonRetryable = true;
-        throw noRowsError;
-      }
-
-      this.logger.info('Tipo de servicio actualizado en Supabase', { orderId, serviceCode, numeroMesa, commandId }, 'OrdersRepository');
-      return { serviceCode };
     }, commandId);
   }
 
@@ -314,7 +336,9 @@ export class OrdersRepository {
       tipo_servicio_id: Number(order.tipo_servicio_id || 1),
       tipo_servicio_codigo: serviceCode,
       tipo_servicio_nombre: order.tipos_servicio?.nombre || undefined,
+      mesa_id: order.mesa_id ? Number(order.mesa_id) : null,
       numero_mesa: order.numero_mesa ? String(order.numero_mesa) : null,
+      numero_comensales: order.numero_comensales ? Number(order.numero_comensales) : null,
       direccion_entrega: order.direccion_entrega ? String(order.direccion_entrega) : null,
       turno_id: order.turno_id ? Number(order.turno_id) : null,
       estado_pedido: order.estado_pedido || 'pendiente',

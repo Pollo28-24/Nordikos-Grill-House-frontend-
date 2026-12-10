@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import {
   LucideAngularModule,
   ShoppingBag,
@@ -25,6 +25,7 @@ import { OrdersRepository } from '../repositories/orders.repository';
 import { LoggerService } from './logger.service';
 import { ToastService } from './toast.service';
 import { ProductsService } from './products.service';
+import { TablesService } from './tables.service';
 import { OrderCreateDto } from '../models/order.model';
 import { translateOrderCreateError } from '../utils/order-error.utils';
 import { NewOrderCart } from '../../pages/orders/new-order/cart/cart';
@@ -243,7 +244,9 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       expect(apiSpy.rpcCreateOrderV1).toHaveBeenCalledWith(
         jasmine.objectContaining({
           p_nota_general: 'Sin cebolla',
+          p_mesa_id: null,
           p_numero_mesa: null,
+          p_numero_comensales: null,
           p_direccion_entrega: null,
           p_referencias: null,
         })
@@ -251,6 +254,38 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       expect(dbSpy.markSynced).toHaveBeenCalledOnceWith(dto.client_request_id);
       expect(dbSpy.markFailed).not.toHaveBeenCalled();
       expect(toastSpy.show).not.toHaveBeenCalled();
+    });
+
+    it('compatibilidad offline con mesa_id y numero_comensales: preserva órdenes legacy sin mesa_id y envía nuevos campos cuando existen', async () => {
+      const dtoWithMesa = buildSampleDto({
+        client_request_id: 'feedface-4444-5555-6666-000000000004',
+        mesa_id: 7,
+        numero_mesa: 'T1',
+        numero_comensales: 4,
+      });
+      const pendingOrder: LocalOrder = {
+        id: dtoWithMesa.client_request_id,
+        status: 'pending',
+        payload: dtoWithMesa,
+        createdAt: Date.now(),
+      };
+      ordersService.isOnline.set(true);
+      dbSpy.getPending.and.resolveTo([pendingOrder]);
+      apiSpy.rpcCreateOrderV1.and.resolveTo({
+        data: { status: 'success', order_id: 888, total: 190 },
+        error: null,
+      } as any);
+
+      await ordersService.syncQueue();
+
+      expect(apiSpy.rpcCreateOrderV1).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          p_mesa_id: 7,
+          p_numero_mesa: 'T1',
+          p_numero_comensales: 4,
+        })
+      );
+      expect(dbSpy.markSynced).toHaveBeenCalledOnceWith(dtoWithMesa.client_request_id);
     });
   });
 
@@ -270,10 +305,22 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       remove: jasmine.Spy;
       addItemsToOrder: jasmine.Spy;
     };
+    let tablesServiceMock: any;
+    let queryParamMapSig: ReturnType<typeof signal<any>>;
     let toastSpy: jasmine.SpyObj<ToastService>;
     let routerSpy: jasmine.SpyObj<Router>;
 
     beforeEach(async () => {
+      queryParamMapSig = signal(convertToParamMap({}));
+      tablesServiceMock = {
+        tables: signal([
+          { id: 1, sucursal_id: 1, zona_id: 1, zona_nombre: 'Salón Principal', numero: 'M1', nombre: 'Mesa 1', capacidad: 4, estado: 'disponible', activa: true, orden_actual_id: null, unida_a_mesa_id: null },
+        ]),
+        tablesWithOrders: signal([
+          { id: 1, sucursal_id: 1, zona_id: 1, zona_nombre: 'Salón Principal', numero: 'M1', nombre: 'Mesa 1', capacidad: 4, estado: 'disponible', activa: true, orden_actual_id: null, unida_a_mesa_id: null, cuentas_activas: [], total_acumulado: 0, tiene_pagada_sin_entregar: false },
+        ]),
+        loadBoard: jasmine.createSpy('loadBoard').and.resolveTo(),
+      };
       ordersServiceMock = {
         cart: signal<any[]>([
           {
@@ -297,11 +344,11 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
         getClients: jasmine.createSpy('getClients').and.resolveTo({ data: [], error: null }),
         createOrder: jasmine.createSpy('createOrder'),
         clearCart: jasmine.createSpy('clearCart').and.callFake(() => ordersServiceMock.cart.set([])),
-        getOrderById: jasmine.createSpy('getOrderById'),
+        getOrderById: jasmine.createSpy('getOrderById').and.resolveTo({ order: null, orderError: null }),
         increment: jasmine.createSpy('increment'),
         decrement: jasmine.createSpy('decrement'),
         remove: jasmine.createSpy('remove'),
-        addItemsToOrder: jasmine.createSpy('addItemsToOrder'),
+        addItemsToOrder: jasmine.createSpy('addItemsToOrder').and.resolveTo(),
       };
       toastSpy = jasmine.createSpyObj<ToastService>('ToastService', ['show']);
       routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
@@ -328,6 +375,17 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
           provideZonelessChangeDetection(),
           { provide: OrdersService, useValue: ordersServiceMock },
           { provide: ProductsService, useValue: { products: signal([]) } },
+          { provide: TablesService, useValue: tablesServiceMock },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                get queryParamMap() {
+                  return queryParamMapSig();
+                },
+              },
+            },
+          },
           { provide: ToastService, useValue: toastSpy },
           { provide: Router, useValue: routerSpy },
           { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
@@ -444,6 +502,96 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
       const alertEl: HTMLElement | null = fixture.nativeElement.querySelector('[role="alert"]');
       expect(alertEl).not.toBeNull();
       expect(alertEl?.textContent).toContain(translatedErr);
+    });
+
+    it('Agregar productos a esta cuenta (editingOrderId activo desde /tables): usa addItemsToOrder (agregar_items_orden_v1) y NO crea nueva orden', async () => {
+      ordersServiceMock.editingOrderId.set(501);
+      ordersServiceMock.addItemsToOrder.and.resolveTo();
+
+      const fixture = TestBed.createComponent(NewOrderCart);
+      const component = fixture.componentInstance;
+      await component.loadCatalogs();
+      fixture.detectChanges();
+
+      await component.submit();
+      fixture.detectChanges();
+
+      expect(ordersServiceMock.addItemsToOrder).toHaveBeenCalledOnceWith(
+        501,
+        jasmine.any(Array),
+        '',
+        0
+      );
+      expect(ordersServiceMock.createOrder).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/orders/by-service']);
+    });
+
+    it('createNewOrder con mesa seleccionada envía mesa_id, numero_mesa y numero_comensales', async () => {
+      ordersServiceMock.getServiceTypes.and.resolveTo({
+        data: [{ id: 1, nombre: 'En mesa' }],
+        error: null,
+      });
+      ordersServiceMock.createOrder.and.resolveTo({
+        status: 'success',
+        order_id: 990,
+        total: 120,
+      });
+
+      const fixture = TestBed.createComponent(NewOrderCart);
+      const component = fixture.componentInstance;
+      await component.loadCatalogs();
+      component.onMesaSelectionChange('1');
+      component.form.patchValue({ numero_comensales: 4 });
+      fixture.detectChanges();
+
+      await component.submit();
+
+      expect(ordersServiceMock.createOrder).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          tipo_servicio_id: 1,
+          mesa_id: 1,
+          numero_mesa: 'M1',
+          numero_comensales: 4,
+        })
+      );
+      expect(translateOrderCreateError('TABLE_NOT_AVAILABLE')).toContain('mesa seleccionada');
+      expect(translateOrderCreateError('ORDER_LOCKED_FOR_SERVICE_CHANGE')).toContain('administración');
+    });
+
+    it('preselecciona mesa y comensales desde queryParams mesaId/comensales (navegación desde /tables)', async () => {
+      queryParamMapSig.set(convertToParamMap({ mesaId: '1', comensales: '3' }));
+      ordersServiceMock.getServiceTypes.and.resolveTo({
+        data: [
+          { id: 2, nombre: 'Para llevar' },
+          { id: 1, nombre: 'En mesa' },
+        ],
+        error: null,
+      });
+      ordersServiceMock.createOrder.and.resolveTo({
+        status: 'success',
+        order_id: 991,
+        total: 120,
+      });
+
+      const fixture = TestBed.createComponent(NewOrderCart);
+      const component = fixture.componentInstance;
+      await component.loadCatalogs();
+      fixture.detectChanges();
+
+      expect(component.form.value.tipo_servicio_id).toBe(1);
+      expect(component.form.value.mesa_id).toBe(1);
+      expect(component.form.value.numero_mesa).toBe('M1');
+      expect(component.form.value.numero_comensales).toBe(3);
+
+      await component.submit();
+      expect(ordersServiceMock.createOrder).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          tipo_servicio_id: 1,
+          mesa_id: 1,
+          numero_mesa: 'M1',
+          numero_comensales: 3,
+        })
+      );
     });
   });
 });

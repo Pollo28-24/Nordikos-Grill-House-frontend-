@@ -57,7 +57,9 @@ export interface OrderSnapshot {
   readonly tipo_servicio_id: number;
   readonly tipo_servicio_codigo: ServiceTypeCode;
   readonly tipo_servicio_nombre?: string;
+  readonly mesa_id?: number | null;
   readonly numero_mesa?: string | null;
+  readonly numero_comensales?: number | null;
   readonly direccion_entrega?: string | null;
   readonly turno_id: number | null;
   readonly estado_pedido: OrderStatus;
@@ -116,7 +118,9 @@ export interface ChangeServiceTypeCommand extends BaseOrderCommand {
   readonly newServiceTypeId: number;
   readonly newServiceCode: ServiceTypeCode;
   readonly newServiceName?: string;
+  readonly mesa_id?: number | null;
   readonly numero_mesa?: string | null;
+  readonly numero_comensales?: number | null;
   readonly direccion_entrega?: string | null;
 }
 

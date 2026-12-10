@@ -1,0 +1,56 @@
+export type MesaEstado = 'disponible' | 'ocupada' | 'reservada' | 'limpieza' | 'fuera_servicio';
+
+export interface ZonaMesa {
+  id: number;
+  sucursal_id: number;
+  nombre: string;
+  descripcion: string | null;
+  orden_visual: number;
+  activa: boolean;
+}
+
+export interface MesaOrdenActiva {
+  id: number;
+  numero_orden: number | null;
+  mesa_id: number;
+  numero_mesa: string | null;
+  numero_comensales: number | null;
+  estado_pedido: string;
+  estado_pago: string;
+  total: number;
+  total_pagado: number;
+  fecha_creacion: string;
+  nota_general: string | null;
+  cliente_nombre: string;
+  pagada_falta_entregar: boolean;
+}
+
+export interface MesaOperativa {
+  id: number;
+  sucursal_id: number;
+  zona_id: number;
+  zona_nombre?: string;
+  numero: string;
+  nombre: string | null;
+  capacidad: number;
+  estado: MesaEstado;
+  orden_actual_id: number | null;
+  unida_a_mesa_id: number | null;
+  activa: boolean;
+  qr_generado_en?: string;
+  updated_at?: string;
+}
+
+export interface MesaConCuentas extends MesaOperativa {
+  cuentas_activas: MesaOrdenActiva[];
+  total_acumulado: number;
+  tiene_pagada_sin_entregar: boolean;
+}
+
+export interface MesaEstadoCambioResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  mesa_id?: number;
+  estado?: MesaEstado;
+}

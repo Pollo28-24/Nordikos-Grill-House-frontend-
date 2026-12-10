@@ -75,8 +75,16 @@ export class OrderAggregate {
     return this.snapshot.tipo_servicio_codigo;
   }
 
+  public get mesa_id() {
+    return this.snapshot.mesa_id ?? null;
+  }
+
   public get numero_mesa() {
     return this.snapshot.numero_mesa;
+  }
+
+  public get numero_comensales() {
+    return this.snapshot.numero_comensales ?? null;
   }
 
   public get direccion_entrega() {
@@ -332,7 +340,12 @@ export class OrderAggregate {
       return this.failureResult(cmd.commandId, prereqCheck.error || 'Prerrequisitos de servicio inválidos.');
     }
 
+    const finalMesaId = cmd.newServiceCode === 'comedor' ? (cmd.mesa_id ?? null) : null;
     const finalMesa = cmd.newServiceCode === 'comedor' ? (cmd.numero_mesa?.trim() ?? null) : null;
+    const finalComensales =
+      cmd.newServiceCode === 'comedor'
+        ? (cmd.numero_comensales ?? this.snapshot.numero_comensales ?? null)
+        : null;
     const finalDir = cmd.newServiceCode === 'domicilio' ? (cmd.direccion_entrega?.trim() ?? null) : null;
 
     const updatedSnapshot: OrderSnapshot = {
@@ -341,7 +354,9 @@ export class OrderAggregate {
       tipo_servicio_id: cmd.newServiceTypeId,
       tipo_servicio_codigo: cmd.newServiceCode,
       tipo_servicio_nombre: cmd.newServiceName ?? this.snapshot.tipo_servicio_nombre,
+      mesa_id: finalMesaId,
       numero_mesa: finalMesa,
+      numero_comensales: finalComensales,
       direccion_entrega: finalDir,
     };
     const newAggregate = new OrderAggregate(updatedSnapshot);
@@ -353,7 +368,9 @@ export class OrderAggregate {
       previousType: this.snapshot.tipo_servicio_codigo,
       newType: cmd.newServiceCode,
       newServiceTypeId: cmd.newServiceTypeId,
+      mesa_id: finalMesaId,
       numero_mesa: finalMesa,
+      numero_comensales: finalComensales,
       direccion_entrega: finalDir,
       timestamp: new Date().toISOString(),
     };
@@ -366,7 +383,9 @@ export class OrderAggregate {
       details: {
         from: this.snapshot.tipo_servicio_codigo,
         to: cmd.newServiceCode,
+        mesa_id: finalMesaId,
         numero_mesa: finalMesa,
+        numero_comensales: finalComensales,
         direccion_entrega: finalDir,
       },
     };
