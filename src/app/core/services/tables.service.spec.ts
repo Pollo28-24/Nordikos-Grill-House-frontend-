@@ -78,6 +78,9 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
       'getTables',
       'getActiveTableOrders',
       'setManualState',
+      'manageTableAdmin',
+      'createZone',
+      'updateZone',
       'createTablesRealtimeChannel',
       'removeRealtimeChannel',
     ]);
@@ -87,6 +90,9 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
     apiSpy.getTables.and.resolveTo({ data: sampleTables, error: null } as any);
     apiSpy.getActiveTableOrders.and.resolveTo({ data: sampleActiveOrders, error: null } as any);
     apiSpy.setManualState.and.resolveTo({ data: { status: 'success', mesa_id: 2, estado: 'limpieza' }, error: null } as any);
+    apiSpy.manageTableAdmin.and.resolveTo({ data: { status: 'success', mesa: sampleTables[1] }, error: null } as any);
+    apiSpy.createZone.and.resolveTo({ data: sampleZones[0], error: null } as any);
+    apiSpy.updateZone.and.resolveTo({ data: sampleZones[0], error: null } as any);
   });
 
   it('TablesApi.getTables excluye token_qr de la proyección y suscribe Realtime solo a public.mesas', () => {
@@ -234,5 +240,86 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
     const ok = await service.changeManualState(2, 'limpieza');
     expect(ok.success).toBeTrue();
     expect(apiSpy.getTables).toHaveBeenCalledTimes(1);
+  });
+
+  it('restaura tablero de mesas desde caché offline ante fallo de red y bloquea mutaciones admin offline', async () => {
+    const cacheMock = {
+      saveSnapshot: jasmine.createSpy('saveSnapshot').and.resolveTo(),
+      getSnapshot: jasmine.createSpy('getSnapshot').and.resolveTo({
+        key: 'tables:board:v1',
+        updatedAt: Date.now(),
+        data: {
+          zones: sampleZones,
+          tables: sampleTables,
+          activeOrders: [
+            {
+              id: 501,
+              numero_orden: 12,
+              mesa_id: 1,
+              numero_mesa: 'M1',
+              numero_comensales: 3,
+              estado_pedido: 'confirmado',
+              estado_pago: 'pagado',
+              total: 320,
+              total_pagado: 320,
+              fecha_creacion: '2026-12-10T18:00:00Z',
+              nota_general: null,
+              cliente_nombre: 'Ana López',
+              pagada_falta_entregar: true,
+            },
+          ],
+        },
+      }),
+    };
+
+    apiSpy.getTables.and.rejectWith(new TypeError('Failed to fetch'));
+
+    const { PosOfflineCacheService } = await import('@core/services/pos-offline-cache.service');
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        TablesService,
+        { provide: TablesApi, useValue: apiSpy },
+        { provide: LoggerService, useValue: loggerSpy },
+        { provide: PosOfflineCacheService, useValue: cacheMock },
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+
+    const service = TestBed.inject(TablesService);
+    await service.loadBoard();
+
+    expect(service.error()).toBeNull();
+    expect(service.offlineNotice()).toContain('Modo sin conexión');
+    expect(service.tables().length).toBe(2);
+
+    const onLineSpy = spyOnProperty(navigator, 'onLine', 'get').and.returnValue(false);
+    const offlineMutation = await service.saveTableAdmin('crear', null, {
+      zona_id: 1,
+      numero: 'M9',
+      capacidad: 4,
+    });
+    expect(offlineMutation.success).toBeFalse();
+    expect(offlineMutation.error).toContain('Sin conexión');
+    expect(apiSpy.manageTableAdmin).not.toHaveBeenCalled();
+
+    onLineSpy.and.returnValue(true);
+    const onlineCreate = await service.saveTableAdmin('crear', null, {
+      zona_id: 1,
+      numero: 'M9',
+      capacidad: 4,
+    });
+    expect(apiSpy.manageTableAdmin).toHaveBeenCalledWith('crear', null, {
+      zona_id: 1,
+      numero: 'M9',
+      capacidad: 4,
+    });
+    expect(onlineCreate.success).toBeTrue();
+
+    await service.saveZoneAdmin(null, { nombre: 'Jardín', orden_visual: 3, activa: true });
+    expect(apiSpy.createZone).toHaveBeenCalled();
+
+    await service.saveZoneAdmin(2, { nombre: 'Terraza VIP', activa: true });
+    expect(apiSpy.updateZone).toHaveBeenCalledWith(2, { nombre: 'Terraza VIP', activa: true });
   });
 });

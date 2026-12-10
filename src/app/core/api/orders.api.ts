@@ -14,6 +14,7 @@ export class OrdersApi {
         subtotal, total_descuentos, total_pagado, turno_caja_id, total, propina,
         estado_pedido, estado_pago, metodo_pago_id, tipo_servicio_id, turno_id,
         mesa_id, numero_mesa, numero_comensales,
+        direccion_entrega, referencias, latitude, longitude, accuracy,
         clientes (id, nombre, telefono, email, direccion), tipos_servicio (nombre)
       `)
       .order('fecha_creacion', { ascending: false });

@@ -10,19 +10,35 @@ import { isPlatformBrowser } from '@angular/common';
 import { TablesApi } from '@core/api/tables.api';
 import { LoggerService } from '@core/services/logger.service';
 import {
+  isBrowserOffline,
+  isNetworkFailure,
+  PosOfflineCacheService,
+} from '@core/services/pos-offline-cache.service';
+import {
+  MesaAdminPayload,
   MesaConCuentas,
   MesaEstado,
   MesaOperativa,
   MesaOrdenActiva,
+  ZonaAdminPayload,
   ZonaMesa,
 } from '@core/models/table.model';
+import { translateOrderCreateError } from '@core/utils/order-error.utils';
 
 export const TABLES_REALTIME_DEBOUNCE_MS = 300;
+const TABLES_BOARD_CACHE_KEY = 'tables:board:v1';
+
+interface TablesBoardSnapshot {
+  zones: ZonaMesa[];
+  tables: MesaOperativa[];
+  activeOrders: MesaOrdenActiva[];
+}
 
 @Injectable({ providedIn: 'root' })
 export class TablesService {
   private readonly api = inject(TablesApi);
   private readonly logger = inject(LoggerService);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -33,19 +49,33 @@ export class TablesService {
   readonly loading = signal(false);
   readonly refreshing = signal(false);
   readonly updatingTableId = signal<number | null>(null);
+  readonly savingAdmin = signal(false);
   readonly error = signal<string | null>(null);
+  readonly offlineNotice = signal<string | null>(null);
 
   readonly selectedZoneId = signal<number | null>(null);
   readonly selectedStatusFilter = signal<'all' | MesaEstado>('all');
+  readonly showInactiveTables = signal(false);
 
   private realtimeChannel: any = null;
   private realtimeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onBrowserOnline = () => {
+    void this.loadBoard();
+  };
 
   constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      window.addEventListener('online', this.onBrowserOnline);
+    }
     this.destroyRef.onDestroy(() => {
+      if (isPlatformBrowser(this.platformId)) {
+        window.removeEventListener('online', this.onBrowserOnline);
+      }
       this.unsubscribeRealtime();
     });
   }
+
+  readonly activeZones = computed(() => this.zones().filter((z) => z.activa));
 
   readonly zoneNameById = computed(() => {
     const map = new Map<number, string>();
@@ -83,7 +113,9 @@ export class TablesService {
   readonly filteredTables = computed<MesaConCuentas[]>(() => {
     const zoneId = this.selectedZoneId();
     const status = this.selectedStatusFilter();
+    const includeInactive = this.showInactiveTables();
     return this.tablesWithOrders().filter((mesa) => {
+      if (!includeInactive && !mesa.activa) return false;
       if (zoneId !== null && mesa.zona_id !== zoneId) return false;
       if (status !== 'all' && mesa.estado !== status) return false;
       return true;
@@ -91,7 +123,7 @@ export class TablesService {
   });
 
   readonly summary = computed(() => {
-    const all = this.tablesWithOrders();
+    const all = this.tablesWithOrders().filter((m) => m.activa);
     return {
       total: all.length,
       disponible: all.filter((m) => m.estado === 'disponible').length,
@@ -100,8 +132,14 @@ export class TablesService {
       limpieza: all.filter((m) => m.estado === 'limpieza').length,
       fuera_servicio: all.filter((m) => m.estado === 'fuera_servicio').length,
       pagada_falta_entregar: all.filter((m) => m.tiene_pagada_sin_entregar).length,
+      inactivas: this.tablesWithOrders().filter((m) => !m.activa).length,
     };
   });
+
+  async setShowInactiveTables(show: boolean): Promise<void> {
+    this.showInactiveTables.set(show);
+    await this.loadBoard();
+  }
 
   async loadBoard(): Promise<void> {
     const isInitial = this.tables().length === 0;
@@ -111,11 +149,24 @@ export class TablesService {
       this.refreshing.set(true);
     }
     this.error.set(null);
+    this.offlineNotice.set(null);
+
+    const includeInactive = this.showInactiveTables();
+
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      const restored = await this.restoreBoardFromCache();
+      if (!restored) {
+        this.error.set('Sin conexión a internet y no hay un respaldo local del tablero de mesas.');
+      }
+      this.loading.set(false);
+      this.refreshing.set(false);
+      return;
+    }
 
     try {
       const [zonesRes, tablesRes, ordersRes] = await Promise.all([
-        this.api.getZones(),
-        this.api.getTables(),
+        includeInactive ? this.api.getZones(true) : this.api.getZones(),
+        includeInactive ? this.api.getTables(true) : this.api.getTables(),
         this.api.getActiveTableOrders(),
       ]);
 
@@ -123,10 +174,26 @@ export class TablesService {
       if (tablesRes.error) throw tablesRes.error;
       if (ordersRes.error) throw ordersRes.error;
 
-      this.zones.set((zonesRes.data as ZonaMesa[]) ?? []);
-      this.tables.set((tablesRes.data as MesaOperativa[]) ?? []);
-      this.activeOrders.set(this.mapActiveOrders(ordersRes.data ?? []));
+      const zones = (zonesRes.data as ZonaMesa[]) ?? [];
+      const tables = (tablesRes.data as MesaOperativa[]) ?? [];
+      const activeOrders = this.mapActiveOrders(ordersRes.data ?? []);
+
+      this.zones.set(zones);
+      this.tables.set(tables);
+      this.activeOrders.set(activeOrders);
+
+      await this.offlineCache?.saveSnapshot<TablesBoardSnapshot>(TABLES_BOARD_CACHE_KEY, {
+        zones,
+        tables,
+        activeOrders,
+      });
     } catch (err: unknown) {
+      if (isNetworkFailure(err)) {
+        const restored = await this.restoreBoardFromCache();
+        if (restored) {
+          return;
+        }
+      }
       const msg = err instanceof Error ? err.message : 'Error cargando el tablero de mesas';
       this.logger.error('Error al cargar tablero de mesas', err, 'TablesService');
       this.error.set(msg);
@@ -140,23 +207,44 @@ export class TablesService {
    * Refresca mesas y cuentas activas (reutilizado por debounce Realtime).
    */
   async refetchTablesAndActiveOrders(): Promise<void> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return;
+    }
+
+    const includeInactive = this.showInactiveTables();
     try {
       const [tablesRes, ordersRes] = await Promise.all([
-        this.api.getTables(),
+        includeInactive ? this.api.getTables(true) : this.api.getTables(),
         this.api.getActiveTableOrders(),
       ]);
 
       if (tablesRes.error) throw tablesRes.error;
       if (ordersRes.error) throw ordersRes.error;
 
-      this.tables.set((tablesRes.data as MesaOperativa[]) ?? []);
-      this.activeOrders.set(this.mapActiveOrders(ordersRes.data ?? []));
+      const tables = (tablesRes.data as MesaOperativa[]) ?? [];
+      const activeOrders = this.mapActiveOrders(ordersRes.data ?? []);
+      this.tables.set(tables);
+      this.activeOrders.set(activeOrders);
+      this.offlineNotice.set(null);
+
+      await this.offlineCache?.saveSnapshot<TablesBoardSnapshot>(TABLES_BOARD_CACHE_KEY, {
+        zones: this.zones(),
+        tables,
+        activeOrders,
+      });
     } catch (err: unknown) {
       this.logger.warn('Error al refrescar mesas tras evento Realtime', err, 'TablesService');
     }
   }
 
   async changeManualState(mesaId: number, estado: MesaEstado): Promise<{ success: boolean; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: se requiere conexión para cambiar el estado de la mesa.',
+      };
+    }
+
     this.updatingTableId.set(mesaId);
     try {
       const { error } = await this.api.setManualState(mesaId, estado);
@@ -171,6 +259,86 @@ export class TablesService {
     } finally {
       this.updatingTableId.set(null);
     }
+  }
+
+  async saveTableAdmin(
+    accion: 'crear' | 'actualizar',
+    mesaId: number | null,
+    payload: Partial<MesaAdminPayload>
+  ): Promise<{ success: boolean; mesa?: MesaOperativa; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: necesitas red para crear o editar mesas.',
+      };
+    }
+
+    this.savingAdmin.set(true);
+    try {
+      const { data, error } = await this.api.manageTableAdmin(accion, mesaId, payload);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      await this.loadBoard();
+      return { success: true, mesa: data?.mesa };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la mesa.';
+      return { success: false, error: msg };
+    } finally {
+      this.savingAdmin.set(false);
+    }
+  }
+
+  async toggleTableActive(mesaId: number, activa: boolean): Promise<{ success: boolean; error?: string }> {
+    return this.saveTableAdmin('actualizar', mesaId, { activa });
+  }
+
+  async saveZoneAdmin(
+    zonaId: number | null,
+    payload: Partial<ZonaAdminPayload>
+  ): Promise<{ success: boolean; zona?: ZonaMesa; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: necesitas red para crear o editar zonas.',
+      };
+    }
+
+    this.savingAdmin.set(true);
+    try {
+      const res =
+        zonaId === null
+          ? await this.api.createZone(payload as ZonaAdminPayload)
+          : await this.api.updateZone(zonaId, payload);
+
+      if (res.error) {
+        const msg = translateOrderCreateError(res.error.code, res.error.message);
+        return { success: false, error: msg };
+      }
+
+      await this.loadBoard();
+      return { success: true, zona: res.data as ZonaMesa };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la zona.';
+      return { success: false, error: msg };
+    } finally {
+      this.savingAdmin.set(false);
+    }
+  }
+
+  private async restoreBoardFromCache(): Promise<boolean> {
+    const cached = await this.offlineCache?.getSnapshot<TablesBoardSnapshot>(TABLES_BOARD_CACHE_KEY);
+    if (!cached?.data) {
+      return false;
+    }
+
+    this.zones.set(cached.data.zones ?? []);
+    this.tables.set(cached.data.tables ?? []);
+    this.activeOrders.set(cached.data.activeOrders ?? []);
+    this.offlineNotice.set(
+      'Modo sin conexión: mostrando la última copia guardada de mesas y cuentas. Las acciones de caja o edición de salón requieren conexión.'
+    );
+    return true;
   }
 
   /**

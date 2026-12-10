@@ -25,6 +25,11 @@ import { OrdersRepository } from '../repositories/orders.repository';
 import { LoggerService } from './logger.service';
 import { ToastService } from './toast.service';
 import { ProductsService } from './products.service';
+import { ProductsApi } from '../api/products.api';
+import { PosOfflineCacheService } from './pos-offline-cache.service';
+import { AuthService } from '@auth/data-access/auth.services';
+import { SupabaseStorageService } from '@core/services/supabase-storage.service';
+import { SupabaseService } from '@shared/data-access/supabase.service';
 import { TablesService } from './tables.service';
 import { OrderCreateDto } from '../models/order.model';
 import { translateOrderCreateError } from '../utils/order-error.utils';
@@ -592,6 +597,118 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
           numero_comensales: 3,
         })
       );
+    });
+  });
+
+  describe('Resiliencia offline: catálogos y aislamiento de caché', () => {
+    it('OrdersService devuelve métodos de pago, servicios y detalle de orden desde caché offline ante fallo de red', async () => {
+      const snapshots = new Map<string, any>([
+        ['catalog:payment_methods', { key: 'catalog:payment_methods', updatedAt: 1, data: [{ id: 1, nombre: 'Efectivo' }] }],
+        ['catalog:service_types', { key: 'catalog:service_types', updatedAt: 1, data: [{ id: 1, nombre: 'En mesa' }] }],
+        [
+          'orders:detail:55',
+          {
+            key: 'orders:detail:55',
+            updatedAt: 1,
+            data: { order: { id: 55, total: 240, numero_mesa: 'M1' }, items: [{ id: 1, nombre_producto: 'Burger' }] },
+          },
+        ],
+      ]);
+
+      const apiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
+        'getPaymentMethods',
+        'getServiceTypes',
+        'getOrderById',
+      ]);
+      apiSpy.getPaymentMethods.and.rejectWith(new TypeError('Failed to fetch'));
+      apiSpy.getServiceTypes.and.resolveTo({ data: null, error: new TypeError('Failed to fetch') } as any);
+      apiSpy.getOrderById.and.rejectWith(new TypeError('Failed to fetch'));
+
+      const cacheMock = {
+        getSnapshot: jasmine.createSpy('getSnapshot').and.callFake(async (k: string) => snapshots.get(k) ?? null),
+        saveSnapshot: jasmine.createSpy('saveSnapshot').and.resolveTo(),
+      };
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          OrdersService,
+          CartState,
+          { provide: OrdersApi, useValue: apiSpy },
+          { provide: OrdersRepository, useValue: {} },
+          { provide: OrderDatabase, useValue: { getPending: async () => [], getPendingCount: async () => 0 } },
+          { provide: LoggerService, useValue: { info: () => {}, warn: () => {}, error: () => {} } },
+          { provide: ToastService, useValue: { show: () => {} } },
+          { provide: PosOfflineCacheService, useValue: cacheMock },
+          { provide: PLATFORM_ID, useValue: 'browser' },
+        ],
+      });
+
+      const ordersService = TestBed.inject(OrdersService);
+      const pm = await ordersService.getPaymentMethods();
+      const st = await ordersService.getServiceTypes();
+      const detail = await ordersService.getOrderById(55);
+
+      expect(pm.error).toBeNull();
+      expect(pm.data).toEqual([{ id: 1, nombre: 'Efectivo' }]);
+      expect(st.error).toBeNull();
+      expect(st.data).toEqual([{ id: 1, nombre: 'En mesa' }]);
+      expect(detail.orderError).toBeNull();
+      expect(detail.order?.id).toBe(55);
+      expect(detail.items?.length).toBe(1);
+    });
+
+    it('ProductsService aisla el caché offline por scope (:manager vs :public) sin filtrar productos admin', async () => {
+      const store = new Map<string, any>([
+        [
+          'products:user:u-admin:manager',
+          { key: 'products:user:u-admin:manager', updatedAt: 1, data: [{ id: '1', nombre: 'Secreta', costo: 40 }] },
+        ],
+        [
+          'products:user:u-mesero:public',
+          { key: 'products:user:u-mesero:public', updatedAt: 1, data: [{ id: '2', nombre: 'Burger Pública' }] },
+        ],
+      ]);
+
+      const isManagerSig = signal(false);
+      const userSig = signal<{ id: string } | null>({ id: 'u-mesero' });
+
+      const productsApiMock = {
+        getAll: jasmine.createSpy('getAll').and.rejectWith(new TypeError('Failed to fetch')),
+        getAllAdmin: jasmine.createSpy('getAllAdmin').and.rejectWith(new TypeError('Failed to fetch')),
+      };
+
+      const cacheMock = {
+        getSnapshot: jasmine.createSpy('getSnapshot').and.callFake(async (k: string) => store.get(k) ?? null),
+        saveSnapshot: jasmine.createSpy('saveSnapshot').and.resolveTo(),
+      };
+
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          ProductsService,
+          { provide: ProductsApi, useValue: productsApiMock },
+          {
+            provide: AuthService,
+            useValue: {
+              isAuthenticated: () => true,
+              isAdminOrManager: isManagerSig,
+              user: userSig,
+            },
+          },
+          { provide: SupabaseStorageService, useValue: {} },
+          { provide: SupabaseService, useValue: { client: {} } },
+          { provide: LoggerService, useValue: { info: () => {}, warn: () => {}, error: () => {} } },
+          { provide: PosOfflineCacheService, useValue: cacheMock },
+          { provide: PLATFORM_ID, useValue: 'browser' },
+        ],
+      });
+
+      const productsService = TestBed.inject(ProductsService);
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(cacheMock.getSnapshot).toHaveBeenCalledWith('products:user:u-mesero:public');
+      expect(productsService.products().map((p: any) => p.nombre)).toEqual(['Burger Pública']);
     });
   });
 });

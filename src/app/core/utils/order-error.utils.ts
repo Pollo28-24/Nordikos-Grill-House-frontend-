@@ -165,6 +165,20 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'El número de comensales debe estar entre 1 y 50.',
   ORDER_LOCKED_FOR_SERVICE_CHANGE:
     'Solo administración o gerencia pueden cambiar el servicio o mesa de órdenes cerradas o con cobros.',
+  INVALID_ZONE:
+    'La zona seleccionada no existe o no es válida.',
+  INVALID_TABLE_NUMBER:
+    'El número o código de mesa es obligatorio.',
+  DUPLICATE_TABLE_NUMBER:
+    'Ya existe otra mesa registrada con ese número o código.',
+  INVALID_CAPACITY:
+    'La capacidad de la mesa debe estar entre 1 y 40 personas.',
+  INVALID_ACTION:
+    'Acción administrativa no válida.',
+  INVALID_PAYLOAD:
+    'Los datos enviados no tienen un formato válido.',
+  '23505':
+    'Ya existe otro registro con ese mismo nombre o identificador.',
   '42501':
     'No tienes permisos suficientes para realizar esta operación.',
 };

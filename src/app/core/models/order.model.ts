@@ -123,7 +123,10 @@ export interface OrderSummary {
   mesa_id?: number | null;
   numero_mesa?: string | null;
   numero_comensales?: number | null;
+  direccion_entrega?: string | null;
+  referencias?: string | null;
   cliente_nombre: string;
+  cliente_telefono?: string | null;
   tipo_servicio_nombre: string;
 }
 

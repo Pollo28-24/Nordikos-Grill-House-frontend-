@@ -1,75 +1,49 @@
-<header class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-50 no-print"> 
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+<header class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-50 no-print">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
 
     <!-- Brand -->
-    <a routerLink="/home" class="flex items-center gap-3">
-      <img src="assets/logo/logo 2 nordicos.jpg" alt="Logo" class="w-8 h-8 rounded-full object-cover" />
-      <div class="flex flex-col">
-        <span class="font-bold text-brand leading-none">Nórdicos</span>
-        <span class="text-[10px] text-zinc-400 leading-none hidden sm:block">Grill House</span>
+    <a routerLink="/home" class="flex items-center gap-2.5 shrink-0">
+      <img src="assets/logo/logo 2 nordicos.jpg" alt="Logo" class="w-8 h-8 rounded-full object-cover shrink-0" />
+      <div class="flex flex-col leading-tight">
+        <span class="font-bold text-brand leading-none whitespace-nowrap">Nórdicos</span>
+        <span class="text-[10px] text-zinc-400 leading-none hidden sm:block whitespace-nowrap">Grill House</span>
       </div>
     </a>
 
     <!-- Desktop Navigation - show on lg and up -->
-    <nav class="hidden lg:flex items-center gap-1">
+    <nav class="hidden lg:flex items-center gap-1 min-w-0">
 
-      <a 
-        routerLink="/home" 
+      <a
+        routerLink="/home"
         routerLinkActive="bg-zinc-800 text-white"
         [routerLinkActiveOptions]="{exact: true}"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+        class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all whitespace-nowrap shrink-0"
       >
         Inicio
       </a>
-
-      @if (isAdminOrManager()) {
-        <a 
-          routerLink="/products" 
-          routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-        >
-          Productos
-        </a>
-
-        <a 
-          routerLink="/categories" 
-          routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-        >
-          Categorías
-        </a>
-
-        <a 
-          routerLink="/manageModifiers/categories" 
-          routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
-        >
-          Modificadores
-        </a>
-      }
 
       @if (isPosStaff()) {
         <a
           routerLink="/tables"
           routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-1.5"
+          class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <lucide-icon name="armchair" class="w-4 h-4"></lucide-icon>
+          <lucide-icon name="armchair" class="w-4 h-4 shrink-0"></lucide-icon>
           <span>Mesas</span>
         </a>
 
-        <a 
-          routerLink="/orders" 
+        <a
+          routerLink="/orders"
           routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+          class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all whitespace-nowrap shrink-0"
         >
           Nueva orden
         </a>
 
-        <a 
-          routerLink="/orders/requests" 
+        <a
+          routerLink="/orders/requests"
           routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
+          class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <span>Solicitudes</span>
           @if (requestsService.pendingCount() > 0) {
@@ -82,65 +56,142 @@
         <a
           routerLink="/cash-register"
           routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
+          class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <lucide-icon name="wallet" class="w-4 h-4"></lucide-icon>
+          <lucide-icon name="wallet" class="w-4 h-4 shrink-0"></lucide-icon>
           <span>Caja</span>
           <span
-            class="w-2 h-2 rounded-full"
+            class="w-2 h-2 rounded-full shrink-0"
             [class]="hasOpenCashShift() ? 'bg-emerald-400' : 'bg-amber-400'"
             [title]="hasOpenCashShift() ? 'Turno de caja abierto' : 'Sin turno de caja abierto'"
           ></span>
         </a>
       }
 
-      @if (isAdminOrManager()) {
-        <a 
-          routerLink="/sales" 
-          routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
-        >
-          <lucide-icon name="trending-up" class="w-4 h-4"></lucide-icon>
-          Ventas
-        </a>
+      @if (isAdminOrManager() || isAdmin()) {
+        <div class="relative shrink-0">
+          @if (gestionMenuOpen()) {
+            <div class="fixed inset-0 z-40" (click)="closeGestionMenu()"></div>
+          }
+
+          <button
+            type="button"
+            (click)="toggleGestionMenu()"
+            data-testid="navbar-gestion-btn"
+            class="relative z-50 px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            [class]="isGestionActive() || gestionMenuOpen()
+              ? 'bg-zinc-800 text-white'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'"
+          >
+            <lucide-icon name="sliders-horizontal" class="w-4 h-4 shrink-0"></lucide-icon>
+            <span>Gestión</span>
+            <lucide-icon
+              name="chevron-down"
+              class="w-3.5 h-3.5 shrink-0 transition-transform"
+              [class.rotate-180]="gestionMenuOpen()"
+            ></lucide-icon>
+          </button>
+
+          @if (gestionMenuOpen()) {
+            <div
+              data-testid="navbar-gestion-dropdown"
+              class="absolute left-0 mt-2 w-56 rounded-xl bg-zinc-900 border border-zinc-700/80 shadow-2xl p-1.5 z-50 space-y-0.5"
+            >
+              @if (isAdminOrManager()) {
+                <a
+                  routerLink="/products"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="shopping-cart" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Productos</span>
+                </a>
+
+                <a
+                  routerLink="/categories"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="folder-open" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Categorías</span>
+                </a>
+
+                <a
+                  routerLink="/manageModifiers/categories"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="layers" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Modificadores</span>
+                </a>
+
+                <a
+                  routerLink="/sales"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="trending-up" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Ventas</span>
+                </a>
+              }
+
+              @if (isAdmin()) {
+                <a
+                  routerLink="/staff"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="users" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Personal</span>
+                </a>
+              }
+            </div>
+          }
+        </div>
       }
 
-      @if (isAdmin()) {
-        <a 
-          routerLink="/staff" 
-          routerLinkActive="bg-zinc-800 text-white"
-          class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
-        >
-          <lucide-icon name="users" class="w-4 h-4"></lucide-icon>
-          Personal
-        </a>
-      }
-
-      <a 
-        routerLink="/menu" 
+      <a
+        routerLink="/menu"
         routerLinkActive="bg-zinc-800 text-white"
-        class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-2"
+        class="px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
       >
-        <lucide-icon name="book-open" class="w-4 h-4"></lucide-icon>
-        Menú Público
+        <lucide-icon name="book-open" class="w-4 h-4 shrink-0"></lucide-icon>
+        <span>Menú</span>
       </a>
 
     </nav>
 
     <!-- Right Actions -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+
+      @if (!isOnline() || isOfflineSession()) {
+        <span
+          data-testid="navbar-offline-pill"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-bold whitespace-nowrap shrink-0"
+          title="Trabajando con caché local sin conexión a internet"
+        >
+          <lucide-icon name="wifi-off" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+          <span class="hidden sm:inline">Sin conexión</span>
+          <span class="sm:hidden">Offline</span>
+        </span>
+      }
 
       @if (isActiveStaff()) {
         <a
           routerLink="/mi-perfil"
           routerLinkActive="bg-amber-500/20 text-amber-300 border-amber-500/40"
-          class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:text-amber-300 hover:border-amber-500/30 transition-all text-xs font-medium"
+          class="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:text-amber-300 hover:border-amber-500/30 transition-all text-xs font-medium shrink-0"
           title="Mi perfil y contraseña"
         >
           <lucide-icon name="user" class="w-3.5 h-3.5 text-amber-400 shrink-0"></lucide-icon>
-          <span class="max-w-[120px] truncate">{{ staffDisplayName() }}</span>
+          <span class="max-w-[96px] truncate">{{ staffDisplayName() }}</span>
           @if (staffRoleLabel()) {
-            <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] uppercase tracking-wider text-zinc-400">
+            <span class="hidden xl:inline-block px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] uppercase tracking-wider text-zinc-400">
               {{ staffRoleLabel() }}
             </span>
           }
@@ -150,17 +201,18 @@
       @if (isAuthenticated()) {
         <button
           (click)="logOut()"
-          class="hidden lg:flex items-center gap-2 text-zinc-400 hover:text-red-400 transition-colors text-sm font-medium"
+          class="hidden lg:flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span>Salir</span>
-          <lucide-icon name="log-out" class="w-4 h-4"></lucide-icon>
+          <lucide-icon name="log-out" class="w-4 h-4 shrink-0"></lucide-icon>
         </button>
       }
 
       <!-- Mobile Menu Button -->
-      <button 
-        class="lg:hidden text-zinc-400 hover:text-white transition-colors p-2 hover:bg-zinc-800 rounded-lg" 
+      <button
+        class="lg:hidden text-zinc-400 hover:text-white transition-colors p-2 hover:bg-zinc-800 rounded-lg shrink-0"
         (click)="toggleMenu()"
+        aria-label="Abrir menú de navegación"
       >
         <lucide-icon [name]="menuOpen() ? 'x' : 'menu'" class="w-6 h-6"></lucide-icon>
       </button>

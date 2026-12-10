@@ -14,8 +14,15 @@ import { Navbar } from '@shared/components/navbar/navbar';
 import { TablesService } from '@core/services/tables.service';
 import { OrdersService } from '@core/services/orders.service';
 import { ToastService } from '@core/services/toast.service';
-import { MesaConCuentas, MesaEstado } from '@core/models/table.model';
+import { AuthService } from '@auth/data-access/auth.services';
+import { MesaConCuentas, MesaEstado, MesaOperativa } from '@core/models/table.model';
 import { OccupiedTableModal } from './components/occupied-table-modal/occupied-table-modal';
+import {
+  SaveTableAdminEvent,
+  SaveZoneAdminEvent,
+  TableAdminModal,
+  TableAdminModalTab,
+} from './components/table-admin-modal/table-admin-modal';
 
 const STATUS_LABELS: Record<MesaEstado, string> = {
   disponible: 'Disponible',
@@ -28,21 +35,21 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
 @Component({
   selector: 'app-tables-page',
   standalone: true,
-  imports: [CommonModule, DecimalPipe, LucideAngularModule, Navbar, OccupiedTableModal],
+  imports: [CommonModule, DecimalPipe, LucideAngularModule, Navbar, OccupiedTableModal, TableAdminModal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-navbar />
 
     <div class="min-h-screen bg-[#121212] text-[#F5F5F5] pb-16">
-      <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
         <!-- Encabezado y KPIs -->
         <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
+          <div class="min-w-0">
             <div class="flex items-center gap-2.5">
               <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
                 <lucide-icon name="armchair" class="w-5 h-5 text-[#FFB300]" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
                   Salón y Mesas
                 </h1>
@@ -66,6 +73,30 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               </span>
             }
 
+            @if (isAdminOrManager()) {
+              <button
+                type="button"
+                (click)="openCreateTableModal()"
+                [disabled]="!isOnline()"
+                class="h-10 px-3.5 rounded-xl bg-[#FFB300] hover:bg-[#FFA000] text-zinc-950 text-xs font-black flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                data-testid="tables-new-mesa-btn"
+              >
+                <lucide-icon name="plus" class="w-4 h-4" />
+                <span>Nueva mesa</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="openZonesModal()"
+                [disabled]="!isOnline()"
+                class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                data-testid="tables-manage-zones-btn"
+              >
+                <lucide-icon name="layers" class="w-4 h-4 text-[#FFB300]" />
+                <span>Zonas</span>
+              </button>
+            }
+
             <button
               type="button"
               (click)="refreshBoard()"
@@ -82,8 +113,17 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
           </div>
         </section>
 
+        @if (!isOnline() || isOfflineSession() || offlineNotice()) {
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs sm:text-sm text-amber-200 font-medium">
+            <lucide-icon name="wifi-off" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              {{ offlineNotice() || 'Sin conexión: estás viendo la última copia local del salón. Podés seguir tomando órdenes offline y se sincronizarán al recuperar internet.' }}
+            </span>
+          </div>
+        }
+
         <!-- Filtros por Zona y Estado -->
-        <section class="bg-[#1A1A1A] border border-white/10 rounded-2xl p-4 space-y-3">
+        <section class="bg-[#1A1A1A] border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
               Zonas:
@@ -98,7 +138,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
             >
               Todas ({{ summary().total }})
             </button>
-            @for (z of zones(); track z.id) {
+            @for (z of visibleZones(); track z.id) {
               <button
                 type="button"
                 (click)="selectZone(z.id)"
@@ -107,7 +147,21 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                   ? 'bg-[#FFB300] border-[#FFB300] text-zinc-950 font-black'
                   : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.07]'"
               >
-                {{ z.nombre }}
+                {{ z.nombre }}{{ z.activa ? '' : ' (Inactiva)' }}
+              </button>
+            }
+
+            @if (isAdminOrManager()) {
+              <button
+                type="button"
+                (click)="toggleShowInactiveTables()"
+                class="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5"
+                [class]="showInactiveTables()
+                  ? 'bg-zinc-200 border-zinc-200 text-zinc-950'
+                  : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'"
+                data-testid="tables-toggle-inactive-btn"
+              >
+                <span>{{ showInactiveTables() ? 'Ocultando inactivas: No' : 'Ver inactivas' }}</span>
               </button>
             }
           </div>
@@ -195,12 +249,19 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                       </p>
                     </div>
 
-                    <span
-                      class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border shrink-0"
-                      [ngClass]="statusBadgeClasses(mesa.estado)"
-                    >
-                      {{ labelEstado(mesa.estado) }}
-                    </span>
+                    <div class="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border shrink-0"
+                        [ngClass]="statusBadgeClasses(mesa.estado)"
+                      >
+                        {{ labelEstado(mesa.estado) }}
+                      </span>
+                      @if (!mesa.activa) {
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-zinc-700/60 border border-zinc-500/40 text-zinc-200">
+                          Inactiva
+                        </span>
+                      }
+                    </div>
                   </div>
 
                   <!-- Detalle operativo de cuentas -->
@@ -251,42 +312,63 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
 
                 <!-- Controles manuales rápidos -->
                 <div
-                  class="flex items-center justify-between gap-2 pt-3 border-t border-white/10"
+                  class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10"
                   (click)="$event.stopPropagation()"
                 >
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    @if (mesa.estado !== 'disponible' && mesa.cuentas_activas.length === 0) {
-                      <button
-                        type="button"
-                        [disabled]="updatingTableId() === mesa.id"
-                        (click)="setTableState(mesa.id, 'disponible')"
-                        class="h-8 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
-                      >
-                        Liberar
-                      </button>
+                    @if (mesa.activa) {
+                      @if (mesa.estado !== 'disponible' && mesa.cuentas_activas.length === 0) {
+                        <button
+                          type="button"
+                          [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                          (click)="setTableState(mesa.id, 'disponible')"
+                          class="h-8 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
+                        >
+                          Liberar
+                        </button>
+                      }
+                      @if (mesa.estado === 'disponible') {
+                        <button
+                          type="button"
+                          [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                          (click)="setTableState(mesa.id, 'reservada')"
+                          class="h-8 px-2.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-blue-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
+                        >
+                          Reservar
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                          (click)="setTableState(mesa.id, 'limpieza')"
+                          class="h-8 px-2.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
+                        >
+                          Limpieza
+                        </button>
+                      }
                     }
-                    @if (mesa.estado === 'disponible') {
+
+                    @if (isAdminOrManager()) {
                       <button
                         type="button"
-                        [disabled]="updatingTableId() === mesa.id"
-                        (click)="setTableState(mesa.id, 'reservada')"
-                        class="h-8 px-2.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-blue-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
+                        [disabled]="!isOnline()"
+                        (click)="openEditTableModal(mesa)"
+                        class="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition disabled:opacity-45"
+                        [attr.data-testid]="'table-edit-btn-' + mesa.id"
                       >
-                        Reservar
-                      </button>
-                      <button
-                        type="button"
-                        [disabled]="updatingTableId() === mesa.id"
-                        (click)="setTableState(mesa.id, 'limpieza')"
-                        class="h-8 px-2.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
-                      >
-                        Limpieza
+                        <lucide-icon name="pencil" class="w-3 h-3 text-[#FFB300]" />
+                        <span>Editar</span>
                       </button>
                     }
                   </div>
 
-                  <span class="text-[11px] font-extrabold text-[#FFB300] group-hover:translate-x-0.5 transition-transform">
-                    {{ mesa.estado === 'ocupada' || mesa.cuentas_activas.length > 0 ? 'Gestionar →' : 'Abrir orden →' }}
+                  <span class="text-[11px] font-extrabold text-[#FFB300] group-hover:translate-x-0.5 transition-transform whitespace-nowrap">
+                    @if (!mesa.activa) {
+                      Inactiva
+                    } @else if (mesa.estado === 'ocupada' || mesa.cuentas_activas.length > 0) {
+                      Gestionar →
+                    } @else {
+                      Abrir orden →
+                    }
                   </span>
                 </div>
               </article>
@@ -304,23 +386,49 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
       (requestBill)="onRequestBill($event)"
       (openSeparateAccount)="onOpenSeparateAccount($event)"
     />
+
+    <app-table-admin-modal
+      [open]="adminModalOpen()"
+      [initialTab]="adminModalTab()"
+      [editingTable]="editingTable()"
+      [zones]="zones()"
+      [saving]="savingAdmin()"
+      [errorMessage]="adminModalError()"
+      (closeModal)="closeAdminModal()"
+      (saveTable)="onSaveTableAdmin($event)"
+      (toggleTableActive)="onToggleTableActive($event)"
+      (saveZone)="onSaveZoneAdmin($event)"
+    />
   `,
 })
 export class TablesPage implements OnInit, OnDestroy {
   private readonly tablesService = inject(TablesService);
   private readonly ordersService = inject(OrdersService);
   private readonly toastService = inject(ToastService);
+  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly zones = this.tablesService.zones;
+  readonly activeZones = this.tablesService.activeZones;
   readonly filteredTables = this.tablesService.filteredTables;
   readonly summary = this.tablesService.summary;
   readonly loading = this.tablesService.loading;
   readonly refreshing = this.tablesService.refreshing;
   readonly updatingTableId = this.tablesService.updatingTableId;
+  readonly savingAdmin = this.tablesService.savingAdmin;
   readonly error = this.tablesService.error;
+  readonly offlineNotice = this.tablesService.offlineNotice;
   readonly selectedZoneId = this.tablesService.selectedZoneId;
   readonly selectedStatusFilter = this.tablesService.selectedStatusFilter;
+  readonly showInactiveTables = this.tablesService.showInactiveTables;
+
+  readonly isAdminOrManager = this.authService.isAdminOrManager;
+  readonly isOnline = this.authService.isOnline;
+  readonly isOfflineSession = this.authService.isOfflineSession;
+
+  readonly visibleZones = computed(() =>
+    this.showInactiveTables() ? this.zones() : this.activeZones()
+  );
 
   readonly statusFilterOptions: MesaEstado[] = [
     'disponible',
@@ -329,6 +437,11 @@ export class TablesPage implements OnInit, OnDestroy {
     'limpieza',
     'fuera_servicio',
   ];
+
+  readonly adminModalOpen = signal(false);
+  readonly adminModalTab = signal<TableAdminModalTab>('table');
+  readonly editingTable = signal<MesaOperativa | null>(null);
+  readonly adminModalError = signal<string | null>(null);
 
   readonly selectedOccupiedTableId = signal<number | null>(null);
   readonly selectedOccupiedTable = computed<MesaConCuentas | null>(() => {
@@ -358,11 +471,103 @@ export class TablesPage implements OnInit, OnDestroy {
     this.tablesService.selectedStatusFilter.set(status);
   }
 
+  toggleShowInactiveTables(): void {
+    void this.tablesService.setShowInactiveTables(!this.showInactiveTables());
+  }
+
+  openCreateTableModal(): void {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para crear mesas.', 'warning');
+      return;
+    }
+    this.adminModalError.set(null);
+    this.editingTable.set(null);
+    this.adminModalTab.set('table');
+    this.adminModalOpen.set(true);
+  }
+
+  openEditTableModal(mesa: MesaOperativa): void {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para editar mesas.', 'warning');
+      return;
+    }
+    this.adminModalError.set(null);
+    this.editingTable.set(mesa);
+    this.adminModalTab.set('table');
+    this.adminModalOpen.set(true);
+  }
+
+  openZonesModal(): void {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para administrar zonas.', 'warning');
+      return;
+    }
+    this.adminModalError.set(null);
+    this.editingTable.set(null);
+    this.adminModalTab.set('zones');
+    this.adminModalOpen.set(true);
+  }
+
+  closeAdminModal(): void {
+    this.adminModalOpen.set(false);
+    this.adminModalError.set(null);
+  }
+
+  async onSaveTableAdmin(event: SaveTableAdminEvent): Promise<void> {
+    this.adminModalError.set(null);
+    const accion = event.mesaId === null ? 'crear' : 'actualizar';
+    const res = await this.tablesService.saveTableAdmin(accion, event.mesaId, event.payload);
+    if (res.success) {
+      this.toastService.show(
+        event.mesaId === null ? 'Mesa creada correctamente' : 'Mesa actualizada correctamente',
+        'success'
+      );
+      this.closeAdminModal();
+    } else {
+      this.adminModalError.set(res.error || 'No se pudo guardar la mesa.');
+    }
+  }
+
+  async onToggleTableActive(event: { mesaId: number; activa: boolean }): Promise<void> {
+    this.adminModalError.set(null);
+    const res = await this.tablesService.toggleTableActive(event.mesaId, event.activa);
+    if (res.success) {
+      this.toastService.show(
+        event.activa ? 'Mesa reactivada en el salón' : 'Mesa quitada de operación',
+        'success'
+      );
+      this.closeAdminModal();
+    } else {
+      this.adminModalError.set(res.error || 'No se pudo actualizar la visibilidad de la mesa.');
+    }
+  }
+
+  async onSaveZoneAdmin(event: SaveZoneAdminEvent): Promise<void> {
+    this.adminModalError.set(null);
+    const res = await this.tablesService.saveZoneAdmin(event.zonaId, event.payload);
+    if (res.success) {
+      this.toastService.show(
+        event.zonaId === null ? 'Zona creada correctamente' : 'Zona actualizada correctamente',
+        'success'
+      );
+    } else {
+      this.adminModalError.set(res.error || 'No se pudo guardar la zona.');
+    }
+  }
+
   labelEstado(estado: MesaEstado): string {
     return STATUS_LABELS[estado] ?? estado;
   }
 
   onSelectTable(mesa: MesaConCuentas): void {
+    if (!mesa.activa) {
+      this.toastService.show(
+        'Esta mesa está inactiva. Reactívala desde Editar para abrir órdenes.',
+        'warning'
+      );
+      return;
+    }
+
     if (mesa.estado === 'fuera_servicio') {
       this.toastService.show(
         'Esta mesa está fuera de servicio. Libérala antes de abrir una comanda.',
@@ -425,6 +630,9 @@ export class TablesPage implements OnInit, OnDestroy {
   }
 
   tableCardClasses(mesa: MesaConCuentas): string {
+    if (!mesa.activa) {
+      return 'from-[#18181B] to-[#121215] border-zinc-700/50 opacity-60 hover:opacity-80';
+    }
     switch (mesa.estado) {
       case 'ocupada':
         return 'from-[#221D15] to-[#181512] border-amber-500/40 hover:border-amber-400/70';

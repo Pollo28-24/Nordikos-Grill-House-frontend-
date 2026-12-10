@@ -35,6 +35,8 @@ export class Navbar {
   isAdmin = this.authService.isAdmin;
   isAdminOrManager = this.authService.isAdminOrManager;
   isPosStaff = this.authService.isPosStaff;
+  isOnline = computed(() => this.authService.isOnline?.() ?? true);
+  isOfflineSession = computed(() => this.authService.isOfflineSession?.() ?? false);
   hasOpenCashShift = this.cashRegisterService.hasOpenShift;
   staffDisplayName = computed(() => {
     return this.profile()?.nombre_completo?.trim() || 'Mi Perfil';
@@ -44,15 +46,30 @@ export class Navbar {
     return role ? (USER_ROLE_LABELS[role] ?? role) : '';
   });
   menuOpen = signal(false);
+  gestionMenuOpen = signal(false);
+  private currentUrl = signal(this.router.url || '');
+
+  readonly isGestionActive = computed(() => {
+    const url = this.currentUrl();
+    return (
+      url.startsWith('/products') ||
+      url.startsWith('/categories') ||
+      url.startsWith('/manageModifiers') ||
+      url.startsWith('/sales') ||
+      url.startsWith('/staff')
+    );
+  });
 
   constructor() {
     this.router.events
       .pipe(
-        filter((event) => event instanceof NavigationEnd),
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed()
       )
-      .subscribe(() => {
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects || event.url);
         this.menuOpen.set(false);
+        this.gestionMenuOpen.set(false);
       });
 
     if (
@@ -68,6 +85,15 @@ export class Navbar {
 
   toggleMenu() {
     this.menuOpen.update(v => !v);
+    this.gestionMenuOpen.set(false);
+  }
+
+  toggleGestionMenu() {
+    this.gestionMenuOpen.update(v => !v);
+  }
+
+  closeGestionMenu() {
+    this.gestionMenuOpen.set(false);
   }
 
   async logOut() {

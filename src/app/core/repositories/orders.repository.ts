@@ -3,6 +3,11 @@ import { OrdersApi } from '@core/api/orders.api';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
 import {
+  isBrowserOffline,
+  isNetworkFailure,
+  PosOfflineCacheService,
+} from '@core/services/pos-offline-cache.service';
+import {
   ItemAdjustmentReason,
   OrderItemSnapshot,
   OrderSnapshot,
@@ -23,15 +28,21 @@ export class OrdersRepository {
   private readonly api = inject(OrdersApi);
   private readonly supabase = inject(SupabaseService).client;
   private readonly logger = inject(LoggerService);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
 
   /**
-   * Obtiene la orden por ID y la mapea a un OrderAggregate de dominio puro.
+   * Obtiene la orden por ID y la mapea a un OrderAggregate de dominio puro (con respaldo offline).
    */
   async getOrderAggregate(orderId: number | string): Promise<{ aggregate: OrderAggregate | null; error?: string }> {
+    const cacheKey = `orders:detail:${orderId}`;
     try {
       const { order, orderError, items, itemsError } = await this.api.getOrderById(orderId);
 
       if (orderError) {
+        if (isNetworkFailure(orderError)) {
+          const offlineFallback = await this.tryLoadOrderFromCache(orderId);
+          if (offlineFallback) return { aggregate: offlineFallback };
+        }
         this.logger.error('Error al obtener orden de Supabase', orderError, 'OrdersRepository');
         return { aggregate: null, error: orderError.message };
       }
@@ -45,13 +56,46 @@ export class OrdersRepository {
         return { aggregate: null, error: itemsError.message };
       }
 
-      const snapshot = this.mapToSnapshot(order, items || []);
+      const resolvedItems = items || [];
+      void this.offlineCache?.saveSnapshot(cacheKey, { order, items: resolvedItems });
+
+      const snapshot = this.mapToSnapshot(order, resolvedItems);
       const aggregate = OrderAggregate.create(snapshot);
       return { aggregate };
     } catch (err: any) {
+      if (isNetworkFailure(err)) {
+        const offlineFallback = await this.tryLoadOrderFromCache(orderId);
+        if (offlineFallback) return { aggregate: offlineFallback };
+      }
       this.logger.error('Excepción al cargar orden', err, 'OrdersRepository');
       return { aggregate: null, error: err?.message || 'Error inesperado de repositorio' };
     }
+  }
+
+  private async tryLoadOrderFromCache(orderId: number | string): Promise<OrderAggregate | null> {
+    const cachedDetail = await this.offlineCache?.getSnapshot<{ order: any; items: any[] }>(
+      `orders:detail:${orderId}`
+    );
+    if (cachedDetail?.data?.order) {
+      const snapshot = this.mapToSnapshot(cachedDetail.data.order, cachedDetail.data.items ?? []);
+      return OrderAggregate.create(snapshot);
+    }
+
+    const cachedList = await this.offlineCache?.getSnapshot<any[]>('orders:list:latest');
+    const summaryMatch = cachedList?.data?.find((o) => String(o?.id) === String(orderId));
+    if (summaryMatch) {
+      const snapshot = this.mapToSnapshot(
+        {
+          ...summaryMatch,
+          clientes: { nombre: summaryMatch.cliente_nombre, telefono: summaryMatch.cliente_telefono },
+          tipos_servicio: { nombre: summaryMatch.tipo_servicio_nombre },
+        },
+        []
+      );
+      return OrderAggregate.create(snapshot);
+    }
+
+    return null;
   }
 
   /**
@@ -241,6 +285,13 @@ export class OrdersRepository {
 
     while (attempt <= maxRetries) {
       try {
+        if (isBrowserOffline()) {
+          const offlineErr: any = new Error(
+            'Sin conexión a internet: esta operación requiere red para registrarse en el servidor.'
+          );
+          offlineErr.nonRetryable = true;
+          throw offlineErr;
+        }
         const data = await operation();
         return {
           success: true,

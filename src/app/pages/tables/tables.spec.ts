@@ -26,15 +26,29 @@ import {
   FileText,
   MoreVertical,
   Ban,
+  Pencil,
+  Layers,
+  Save,
+  Trash2,
+  RotateCcw,
+  Wifi,
+  WifiOff,
+  Edit3,
+  MapPin,
+  User,
+  Phone,
+  DollarSign,
 } from 'lucide-angular';
 import { TablesPage } from './tables';
 import { TablesService } from '@core/services/tables.service';
 import { OrdersService } from '@core/services/orders.service';
 import { ToastService } from '@core/services/toast.service';
+import { AuthService } from '@auth/data-access/auth.services';
 import { MesaConCuentas, ZonaMesa } from '@core/models/table.model';
 import { Navbar } from '@shared/components/navbar/navbar';
 import { OrderCard } from '@pages/orders/orders-by-service/components/order-card/order-card';
 import { OrderDetailHeader } from '@pages/orders/order-detail/components/order-detail-header/order-detail-header';
+import { OrderDetailSummary } from '@pages/orders/order-detail/components/order-detail-summary/order-detail-summary';
 
 @Component({
   selector: 'app-navbar',
@@ -50,6 +64,11 @@ describe('TablesPage y OccupiedTableModal', () => {
   let selectedStatusSig: ReturnType<typeof signal<any>>;
   let tablesServiceMock: any;
   let ordersServiceMock: any;
+  let authServiceMock: any;
+  let isAdminOrManagerSig: ReturnType<typeof signal<boolean>>;
+  let isOnlineSig: ReturnType<typeof signal<boolean>>;
+  let isOfflineSessionSig: ReturnType<typeof signal<boolean>>;
+  let showInactiveSig: ReturnType<typeof signal<boolean>>;
   let routerSpy: jasmine.SpyObj<Router>;
   let toastSpy: jasmine.SpyObj<ToastService>;
 
@@ -128,14 +147,23 @@ describe('TablesPage y OccupiedTableModal', () => {
     tablesSig = signal<MesaConCuentas[]>(sampleTables);
     selectedZoneIdSig = signal<number | null>(null);
     selectedStatusSig = signal<'all' | any>('all');
+    isAdminOrManagerSig = signal(true);
+    isOnlineSig = signal(true);
+    isOfflineSessionSig = signal(false);
+    showInactiveSig = signal(false);
 
     tablesServiceMock = {
       zones: zonesSig,
+      activeZones: () => zonesSig().filter((z) => z.activa),
+      tables: tablesSig,
       tablesWithOrders: tablesSig,
       filteredTables: () => {
         const z = selectedZoneIdSig();
         const s = selectedStatusSig();
-        return tablesSig().filter((m) => (z === null || m.zona_id === z) && (s === 'all' || m.estado === s));
+        const inc = showInactiveSig();
+        return tablesSig().filter(
+          (m) => (inc || m.activa) && (z === null || m.zona_id === z) && (s === 'all' || m.estado === s)
+        );
       },
       summary: () => ({
         total: tablesSig().length,
@@ -145,17 +173,33 @@ describe('TablesPage y OccupiedTableModal', () => {
         limpieza: 0,
         fuera_servicio: 1,
         pagada_falta_entregar: 1,
+        inactivas: 0,
       }),
       loading: signal(false),
       refreshing: signal(false),
       updatingTableId: signal<number | null>(null),
+      savingAdmin: signal(false),
       error: signal<string | null>(null),
+      offlineNotice: signal<string | null>(null),
       selectedZoneId: selectedZoneIdSig,
       selectedStatusFilter: selectedStatusSig,
+      showInactiveTables: showInactiveSig,
+      setShowInactiveTables: jasmine.createSpy('setShowInactiveTables').and.callFake(async (v: boolean) => {
+        showInactiveSig.set(v);
+      }),
       loadBoard: jasmine.createSpy('loadBoard').and.resolveTo(),
       subscribeRealtime: jasmine.createSpy('subscribeRealtime'),
       unsubscribeRealtime: jasmine.createSpy('unsubscribeRealtime'),
       changeManualState: jasmine.createSpy('changeManualState').and.resolveTo({ success: true }),
+      saveTableAdmin: jasmine.createSpy('saveTableAdmin').and.resolveTo({ success: true }),
+      toggleTableActive: jasmine.createSpy('toggleTableActive').and.resolveTo({ success: true }),
+      saveZoneAdmin: jasmine.createSpy('saveZoneAdmin').and.resolveTo({ success: true }),
+    };
+
+    authServiceMock = {
+      isAdminOrManager: isAdminOrManagerSig,
+      isOnline: isOnlineSig,
+      isOfflineSession: isOfflineSessionSig,
     };
 
     ordersServiceMock = {
@@ -193,11 +237,24 @@ describe('TablesPage y OccupiedTableModal', () => {
           FileText,
           MoreVertical,
           Ban,
+          Pencil,
+          Layers,
+          Save,
+          Trash2,
+          RotateCcw,
+          Wifi,
+          WifiOff,
+          Edit3,
+          MapPin,
+          User,
+          Phone,
+          DollarSign,
         }),
       ],
       providers: [
         provideZonelessChangeDetection(),
         { provide: TablesService, useValue: tablesServiceMock },
+        { provide: AuthService, useValue: authServiceMock },
         { provide: OrdersService, useValue: ordersServiceMock },
         { provide: Router, useValue: routerSpy },
         { provide: ToastService, useValue: toastSpy },
@@ -343,5 +400,126 @@ describe('TablesPage y OccupiedTableModal', () => {
     expect(
       headerFix.nativeElement.querySelector('[data-testid="detail-badge-pagada-falta-entregar"]')?.textContent
     ).toContain('Pagada · Falta entregar');
+  });
+
+  it('oculta controles admin a mesero y permite crear/editar mesas y zonas cuando es admin', async () => {
+    isAdminOrManagerSig.set(false);
+    const fixture = TestBed.createComponent(TablesPage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="tables-new-mesa-btn"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="table-edit-btn-1"]')).toBeNull();
+
+    isAdminOrManagerSig.set(true);
+    fixture.detectChanges();
+
+    const newBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="tables-new-mesa-btn"]'
+    );
+    expect(newBtn).not.toBeNull();
+    newBtn!.click();
+    fixture.detectChanges();
+
+    const numeroInput: HTMLInputElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="table-admin-numero-input"]'
+    );
+    expect(numeroInput).not.toBeNull();
+    numeroInput!.value = 'M10';
+    numeroInput!.dispatchEvent(new Event('input'));
+    const saveBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="table-admin-save-btn"]'
+    );
+    saveBtn.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.saveTableAdmin).toHaveBeenCalledWith(
+      'crear',
+      null,
+      jasmine.objectContaining({ zona_id: 1, numero: 'M10', capacidad: 4, activa: true })
+    );
+
+    const zonesBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="tables-manage-zones-btn"]'
+    );
+    zonesBtn.click();
+    fixture.detectChanges();
+
+    const zoneNombreInput: HTMLInputElement = fixture.nativeElement.querySelector(
+      '[data-testid="zone-admin-nombre-input"]'
+    );
+    zoneNombreInput.value = 'Barra Alta';
+    zoneNombreInput.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('[data-testid="zone-admin-save-btn"]').click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.saveZoneAdmin).toHaveBeenCalledWith(
+      null,
+      jasmine.objectContaining({ nombre: 'Barra Alta', activa: true })
+    );
+  });
+
+  it('OrderDetailSummary permite seleccionar mesa física del salón y emite mesaId al guardar servicio', async () => {
+    await TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [
+        OrderDetailSummary,
+        LucideAngularModule.pick({
+          Utensils,
+          ShoppingBag,
+          Bike,
+          Edit3,
+          MapPin,
+          User,
+          Phone,
+          Clock,
+          DollarSign,
+          Share2,
+        }),
+      ],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: TablesService, useValue: tablesServiceMock },
+      ],
+    }).compileComponents();
+
+    const fix = TestBed.createComponent(OrderDetailSummary);
+    fix.componentRef.setInput('order', {
+      id: 800,
+      estado_pedido: 'confirmado',
+      estado_pago: 'pendiente',
+      fecha_creacion: '2026-12-10T18:00:00Z',
+      tipo_servicio_nombre: 'Para Llevar',
+      tipos_servicio: { nombre: 'Para Llevar' },
+      clientes: { nombre: 'Cliente Prueba' },
+      metodos_pago: { nombre: 'Efectivo' },
+    });
+    fix.componentRef.setInput('currentTime', Date.now());
+    fix.componentRef.setInput('role', 'admin');
+    fix.detectChanges();
+
+    const emitted: any[] = [];
+    fix.componentInstance.changeServiceType.subscribe((ev) => emitted.push(ev));
+
+    fix.componentInstance.startEditingService();
+    fix.componentInstance.selectedServiceCode.set('comedor');
+    fix.detectChanges();
+
+    const selectEl: HTMLSelectElement | null = fix.nativeElement.querySelector(
+      '[data-testid="order-detail-mesa-select"]'
+    );
+    expect(selectEl).not.toBeNull();
+    fix.componentInstance.onSelectMesa('2');
+    fix.componentInstance.saveServiceTypeChange();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0]).toEqual(
+      jasmine.objectContaining({
+        serviceCode: 'comedor',
+        mesaId: 2,
+        numeroMesa: 'T1',
+      })
+    );
   });
 });

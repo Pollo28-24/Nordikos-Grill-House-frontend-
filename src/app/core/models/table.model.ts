@@ -54,3 +54,25 @@ export interface MesaEstadoCambioResponse {
   mesa_id?: number;
   estado?: MesaEstado;
 }
+
+export interface MesaAdminPayload {
+  zona_id: number;
+  numero: string;
+  nombre?: string | null;
+  capacidad: number;
+  activa?: boolean;
+}
+
+export interface MesaAdminResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  mesa?: MesaOperativa;
+}
+
+export interface ZonaAdminPayload {
+  nombre: string;
+  descripcion?: string | null;
+  orden_visual?: number;
+  activa?: boolean;
+}
