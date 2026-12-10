@@ -26,7 +26,9 @@ export interface OrderCreateDto {
   estado_pago?: PaymentStatus;
   propina?: number;
   nota_general?: string | null; // Nuevo campo
+  mesa_id?: number | null;
   numero_mesa?: string | null;
+  numero_comensales?: number | null;
   direccion_entrega?: string | null;
   referencias?: string | null;
   items: OrderCreateItem[];
@@ -67,7 +69,9 @@ export interface Order {
   total: number;
   propina: number;
   nota_general?: string;
+  mesa_id?: number | null;
   numero_mesa?: string | null;
+  numero_comensales?: number | null;
   direccion_entrega?: string | null;
   referencias?: string | null;
   latitude?: number | null;
@@ -116,7 +120,13 @@ export interface OrderSummary {
   metodo_pago_id: number;
   tipo_servicio_id: number;
   turno_id: number | null;
+  mesa_id?: number | null;
+  numero_mesa?: string | null;
+  numero_comensales?: number | null;
+  direccion_entrega?: string | null;
+  referencias?: string | null;
   cliente_nombre: string;
+  cliente_telefono?: string | null;
   tipo_servicio_nombre: string;
 }
 

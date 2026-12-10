@@ -188,8 +188,12 @@ describe('OrderAggregate (Pure Functional Domain Root)', () => {
   });
 
   describe('CHANGE_SERVICE_TYPE', () => {
-    it('debe permitir cambiar de Comedor a Para Llevar purgando la mesa', () => {
-      const aggregate = OrderAggregate.create(mockInitialSnapshot);
+    it('debe permitir cambiar de Comedor a Para Llevar purgando mesa_id, numero_mesa y comensales', () => {
+      const aggregate = OrderAggregate.create({
+        ...mockInitialSnapshot,
+        mesa_id: 4,
+        numero_comensales: 3,
+      });
       const cmd: ChangeServiceTypeCommand = {
         type: 'CHANGE_SERVICE_TYPE',
         commandId: 'cmd-serv-1',
@@ -203,8 +207,36 @@ describe('OrderAggregate (Pure Functional Domain Root)', () => {
 
       expect(result.success).toBe(true);
       expect(next.tipo_servicio_codigo).toBe('llevar');
+      expect(next.mesa_id).toBeNull();
       expect(next.numero_mesa).toBeNull();
+      expect(next.numero_comensales).toBeNull();
       expect(events[0].name).toBe('OrderServiceTypeChanged');
+    });
+
+    it('debe preservar mesa_id y numero_comensales al reasignar otra mesa en Comedor', () => {
+      const aggregate = OrderAggregate.create({
+        ...mockInitialSnapshot,
+        mesa_id: 1,
+        numero_mesa: 'M1',
+        numero_comensales: 2,
+      });
+      const cmd: ChangeServiceTypeCommand = {
+        type: 'CHANGE_SERVICE_TYPE',
+        commandId: 'cmd-serv-mesa-2',
+        orderId: 101,
+        newServiceTypeId: 1,
+        newServiceCode: 'comedor',
+        newServiceName: 'En mesa',
+        mesa_id: 3,
+        numero_mesa: 'M3',
+        numero_comensales: 4,
+      };
+
+      const { aggregate: next, result } = aggregate.execute(cmd);
+      expect(result.success).toBe(true);
+      expect(next.mesa_id).toBe(3);
+      expect(next.numero_mesa).toBe('M3');
+      expect(next.numero_comensales).toBe(4);
     });
 
     it('debe exigir número de mesa al cambiar a Comedor', () => {

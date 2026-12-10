@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderRequestLocation } from '@core/models/order.model';
@@ -6,12 +6,15 @@ import { parseLocationMetadata, getGoogleMapsUrl, getDeliveryWhatsAppShareUrl } 
 import { OrderPolicy } from '@core/domain/order/order.policy';
 import { ServiceTypeCode, UserRole } from '@core/domain/order/order.types';
 import { validateServiceTypePrerequisites } from '@core/domain/order/order.state-machine';
+import { TablesService } from '@core/services/tables.service';
 
 export interface ServiceTypeChangeEvent {
   serviceTypeId: number;
   serviceCode: ServiceTypeCode;
   serviceName: string;
+  mesaId?: number | null;
   numeroMesa?: string | null;
+  numeroComensales?: number | null;
   direccionEntrega?: string | null;
 }
 
@@ -169,15 +172,51 @@ export interface ServiceTypeChangeEvent {
 
               <!-- Inputs específicos según servicio -->
               @if (selectedServiceCode() === 'comedor') {
-                <div class="flex items-center gap-2">
-                  <span class="text-xs text-zinc-400 font-bold shrink-0">Número de Mesa:</span>
-                  <input
-                    type="text"
-                    [value]="tableInput()"
-                    (input)="tableInput.set($any($event.target).value)"
-                    placeholder="Ej. 4, 12, Terraza..."
-                    class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
-                  />
+                <div class="space-y-2.5">
+                  @if (selectableTables().length > 0) {
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <span class="text-xs text-zinc-400 font-bold shrink-0 sm:w-32">Mesa del Salón:</span>
+                      <select
+                        [value]="selectedMesaId() ?? ''"
+                        (change)="onSelectMesa($any($event.target).value)"
+                        data-testid="order-detail-mesa-select"
+                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
+                      >
+                        <option value="">-- Seleccionar o escribir manual --</option>
+                        @for (m of selectableTables(); track m.id) {
+                          <option [value]="m.id">
+                            {{ m.numero }} · {{ m.nombre || 'Mesa ' + m.numero }} ({{ m.zona_nombre || 'Salón' }} · {{ m.estado === 'disponible' ? 'Libre' : m.estado }})
+                          </option>
+                        }
+                      </select>
+                    </div>
+                  }
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div class="sm:col-span-2 flex items-center gap-2">
+                      <span class="text-xs text-zinc-400 font-bold shrink-0">Número de Mesa:</span>
+                      <input
+                        type="text"
+                        [value]="tableInput()"
+                        (input)="onManualTableInput($any($event.target).value)"
+                        placeholder="Ej. M1, 4, Terraza..."
+                        data-testid="order-detail-mesa-input"
+                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
+                      />
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-zinc-400 font-bold shrink-0">Personas:</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="50"
+                        [value]="guestCountInput()"
+                        (input)="guestCountInput.set($any($event.target).value)"
+                        placeholder="Opcional"
+                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold tabular-nums focus:border-[#FFB300] focus:outline-none w-full"
+                      />
+                    </div>
+                  </div>
                 </div>
               }
 
@@ -277,6 +316,8 @@ export interface ServiceTypeChangeEvent {
   `,
 })
 export class OrderDetailSummary {
+  private readonly tablesService = inject(TablesService, { optional: true });
+
   order = input.required<any>();
   currentTime = input.required<number>();
   role = input<UserRole>('mesero');
@@ -285,9 +326,19 @@ export class OrderDetailSummary {
 
   isEditingService = signal(false);
   selectedServiceCode = signal<ServiceTypeCode>('comedor');
+  selectedMesaId = signal<number | null>(null);
   tableInput = signal('');
+  guestCountInput = signal('');
   addressInput = signal('');
   validationError = signal<string | null>(null);
+
+  readonly selectableTables = computed(() => {
+    const tables = this.tablesService?.tablesWithOrders?.() ?? [];
+    const currentMesaId = this.order()?.mesa_id ? Number(this.order().mesa_id) : null;
+    return tables.filter(
+      (m) => (m.activa && m.estado !== 'fuera_servicio') || (currentMesaId !== null && m.id === currentMesaId)
+    );
+  });
 
   canChangeService(): boolean {
     const o = this.order();
@@ -302,17 +353,63 @@ export class OrderDetailSummary {
     if (rawCode.includes('llevar') || rawCode.includes('take')) currentCode = 'llevar';
     else if (rawCode.includes('domicilio') || rawCode.includes('delivery')) currentCode = 'domicilio';
 
+    const loadedCount =
+      this.tablesService?.tables?.()?.length ??
+      this.tablesService?.tablesWithOrders?.()?.length ??
+      0;
+    if (this.tablesService && loadedCount === 0) {
+      void this.tablesService.loadBoard();
+    }
+
+    const orderMesaId = o?.mesa_id !== null && o?.mesa_id !== undefined ? Number(o.mesa_id) : null;
     this.selectedServiceCode.set(currentCode);
+    this.selectedMesaId.set(orderMesaId && Number.isFinite(orderMesaId) ? orderMesaId : null);
     this.tableInput.set(o?.numero_mesa || '');
+    this.guestCountInput.set(
+      o?.numero_comensales !== null && o?.numero_comensales !== undefined
+        ? String(o.numero_comensales)
+        : ''
+    );
     this.addressInput.set(this.deliveryAddress || '');
     this.validationError.set(null);
     this.isEditingService.set(true);
   }
 
+  onSelectMesa(rawMesaId: string) {
+    const parsed = Number(rawMesaId);
+    if (!rawMesaId || !Number.isFinite(parsed) || parsed <= 0) {
+      this.selectedMesaId.set(null);
+      return;
+    }
+    this.selectedMesaId.set(parsed);
+    const matched = this.selectableTables().find((m) => m.id === parsed);
+    if (matched) {
+      this.tableInput.set(matched.numero);
+    }
+  }
+
+  onManualTableInput(value: string) {
+    this.tableInput.set(value);
+    const trimmed = value.trim().toLowerCase();
+    const matched = this.selectableTables().find(
+      (m) => m.numero.toLowerCase() === trimmed
+    );
+    this.selectedMesaId.set(matched ? matched.id : null);
+  }
+
   saveServiceTypeChange() {
     const targetCode = this.selectedServiceCode();
     const mesa = targetCode === 'comedor' ? this.tableInput().trim() : null;
+    const mesaId = targetCode === 'comedor' ? this.selectedMesaId() : null;
+    const rawGuests = this.guestCountInput().trim();
+    const parsedGuests =
+      targetCode === 'comedor' && rawGuests !== '' ? Number(rawGuests) : null;
     const direccion = targetCode === 'domicilio' ? this.addressInput().trim() : null;
+
+    if (parsedGuests !== null && (!Number.isInteger(parsedGuests) || parsedGuests < 1 || parsedGuests > 50)) {
+      this.validationError.set('El número de comensales debe estar entre 1 y 50.');
+      return;
+    }
 
     const validation = validateServiceTypePrerequisites(targetCode, mesa, direccion);
     if (!validation.valid) {
@@ -334,7 +431,9 @@ export class OrderDetailSummary {
       serviceTypeId: typeId,
       serviceCode: targetCode,
       serviceName: name,
+      mesaId,
       numeroMesa: mesa,
+      numeroComensales: parsedGuests,
       direccionEntrega: direccion,
     });
 

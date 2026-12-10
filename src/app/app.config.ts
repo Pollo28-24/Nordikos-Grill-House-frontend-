@@ -128,6 +128,9 @@ import {
   Split,
   Delete,
   ShieldAlert,
+  Armchair,
+  Wifi,
+  WifiOff,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -263,6 +266,9 @@ providers: [
         Split,
         Delete,
         ShieldAlert,
+        Armchair,
+        Wifi,
+        WifiOff,
       }),
     ),
   ],
