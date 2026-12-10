@@ -68,6 +68,32 @@
   - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **161/161 SUCCESS**.
   - Advisors locales y remotos (`0001`, `0006`, `0008`, `0011`): `0` issues en todas las tablas nuevas y modificadas de Fase 3 *(el único `1` en consulta estricta `indpred IS NULL` corresponde tanto en local como en producción remota a `public.clientes.clientes_usuario_id_fkey`, que usa índice único parcial de `F1-2C-M2`; `supabase get_advisors` en remoto reporta `0` errores `0001`)*.
 
+### Bloque BD Completo — `F3-M2a`, `F3-M2b` y `F3-M3` (Verificados Localmente, Pendientes de Promoción)
+
+1. **`F3-M2a` (Saneamiento con corte explícito, helpers atómicos y ruteo de tickets):**
+   - **Migración:** `supabase/migrations/20261208113000_f3_m2a_saneamiento_tickets_y_ruteo.sql`
+   - **Rollback verbatim:** `supabase/rollbacks/rollback_f3_m2a_saneamiento_tickets_y_ruteo.sql`
+   - **Cambios:** `privado.resolver_estacion_producto`, `privado.sincronizar_estado_mesa_orden`, `privado.encolar_tickets_ronda_v1`, `privado.archivar_tickets_ronda_sin_items_v1`, `public.v_cola_kds` (`security_invoker = true`), backfill con corte único `v_corte := now()` y `RAISE EXCEPTION` duro; actualización retrocompatible de `admin_crear_producto_v1`, `admin_actualizar_producto_v1`, `orders_create_v1` (conserva firma 7-arg offline + 13-arg `DEFAULT NULL` solo en args 12..13), `agregar_items_orden_v1` (ronda adicional + `p_batch_request_id`), `ajustar_cantidad_item_orden_v1`, `cancelar_orden_v1`, `cancelar_orden_auditada_v1`.
+2. **`F3-M2b` (Mesas atómicas, Menú QR + rate limit, Solicitudes Web, Pagos con cierre opcional, KDS y Cola de Impresión):**
+   - **Migración:** `supabase/migrations/20261208114500_f3_m2b_mesas_qr_kds_e_impresion.sql`
+   - **Rollback verbatim:** `supabase/rollbacks/rollback_f3_m2b_mesas_qr_kds_e_impresion.sql`
+   - **Tests pgTAP (`M2a + M2b`):** `supabase/tests/database/f3n_mesas_qr_kds_e_impresion.test.sql` (`74/74`)
+   - **Cambios:** `privado.qr_lookup_rate_limit` + `privado.extraer_bucket_qr()`, `resolver_mesa_por_token_qr` (rate limit > 30 req/min por bucket + mensaje unificado `TABLE_NOT_FOUND`), `create_public_order_request_v1` (conviven 9-arg legacy sin cambios en `f1_tramo_1a` y 10-arg con `p_mesa_token`), `accept_order_request`, `rechazar_solicitud_pedido_v1`, `obtener_qr_mesas_v1` (solo `admin`/`gerente`), `rotar_token_qr_mesa_v1`, `admin_gestionar_mesa_v1`, `cambiar_estado_mesa_manual_v1`, `cambiar_servicio_o_mesa_orden_v1` (bloqueos ascendentes por `mesa_id`), `actualizar_configuracion_operativa_v1`, `registrar_pago_orden_v1` (wrapper 3-arg `p_cerrar_orden=false` + 4-arg), `cobrar_ordenes_masivo_v1`, `actualizar_estado_pedido_v1`, `actualizar_estado_pedido_masivo_v1`, `obtener_cola_kds_v1`, `kds_avanzar_estado_item_v1`, `kds_avanzar_ronda_estacion_v1`, `reclamar_tickets_impresion_v1` (`SKIP LOCKED` + lease), `confirmar_ticket_impreso_v1` (`RawBT` -> `'enviado'`), `reportar_error_impresion_v1`, `reencolar_ticket_impresion_v1`, y membresía `supabase_realtime` para `order_items`, `tickets` y `mesas` (excluyendo `token_qr`).
+3. **`F3-M3` (Habilitación de `'cocinero'` + Aislamiento KDS Opción 1):**
+   - **Migración:** `supabase/migrations/20261208120000_f3_m3_rol_cocinero_y_aislamiento_kds.sql`
+   - **Rollback verbatim:** `supabase/rollbacks/rollback_f3_m3_rol_cocinero_y_aislamiento_kds.sql`
+   - **Tests pgTAP (`M3`):** `supabase/tests/database/f3n_cocinero_aislamiento_y_alta.test.sql` (`39/39`) + actualización Opción 1 en `f1_2b_personal_y_cambio_clave.test.sql` y `f1n_sec02_rbac_ordenes.test.sql`.
+   - **Cambios:** `privado.manejar_nuevo_usuario_auth()`, `public.admin_gestionar_personal_v1()`, `supabase/functions/_shared/admin-auth.ts`, `crear-cuenta-personal/index.ts`, `gestionar-personal/index.ts`, `AuthService`, `StaffService`, `ManageStaffPage`, helper `privado.es_orden_activa_cocina(bigint)` y políticas `rbac_select_orders` (expulsa `'cocinero'`), `rbac_select_order_items`, `rbac_select_order_item_modificadores` (para señal Realtime sin acceso a `orders`), y `rbac_update_tickets` (quita `'cocinero'` de escritura directa).
+- **Puertas de calidad del Bloque BD completo (`M1..M3`):**
+  - `npx supabase db reset --yes`: **PASS** (`38/38` migraciones + `seed.sql`).
+  - Pruebas dobles de rollback idempotente (`M1`, `M2a`, `M2b`, `M3`): **PASS** (`exit 0` en todas las vueltas).
+  - `npx supabase test db`: **15/15 archivos, 536/536 assertions PASS**.
+  - Advisors tras `F3-M3`: `f3_0001 = 0`, `public_0006 = 0`, `public_0008 = 0`, `advisor_0011 = 0` (`global_0001_strict = 1` corresponde únicamente a `public.clientes.clientes_usuario_id_fkey` con índice único parcial heredado).
+  - `npm run supabase:types` (`src/app/core/models/database.types.ts`): regenerado y verificado.
+  - `npx ngc --noEmit -p tsconfig.app.json`: exit `0`.
+  - `npx tsc --noEmit -p tsconfig.spec.json`: exit `0`.
+  - `npx ng test --no-watch --browsers=ChromeHeadless --progress=false`: **163/163 SUCCESS** (`161` existentes + `2` nuevos de `cocinero` en `auth-rbac.spec.ts` y `staff.service.spec.ts`).
+
 ---
 
 ## 4. Orden Obligatorio de Promoción a Producción

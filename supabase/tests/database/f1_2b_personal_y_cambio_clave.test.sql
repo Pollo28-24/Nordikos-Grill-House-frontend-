@@ -165,17 +165,17 @@ SELECT throws_ok(
     VALUES (
       '00000000-0000-0000-0000-000000000000'::uuid,
       '00000000-0000-4000-a000-000000000083'::uuid,
-      'authenticated', 'authenticated', 'bad-coc@nordikos-synthetic.test',
+      'authenticated', 'authenticated', 'bad-pend@nordikos-synthetic.test',
       '$2a$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234',
       now(),
-      '{"origen_alta":"panel_admin","rol_inicial":"cocinero"}'::jsonb,
-      '{"nombre_completo":"Intento Cocinero"}'::jsonb,
+      '{"origen_alta":"panel_admin","rol_inicial":"pendiente"}'::jsonb,
+      '{"nombre_completo":"Intento Pendiente"}'::jsonb,
       now(), now(), false, false
     );
   $sql$,
   '22023',
   NULL,
-  'F1-2B-M1: trigger bloquea crear rol cocinero desde panel_admin (22023)'
+  'F1-2B-M1/F3-M3: trigger bloquea crear rol pendiente desde panel_admin (22023)'
 );
 
 -- 6. Registro público sin origen_alta sigue creando rol='pendiente', activo=false
@@ -273,12 +273,12 @@ SELECT throws_ok(
 SELECT throws_ok(
   $sql$
     UPDATE auth.users
-    SET raw_app_meta_data = '{"provider":"email","providers":["email"],"origen_alta":"panel_admin","rol_inicial":"cocinero"}'::jsonb
+    SET raw_app_meta_data = '{"provider":"email","providers":["email"],"origen_alta":"panel_admin","rol_inicial":"pendiente"}'::jsonb
     WHERE id = '00000000-0000-4000-a000-000000000086'::uuid;
   $sql$,
   '22023',
   NULL,
-  'F1-2B-M1: transición UPDATE app_metadata bloquea rol_inicial cocinero (22023)'
+  'F1-2B-M1/F3-M3: transición UPDATE app_metadata bloquea rol_inicial pendiente (22023)'
 );
 
 -- Dejar un segundo usuario activo con debe_cambiar_clave=true para probar aislamiento multi-fila de completar_primer_cambio_clave_v1

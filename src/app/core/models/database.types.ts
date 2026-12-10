@@ -385,6 +385,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "order_items"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_item_modificadores_order_item_id_fkey"
+      columns: ["order_item_id"]
+isOneToOne: false
+      referencedRelation: "v_cola_kds"
+      referencedColumns: ["item_id"]
     }
                   ]
                 },"order_items": {
@@ -898,7 +904,39 @@ isOneToOne: false
                 }
           }
           Views: {
-            "v_mi_turno_caja_actual": {
+            "v_cola_kds": {
+                  Row: {
+                    "adicional": boolean | null,"cantidad": number,"estacion_cocina_id": number | null,"estacion_codigo": string | null,"estacion_color": string | null,"estacion_nombre": string | null,"estado_cocina": string,"fecha_creacion": string | null,"iniciado_en": string | null,"item_id": number,"listo_en": string | null,"mesa_id": number | null,"mesa_nombre": string | null,"mesa_numero": string | null,"nombre_producto": string,"nota": string | null,"nota_general": string | null,"numero_mesa": string | null,"numero_orden": number | null,"order_id": number | null,"producto_id": number | null,"ronda": number,"tiempo_preparacion_min": number | null,"tipo_servicio_id": number | null,"tipo_servicio_nombre": string | null,"zona_nombre": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "order_items_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_mesa_id_fkey"
+      columns: ["mesa_id"]
+isOneToOne: false
+      referencedRelation: "mesas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_tipo_servicio_id_fkey"
+      columns: ["tipo_servicio_id"]
+isOneToOne: false
+      referencedRelation: "tipos_servicio"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"v_mi_turno_caja_actual": {
                   Row: {
                     "abierto_en": string,"caja_codigo": string,"caja_id": number,"caja_nombre": string,"estado": string,"id": number,"monto_apertura": number,"movimientos_count": number | null,"pagos_count": number | null,"sucursal_id": number,"turno_catalogo_id": number | null,"turno_nombre": string | null,"usuario_apertura_id": string
                   }
@@ -947,6 +985,9 @@ isOneToOne: false
 "accept_order_request":
 { Args: { "p_metodo_pago_id": number,"p_request_id": number,"p_turno_id"?: number }; Returns: Json
                            },
+"actualizar_configuracion_operativa_v1":
+{ Args: { "p_mensaje_cierre_qr"?: string,"p_pedidos_qr_activos"?: boolean,"p_pedidos_web_activos"?: boolean }; Returns: Json
+                           },
 "actualizar_estado_pago_masivo_v1":
 { Args: { "p_estado_pago": string,"p_order_ids": (number)[] }; Returns: Json
                            },
@@ -974,6 +1015,9 @@ isOneToOne: false
 "admin_existe_email_perfil_v1":
 { Args: { "p_email": string }; Returns: boolean
                            },
+"admin_gestionar_mesa_v1":
+{ Args: { "p_accion": string,"p_mesa_id"?: number,"p_payload"?: Json }; Returns: Json
+                           },
 "admin_gestionar_personal_v1":
 { Args: { "p_accion": string,"p_activo"?: boolean,"p_actor_id": string,"p_rol"?: string,"p_target_id": string }; Returns: Json
                            },
@@ -984,7 +1028,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "agregar_items_orden_v1":
-{ Args: { "p_items": Json,"p_nota_general"?: string,"p_order_id": number,"p_propina"?: number }; Returns: Json
+{ Args: { "p_batch_request_id"?: string,"p_items": Json,"p_nota_general"?: string,"p_order_id": number,"p_propina"?: number }; Returns: Json
                            },
 "ajustar_cantidad_item_orden_v1":
 { Args: { "p_item_id": number,"p_motivo"?: string,"p_nueva_cantidad": number,"p_order_id": number }; Returns: Json
@@ -997,6 +1041,12 @@ isOneToOne: false
                            },
 "aplicar_descuento_orden_v1":
 { Args: { "p_etiqueta": string,"p_motivo": string,"p_order_id": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_tipo": string,"p_valor"?: number }; Returns: Json
+                           },
+"cambiar_estado_mesa_manual_v1":
+{ Args: { "p_estado": string,"p_mesa_id": number }; Returns: Json
+                           },
+"cambiar_servicio_o_mesa_orden_v1":
+{ Args: { "p_accuracy"?: number,"p_direccion_entrega"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_mesa_id"?: number,"p_numero_comensales"?: number,"p_numero_mesa"?: string,"p_order_id": number,"p_referencias"?: string,"p_tipo_servicio_id": number }; Returns: Json
                            },
 "cancelar_item_orden_v1":
 { Args: { "p_item_id": number,"p_motivo"?: string,"p_order_id": number }; Returns: Json
@@ -1011,7 +1061,7 @@ isOneToOne: false
 { Args: { "p_desglose"?: Json,"p_efectivo_contado": number,"p_observaciones"?: string,"p_tarjeta_contada"?: number,"p_transferencia_contada"?: number,"p_turno_caja_id": number }; Returns: Json
                            },
 "cobrar_ordenes_masivo_v1":
-{ Args: { "p_order_ids": (number)[],"p_turno_caja_id"?: number }; Returns: Json
+{ Args: { "p_cerrar_ordenes"?: boolean,"p_order_ids": (number)[],"p_turno_caja_id"?: number }; Returns: Json
                            },
 "completar_primer_cambio_clave_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1019,8 +1069,13 @@ isOneToOne: false
 "configurar_pin_supervisor_v1":
 { Args: { "p_pin": string,"p_target_usuario_id"?: string }; Returns: Json
                            },
+"confirmar_ticket_impreso_v1":
+{ Args: { "p_resultado"?: string,"p_ticket_ids": (number)[],"p_transporte"?: string }; Returns: Json
+                           },
 "create_public_order_request_v1":
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
+                           } |
+{ Args: { "p_client_info": Json,"p_direccion_entrega": string,"p_items": Json,"p_location": Json,"p_mesa_token": string,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_referencias": string,"p_tipo_servicio_id": number }; Returns: Json
                            },
 "estado_mi_pin_supervisor_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1031,11 +1086,20 @@ isOneToOne: false
 "get_next_order_number":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"kds_avanzar_estado_item_v1":
+{ Args: { "p_motivo"?: string,"p_nuevo_estado": string,"p_order_item_id": number }; Returns: Json
+                           },
+"kds_avanzar_ronda_estacion_v1":
+{ Args: { "p_estacion_codigo": string,"p_motivo"?: string,"p_nuevo_estado": string,"p_order_id": number,"p_ronda": number }; Returns: Json
+                           },
 "listar_supervisores_autorizadores_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "obtener_arqueos_caja_v1":
 { Args: { "p_fecha_fin"?: string,"p_fecha_inicio"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"obtener_cola_kds_v1":
+{ Args: { "p_estacion_codigo"?: string,"p_incluir_servidos"?: boolean }; Returns: Json
                            },
 "obtener_detalle_financiero_orden_v1":
 { Args: { "p_order_id": number }; Returns: Json
@@ -1043,25 +1107,45 @@ isOneToOne: false
 "obtener_mi_turno_caja_actual_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"obtener_qr_mesas_v1":
+{ Args: { "p_mesa_id"?: number }; Returns: Json
+                           },
 "obtener_resumen_ventas_v1":
 { Args: { "p_fecha_fin"?: string,"p_fecha_inicio"?: string }; Returns: Json
                            },
 "orders_create_v1":
 { Args: { "p_client_request_id": string,"p_cliente_id": number,"p_items": Json,"p_metodo_pago_id": number,"p_propina": number,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
                            } |
-{ Args: { "p_client_request_id": string,"p_cliente_id": number,"p_direccion_entrega": string,"p_items": Json,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_propina": number,"p_referencias": string,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
+{ Args: { "p_client_request_id": string,"p_cliente_id": number,"p_direccion_entrega": string,"p_items": Json,"p_mesa_id"?: number,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_comensales"?: number,"p_numero_mesa": string,"p_propina": number,"p_referencias": string,"p_tipo_servicio_id": number,"p_turno_id": number }; Returns: Json
                            },
 "rechazar_solicitud_pedido_v1":
 { Args: { "p_motivo_rechazo"?: string,"p_request_id": number }; Returns: Json
+                           },
+"reclamar_tickets_impresion_v1":
+{ Args: { "p_estacion_codigo"?: string,"p_lease_seconds"?: number,"p_limit"?: number,"p_tipos"?: (string)[] }; Returns: Json
+                           },
+"reencolar_ticket_impresion_v1":
+{ Args: { "p_ticket_id": number }; Returns: Json
                            },
 "registrar_movimiento_caja_v1":
 { Args: { "p_categoria_id": number,"p_descripcion": string,"p_monto": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_turno_caja_id": number }; Returns: Json
                            },
 "registrar_pago_orden_v1":
 { Args: { "p_order_id": number,"p_pagos": Json,"p_turno_caja_id"?: number }; Returns: Json
+                           } |
+{ Args: { "p_cerrar_orden": boolean,"p_order_id": number,"p_pagos": Json,"p_turno_caja_id": number }; Returns: Json
+                           },
+"reportar_error_impresion_v1":
+{ Args: { "p_error": string,"p_ticket_id": number,"p_transporte"?: string }; Returns: Json
+                           },
+"resolver_mesa_por_token_qr":
+{ Args: { "p_token_qr": string }; Returns: Json
                            },
 "revocar_sesiones_usuario_v1":
 { Args: { "p_usuario_id": string }; Returns: Json
+                           },
+"rotar_token_qr_mesa_v1":
+{ Args: { "p_mesa_id": number }; Returns: Json
                            }
           }
           Enums: {

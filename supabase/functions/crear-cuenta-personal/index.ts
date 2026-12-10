@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(
       {
         error_code: 'INVALID_ROLE',
-        error: 'Rol no permitido para alta de personal. Roles válidos: gerente, cajero, mesero.',
+        error: 'Rol no permitido para alta de personal. Roles válidos: gerente, cajero, mesero, cocinero.',
       },
       400,
       corsHeaders

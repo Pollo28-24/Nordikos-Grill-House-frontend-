@@ -178,7 +178,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
               <div>
                 <h2 class="text-lg font-semibold text-white">Alta de nuevo empleado</h2>
                 <p class="text-xs text-zinc-400">
-                  Roles operativos permitidos: Gerente, Cajero o Mesero. La cuenta inicia activa con cambio de contraseña obligatorio.
+                  Roles operativos permitidos: Gerente, Cajero, Mesero o Cocinero. La cuenta inicia activa con cambio de contraseña obligatorio.
                 </p>
               </div>
             </div>

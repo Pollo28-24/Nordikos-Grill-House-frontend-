@@ -39,7 +39,7 @@ const STAFF_ERROR_MESSAGES: Record<string, string> = {
   INVALID_EMAIL: 'El correo electrónico ingresado no es válido.',
   INVALID_NAME: 'El nombre completo debe tener entre 2 y 120 caracteres.',
   INVALID_PHONE: 'El teléfono debe tener un formato válido (7 a 15 dígitos).',
-  INVALID_ROLE: 'Solo se permite asignar roles de Gerente, Cajero o Mesero.',
+  INVALID_ROLE: 'Solo se permite asignar roles de Gerente, Cajero, Mesero o Cocinero.',
   INVALID_USER_ID: 'Identificador de usuario inválido.',
   INVALID_ACTION: 'Acción administrativa inválida.',
   INVALID_STATUS: 'El estado activo especificado no es válido.',

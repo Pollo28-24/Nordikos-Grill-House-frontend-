@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           error_code: 'INVALID_ROLE',
-          error: 'Rol no permitido. Roles asignables: gerente, cajero, mesero.',
+          error: 'Rol no permitido. Roles asignables: gerente, cajero, mesero, cocinero.',
         },
         400,
         corsHeaders
