@@ -15,7 +15,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions, pg_catalog;
 
-SELECT plan(47);
+SELECT plan(54);
 
 -- --------------------------------------------------------------------------------------
 -- 1..5) ALTA ADMINISTRATIVA CON rol_inicial = 'cocinero' Y TRANSICIÓN GOTRUE 2-STEP
@@ -163,6 +163,36 @@ SELECT is(
   'F3-M3 fixture: mesero crea orden activa para pruebas de aislamiento cocinero'
 );
 
+-- Orden Delivery extra para validar ticket_llevar sin PII/importes y aislamiento de tickets para cocinero
+SELECT is(
+  public.orders_create_v1(
+    NULL, 4, 3, 1, 25,
+    '[{"producto_id":101,"cantidad":1}]'::jsonb,
+    'f3m3-delivery-ticket-1',
+    'Sin picante', NULL, 'Av. Privada 789', 'Portón gris tel 5511223344'
+  )->>'status',
+  'success',
+  'F3-M3 fixture Delivery: orders_create_v1 crea orden Delivery para validar ticket_llevar'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM public.tickets t
+    JOIN public.orders o ON o.id = t.order_id
+    WHERE o.client_request_id = 'f3m3-delivery-ticket-1'
+      AND t.tipo = 'ticket_llevar'
+      AND NOT (t.payload_resumen ? 'direccion_entrega')
+      AND NOT (t.payload_resumen ? 'referencias')
+      AND NOT (t.payload_resumen ? 'telefono')
+      AND NOT (t.payload_resumen ? 'total')
+      AND NOT (t.payload_resumen ? 'subtotal')
+      AND NOT (t.payload_resumen ? 'propina')
+      AND NOT (t.payload_resumen ? 'precio_unitario')
+  ),
+  'F3-M3 ticket_llevar: payload_resumen de Delivery excluye dirección, referencias, teléfono e importes'
+);
+
 -- Cambiar identidad a COCINERO (...0005)
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000005', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000005","role":"authenticated"}', true);
@@ -245,6 +275,14 @@ SELECT ok(
   'F3-M3 cocinero: opera cola de impresión RPC y edita su propio perfil sin tocar rol'
 );
 
+SELECT ok(
+  (SELECT count(*)::int FROM public.tickets WHERE tipo IN ('ticket_llevar', 'cuenta')) = 0
+  AND jsonb_array_length(
+    COALESCE(public.reclamar_tickets_impresion_v1(NULL, ARRAY['ticket_llevar', 'cuenta'], 10, 60)->'tickets', '[]'::jsonb)
+  ) = 0,
+  'F3-M3 cocinero: nunca lee ni reclama tickets de tipo ticket_llevar o cuenta'
+);
+
 -- Verificar desde mesero (...0004): lee kds_senales y NO puede escribir directo
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000004', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
@@ -275,6 +313,71 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', 'privado.emitir_senal_kds_orden()', 'EXECUTE'),
   'F3-M3 Realtime puro: order_items fuera de Realtime, kds_senales en Realtime sin dinero/PII y triggers cerrados a authenticated/anon'
 );
+
+-- Verificar rol 'cliente': 0 filas en public.kds_senales e INSERT bloqueado (42501)
+INSERT INTO auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_sso_user, is_anonymous
+)
+VALUES (
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  '00000000-0000-4000-a000-000000000399'::uuid,
+  'authenticated', 'authenticated', 'cliente-kds-test@nordikos-synthetic.test',
+  '$2a$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234',
+  now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  '{"nombre_completo":"Cliente KDS Aislamiento"}'::jsonb,
+  now(), now(), false, false
+);
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000399', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000399","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+  (SELECT count(*)::int FROM public.kds_senales),
+  0,
+  'F3-M3 cliente: SELECT public.kds_senales retorna 0 filas'
+);
+
+SELECT throws_ok(
+  $sql$INSERT INTO public.kds_senales (order_id, ronda, tipo_evento) VALUES (99998, 1, 'nueva_ronda')$sql$,
+  '42501',
+  NULL,
+  'F3-M3 cliente: INSERT directo en kds_senales bloqueado (42501)'
+);
+
+-- Verificar retención acotada: purga automática de señales 'orden_cerrada' > 24h al cerrar una orden
+RESET ROLE;
+UPDATE public.kds_senales
+SET tipo_evento = 'orden_cerrada',
+    actualizado_en = now() - interval '25 hours'
+WHERE order_id = (SELECT id FROM public.orders WHERE client_request_id = 'f3m3-delivery-ticket-1');
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+  public.actualizar_estado_pedido_v1((SELECT id FROM public.orders WHERE client_request_id = 'f3m3-kds-ord-1'), 'entregado')->>'status',
+  'success',
+  'F3-M3 retención kds_senales: cierre de orden ejecuta trigger emitir_senal_kds_orden()'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM public.kds_senales
+    WHERE order_id = (SELECT id FROM public.orders WHERE client_request_id = 'f3m3-delivery-ticket-1')
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.kds_senales
+    WHERE order_id = (SELECT id FROM public.orders WHERE client_request_id = 'f3m3-kds-ord-1')
+      AND tipo_evento = 'orden_cerrada'
+  ),
+  'F3-M3 retención kds_senales: emitir_senal_kds_orden() purga señales cerradas >24h y conserva la recién emitida'
+);
+
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;

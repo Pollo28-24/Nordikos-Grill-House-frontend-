@@ -483,6 +483,11 @@ BEGIN
     SET ronda = GREATEST(public.kds_senales.ronda, EXCLUDED.ronda),
         tipo_evento = 'orden_cerrada',
         actualizado_en = now();
+
+    -- Retención acotada sin cron externo: las señales cerradas >24h se purgan al cerrar órdenes
+    DELETE FROM public.kds_senales
+    WHERE tipo_evento = 'orden_cerrada'
+      AND actualizado_en < now() - interval '24 hours';
   END IF;
 
   RETURN NEW;
@@ -543,6 +548,20 @@ CREATE POLICY rbac_select_order_item_modificadores
       WHERE oi.id = order_item_modificadores.order_item_id
         AND o.cliente_id IS NOT NULL
         AND o.cliente_id = (SELECT privado.cliente_id_actual())
+    )
+  );
+
+DROP POLICY IF EXISTS rbac_select_tickets ON public.tickets;
+CREATE POLICY rbac_select_tickets
+  ON public.tickets
+  AS PERMISSIVE
+  FOR SELECT
+  TO authenticated
+  USING (
+    (SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text]))
+    OR (
+      (SELECT privado.tiene_rol(ARRAY['cocinero'::text]))
+      AND tipo = 'ticket_cocina'
     )
   );
 

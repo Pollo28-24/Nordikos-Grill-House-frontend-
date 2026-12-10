@@ -755,6 +755,14 @@ DROP TABLE IF EXISTS public.kds_senales;
 
 DROP FUNCTION IF EXISTS privado.es_orden_activa_cocina(bigint);
 
+DROP POLICY IF EXISTS rbac_select_tickets ON public.tickets;
+CREATE POLICY rbac_select_tickets
+  ON public.tickets
+  AS PERMISSIVE
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text, 'cocinero'::text])));
+
 DROP POLICY IF EXISTS rbac_update_tickets ON public.tickets;
 CREATE POLICY rbac_update_tickets
   ON public.tickets

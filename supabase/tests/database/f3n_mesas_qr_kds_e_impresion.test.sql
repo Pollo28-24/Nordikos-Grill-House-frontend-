@@ -17,7 +17,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions, pg_catalog;
 
-SELECT plan(74);
+SELECT plan(77);
 
 -- Fixtures temporales de sesión pgTAP
 CREATE TEMP TABLE _f3n_fx (
@@ -648,8 +648,43 @@ SELECT is(
     SELECT res->>'error_code' FROM hits WHERE g = 31
   ),
   'QR_RATE_LIMITED',
-  'F3-M2b Ajuste #7: resolver_mesa_por_token_qr aplica rate limit (>30/min por IP)'
+  'F3-M2b Ajuste #7: resolver_mesa_por_token_qr aplica rate limit (>30 fallos/min por IP)'
 );
+
+-- NAT / Wi-Fi del restaurante: 40 escaneos VÁLIDOS desde la misma IP en 1 min NO se bloquean
+SELECT set_config('request.headers', '{"x-forwarded-for":"203.0.113.99"}', true);
+SELECT is(
+  (
+    WITH ok_hits AS MATERIALIZED (
+      SELECT g, public.resolver_mesa_por_token_qr((SELECT text_val FROM _f3n_fx WHERE tag = 'm5_token_nuevo')) AS res
+      FROM generate_series(1, 40) g
+    )
+    SELECT count(*)::int FROM ok_hits WHERE res->>'status' = 'success'
+  ),
+  40,
+  'F3-M2b NAT Wi-Fi: 40 escaneos QR válidos desde la misma IP NO disparan QR_RATE_LIMITED'
+);
+
+-- Purga automática de ventanas vencidas (>15 min) en privado.qr_lookup_rate_limit
+RESET ROLE;
+INSERT INTO privado.qr_lookup_rate_limit (bucket_key, window_start, hits)
+VALUES ('ip:expired-probe', now() - interval '20 minutes', 25)
+ON CONFLICT (bucket_key, window_start) DO NOTHING;
+
+SET LOCAL ROLE anon;
+SELECT set_config('request.headers', '{"x-forwarded-for":"203.0.113.99"}', true);
+SELECT is(
+  public.resolver_mesa_por_token_qr((SELECT text_val FROM _f3n_fx WHERE tag = 'm5_token_nuevo'))->>'status',
+  'success',
+  'F3-M2b purga rate limit: invocación válida como anon ejecuta limpieza de ventanas vencidas'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM privado.qr_lookup_rate_limit WHERE bucket_key = 'ip:expired-probe'),
+  0,
+  'F3-M2b purga rate limit: filas vencidas (>15 min) quedaron eliminadas de privado.qr_lookup_rate_limit'
+);
+SET LOCAL ROLE anon;
 
 SELECT set_config('request.headers', '{"x-forwarded-for":"203.0.113.88"}', true);
 

@@ -103,16 +103,17 @@ BEGIN
   v_bucket := privado.extraer_bucket_qr();
   v_window := pg_catalog.date_trunc('minute', now());
 
+  -- Purga acotada en cada consulta para impedir crecimiento ilimitado
   DELETE FROM privado.qr_lookup_rate_limit
   WHERE window_start < now() - interval '15 minutes';
 
-  INSERT INTO privado.qr_lookup_rate_limit (bucket_key, window_start, hits)
-  VALUES (v_bucket, v_window, 1)
-  ON CONFLICT (bucket_key, window_start)
-  DO UPDATE SET hits = privado.qr_lookup_rate_limit.hits + 1
-  RETURNING hits INTO v_hits;
+  -- Si este bucket ya acumuló >= 30 fallos en el minuto en curso, bloquear de inmediato
+  SELECT r.hits INTO v_hits
+  FROM privado.qr_lookup_rate_limit r
+  WHERE r.bucket_key = v_bucket
+    AND r.window_start = v_window;
 
-  IF v_hits > 30 THEN
+  IF COALESCE(v_hits, 0) >= 30 THEN
     RETURN jsonb_build_object(
       'status', 'error',
       'error_code', 'QR_RATE_LIMITED',
@@ -152,7 +153,22 @@ BEGIN
     AND m.estado <> 'fuera_servicio'
   LIMIT 1;
 
+  -- Contar ÚNICAMENTE consultas fallidas (evita falsos positivos bajo NAT / Wi-Fi del local)
   IF NOT FOUND THEN
+    INSERT INTO privado.qr_lookup_rate_limit (bucket_key, window_start, hits)
+    VALUES (v_bucket, v_window, 1)
+    ON CONFLICT (bucket_key, window_start)
+    DO UPDATE SET hits = privado.qr_lookup_rate_limit.hits + 1
+    RETURNING hits INTO v_hits;
+
+    IF v_hits > 30 THEN
+      RETURN jsonb_build_object(
+        'status', 'error',
+        'error_code', 'QR_RATE_LIMITED',
+        'message', 'Demasiadas consultas seguidas. Intentá nuevamente en un minuto.'
+      );
+    END IF;
+
     RETURN jsonb_build_object(
       'status', 'error',
       'error_code', 'TABLE_NOT_FOUND',
@@ -2440,6 +2456,7 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
+  v_rol text := privado.rol_actual_activo();
   v_clean_codigo text := NULLIF(pg_catalog.btrim(COALESCE(p_estacion_codigo, '')), '');
   v_limit integer := GREATEST(1, LEAST(COALESCE(p_limit, 10), 50));
   v_lease integer := GREATEST(15, LEAST(COALESCE(p_lease_seconds, 120), 900));
@@ -2466,6 +2483,7 @@ BEGIN
     FROM public.tickets t
     LEFT JOIN public.estaciones_cocina ec ON ec.id = t.estacion_cocina_id
     WHERE t.estado_impresion = 'pendiente'
+      AND (v_rol IS DISTINCT FROM 'cocinero' OR t.tipo = 'ticket_cocina')
       AND (p_tipos IS NULL OR t.tipo = ANY(p_tipos))
       AND (
         v_clean_codigo IS NULL
