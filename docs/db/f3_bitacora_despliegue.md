@@ -168,3 +168,57 @@
    - Cambio de mesa de la principal debe exigir desvincular primero o migrar en bloque.
    - Prohibir uniones transitivas o cíclicas (`A -> B -> C` o `A <-> B`).
 3. **Mejora futura propuesta en Caja (`ticket_llevar`)**: actualmente `Para llevar` y `Delivery` siguen generando `'ticket_llevar'` para preservar el flujo actual de caja (`F3-M2` lo acompaña con ruteo por estación `ticket_cocina` sin romper caja). Como mejora futura post-Fase 3, se propone separar perfiles configurables por terminal en `configuracion_impresion` para enrutar `'ticket_llevar'` / `'cuenta'` directamente a impresora de empaque/caja cuando `Estación Impresora` esté adoptada en todas las terminales.
+
+---
+
+## 6. Evidencia Cruda de Promoción y Cierre en Producción (`Bloque BD Fase 3`)
+
+### 6.1 Ensayo Local con Datos Reales (Tramo 1 — `REHEARSAL_TRAMO_1=PASS`, `17.2s`)
+- **Dumps de ensayo (excluidos vía `.gitignore` en `backups/`):**
+  - `backups/20261210_rehearsal_pre_f3_schema.sql` (`394,977 B`)
+  - `backups/20261210_rehearsal_pre_f3_data.sql` (`1,138,288 B`)
+- **Estado previo al backfill sobre copia real:**
+  - `orders = 1,320` (`2026-02-28..2026-12-09 23:00:46Z`, `sum_total = 392578.00`)
+  - `order_items = 4,328` (`4,205` activos, `123` cancelados)
+  - `tickets = 1,283` (`486` `ticket_cocina`, `797` `ticket_llevar`, todos con `impreso = false`)
+- **Tiempos de migración medidos en ensayo:**
+  - `F3-M1`: `416.6 ms` | `F3-M2a`: `967 ms` | `F3-M2b`: `389.8 ms` | `F3-M3`: `302.9 ms`
+- **Conteos post-migración y aserciones:**
+  - `orders = 1,320` (`sum_total = 392578.00` intacto)
+  - `order_items`: `confirmado/servido/activo = 1,190`, `entregado/servido/activo = 2,968`, `entregado/cancelado/cancelado = 91`, `cancelado/cancelado/activo = 47`, `confirmado/cancelado/cancelado = 29`, `cancelado/cancelado/cancelado = 3` (`v_cola_kds = 0`, `null_est = 0`)
+  - `tickets`: `486` `ticket_cocina` + `797` `ticket_llevar` = `1,283` en `'archivado_historico'` (`pending_tickets = 0`)
+  - `BACKFILL_ASSERTIONS=OK (v_cola_kds=0, pending_tickets=0, null_est=0)`
+- **Rollback doble consecutivo (`M3 → M2b → M2a → M1` x2):** `PASS` en ambos ciclos (`post_rb_orders = 1,320`, `post_rb_sum_total = 392578.00`, `post_rb_items = 4,328`, `post_rb_tickets = 1,283`); entorno dev restaurado al cierre (`CLEANUP_LOCAL_DEV_RESET_EXIT=0`).
+
+### 6.2 Despliegue Remoto BD + Edge Functions + Producción Vercel (Tramo 2)
+- **Ventana sin actividad verificada:** `new_orders_after_dump = 0`, `new_tickets_after_dump = 0`, `new_requests_after_dump = 0`, `turnos_caja_abiertos = 0`.
+- **Respaldo fresco pre-push (protegido en `backups/`, validado con `git check-ignore -v` → `.gitignore:54:backups/`):**
+  - `backups/20261210_1505_pre_f3_schema.sql` (`394,977 B`)
+  - `backups/20261210_1505_pre_f3_data.sql` (`1,138,288 B`)
+- **Pre-check transaccional (`BEGIN; ... ROLLBACK;`):** `pg_version = 17.6`, `remote_migrations_count = 34`, `cocineros_actuales = 0`, `active_db_locks_blocked = 0`.
+- **`npx supabase db push --remote --yes` + `npx supabase migration list --remote`:** `38/38` migraciones sincronizadas (`20260127000000..20261208120000`, `local === remote`).
+- **Advisors en producción (`dbltmjhhukhjrhyvurlo`) post-push:**
+  - Performance: `0` issues `0001` / `0006` (únicamente `53` `unused_index` `INFO`).
+  - Security: `0` errores, `0` issues `0008` / `0011`; `auth_leaked_password_protection` (`1` WARN externo preexistente); `authenticated_security_definer_function_executable` (`53` WARN); `anon_security_definer_function_executable` (`3` WARN verificados por `pg_proc` + Advisor JSON):
+    1. `public.create_public_order_request_v1(p_client_info jsonb, p_tipo_servicio_id bigint, p_numero_mesa text, p_direccion_entrega text, p_referencias text, p_nota_general text, p_metodo_pago_id bigint, p_location jsonb, p_items jsonb)`
+    2. `public.create_public_order_request_v1(p_client_info jsonb, p_tipo_servicio_id bigint, p_numero_mesa text, p_direccion_entrega text, p_referencias text, p_nota_general text, p_metodo_pago_id bigint, p_location jsonb, p_items jsonb, p_mesa_token text)`
+    3. `public.resolver_mesa_por_token_qr(p_token_qr text)`
+- **Smoke transaccional en remoto (`BEGIN; ... ROLLBACK;`):** `PASS_IN_SUBTX`; conteos finales tras `ROLLBACK`:
+  - `orders_total = 1,320`, `tickets_total = 1,283`, `tickets_archivados = 1,283`, `tickets_pendientes = 0`, `v_cola_kds_count = 0`, `kds_senales_count = 0`, `mesas_total = 10`, `mesas_disponibles = 10`, `estaciones = 3`, `cocineros_en_bd = 0`.
+- **Edge Functions en producción:**
+  - `crear-cuenta-personal`: `version 2`, `ACTIVE`, `verify_jwt: false`.
+  - `gestionar-personal`: `version 2`, `ACTIVE`, `verify_jwt: false`.
+  - Verificación HTTP viva: `OPTIONS` → `204` (`Access-Control-Allow-Origin: https://nordikos-grill-house-frontend.vercel.app`); `POST` sin token → `401 UNAUTHORIZED`.
+- **Promoción PR #19 → `main` y Vercel Producción:**
+  - Merge commit en `main`: `993ae05872f70bd911726396aa60d101fa8468ca` (`993ae05`), `feat(db,f3): promote Phase 3 DB block (zones, QR tables, KDS, print queue & cocinero isolation)`.
+  - Deployment Producción Vercel: `dpl_A6twnVFDDh4UbGC7Sp5X5PMx4tAu` → **`READY`** (`https://nordikos-grill-house-frontend.vercel.app`).
+  - **`cocineros_en_bd = 0` conservado** y **`vercel.json` sin modificaciones** en este paso.
+
+### 6.3 PASO OBLIGATORIO ANTES DE ACTIVAR LA AUTO-IMPRESIÓN (`Estación Impresora`)
+> [!CAUTION]
+> **Riesgo de impresión masiva acumulada:** Entre el despliegue del Bloque BD (`2026-12-10`) y el futuro despliegue de la UI `Estación Impresora` + activación de `auto_imprimir = true`, todas las comandas operadas en el restaurante irán generando filas nuevas en `public.tickets` con `estado_impresion = 'pendiente'` (y las cajas históricas antiguas de órdenes actuales que reciban nuevos ítems también encolarán tickets `'pendiente'`).
+>
+> **Regla obligatoria pre-activación:** Antes de habilitar `auto_imprimir = true` en cualquier dispositivo desde la futura pantalla de `Estación Impresora` (o en la migración/acción de arranque previa a prender auto-impresión), **ES OBLIGATORIO**:
+> 1. **Archivar en bloque a `'archivado_historico'`** todos los `public.tickets` con `estado_impresion = 'pendiente'` acumulados hasta el corte previo a encender la estación de impresión (con motivo/corte auditado), **o bien** marcarlos explícitamente como ignorados (`'archivado_historico'`) desde una acción administrativa inicial en la UI/RPC antes del primer ciclo de `reclamar_tickets_impresion_v1`.
+> 2. Confirmar que el contador de `estado_impresion IN ('pendiente', 'reclamado')` previo al encendido quede en **`0`**, evitando así que la impresora térmica descargue decenas o cientos de comandas atrasadas en ráfaga.
+
