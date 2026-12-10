@@ -6,7 +6,7 @@ import { SignInWithPasswordCredentials, User } from '@supabase/supabase-js';
 
 export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente' | 'cliente';
 export type AccountType = 'personal' | 'cliente';
-export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero';
+export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero' | 'cocinero';
 
 export interface UserProfile {
   usuario_id: string;
@@ -28,7 +28,12 @@ export const ACTIVE_STAFF_ROLES: readonly UserRole[] = [
 ];
 
 export const POS_ROLES: readonly UserRole[] = ['admin', 'gerente', 'cajero', 'mesero'];
-export const ASSIGNABLE_STAFF_ROLES: readonly AssignableStaffRole[] = ['gerente', 'cajero', 'mesero'];
+export const ASSIGNABLE_STAFF_ROLES: readonly AssignableStaffRole[] = [
+  'gerente',
+  'cajero',
+  'mesero',
+  'cocinero',
+];
 export const MANAGER_ROLES: readonly UserRole[] = ['admin', 'gerente'];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
@@ -115,6 +120,10 @@ export class AuthService {
 
   readonly isPosStaff = computed<boolean>(() => {
     return this.isActiveStaff() && POS_ROLES.includes(this.role());
+  });
+
+  readonly isKitchenStaff = computed<boolean>(() => {
+    return this.isActiveStaff() && this.role() === 'cocinero';
   });
 
   readonly isCustomer = computed<boolean>(() => {

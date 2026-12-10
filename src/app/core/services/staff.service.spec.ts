@@ -179,4 +179,40 @@ describe('StaffService', () => {
     expect(stored?.rol).toBe('gerente');
     expect(stored?.activo).toBeFalse();
   });
+
+  it('permite alta y reasignación de personal con el rol operativo cocinero', async () => {
+    const cookMember: StaffMember = {
+      usuario_id: '00000000-0000-4000-a000-000000000077',
+      nombre_completo: 'Mateo Parrilla',
+      email: 'mateo@nordikos.com',
+      telefono: null,
+      rol: 'cocinero',
+      tipo_cuenta: 'personal',
+      activo: true,
+      debe_cambiar_clave: true,
+    };
+
+    invokeSpy.and.resolveTo({
+      data: {
+        status: 'created',
+        usuario: cookMember,
+        password_temporal: 'Temp#Kitchen77',
+      },
+      error: null,
+    });
+
+    const created = await service.createStaffMember({
+      email: 'mateo@nordikos.com',
+      nombre_completo: 'Mateo Parrilla',
+      rol: 'cocinero',
+    });
+    expect(created.usuario.rol).toBe('cocinero');
+
+    invokeSpy.and.resolveTo({
+      data: { status: 'updated', usuario: { ...cookMember, rol: 'cocinero' } },
+      error: null,
+    });
+    const updated = await service.changeStaffRole(cookMember.usuario_id, 'cocinero');
+    expect(updated.rol).toBe('cocinero');
+  });
 });

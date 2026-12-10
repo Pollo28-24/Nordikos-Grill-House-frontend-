@@ -406,10 +406,10 @@ SELECT is(
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000005', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000005","role":"authenticated"}', true);
 
-SELECT ok(
-  (SELECT count(*) FROM public.orders WHERE estado_pedido IN ('pendiente', 'confirmado')) >= 2
-  AND (SELECT count(*) FROM public.orders WHERE estado_pedido NOT IN ('pendiente', 'confirmado')) = 0,
-  'SEC-02 cocinero: SELECT sobre public.orders devuelve únicamente órdenes pendiente o confirmado'
+SELECT is(
+  (SELECT count(*)::int FROM public.orders),
+  0,
+  'F3-M3 Opción 1 cocinero: SELECT directo sobre public.orders devuelve 0 filas (solo consulta KDS vía RPC)'
 );
 
 SELECT is(

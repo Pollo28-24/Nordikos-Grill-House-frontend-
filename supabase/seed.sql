@@ -383,4 +383,85 @@ BEGIN
   END IF;
 END $$;
 
+-- Si la migración F3-M1 (20261208110000) ya fue aplicada durante supabase db reset,
+-- asignar estaciones default a las categorías sembradas 4..10 (el backfill de productos
+-- ocurre cuando F3-M1 se aplica antes o en el trigger de INSERT).
+DO $$
+DECLARE
+  v_parrilla_id bigint;
+  v_cocina_id bigint;
+  v_barra_id bigint;
+BEGIN
+  IF to_regclass('public.estaciones_cocina') IS NOT NULL THEN
+    SELECT id INTO v_parrilla_id FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'parrilla';
+    SELECT id INTO v_cocina_id   FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'cocina';
+    SELECT id INTO v_barra_id    FROM public.estaciones_cocina WHERE sucursal_id = 1 AND codigo = 'barra';
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_parrilla_id
+    WHERE id IN (4, 5, 6, 8)
+      AND estacion_cocina_default_id IS NULL;
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_cocina_id
+    WHERE id IN (7, 10)
+      AND estacion_cocina_default_id IS NULL;
+
+    UPDATE public.categorias
+    SET estacion_cocina_default_id = v_barra_id
+    WHERE id = 9
+      AND estacion_cocina_default_id IS NULL;
+  END IF;
+
+  -- Si F3-M2a (20261208113000) ya corrió durante db reset, normalizar ítems y tickets sintéticos sembrados
+  IF EXISTS (
+    SELECT 1
+    FROM supabase_migrations.schema_migrations
+    WHERE version = '20261208113000'
+  ) AND to_regclass('public.estaciones_cocina') IS NOT NULL THEN
+    UPDATE public.order_items oi
+    SET estacion_cocina_id = COALESCE(p.estacion_cocina_id, cat.estacion_cocina_default_id, v_cocina_id)
+    FROM public.productos p
+    LEFT JOIN public.categorias cat ON cat.id = p.categoria_id
+    WHERE oi.producto_id = p.id
+      AND oi.estacion_cocina_id IS NULL;
+
+    UPDATE public.order_items
+    SET estacion_cocina_id = v_cocina_id
+    WHERE estacion_cocina_id IS NULL
+      AND v_cocina_id IS NOT NULL;
+
+    UPDATE public.order_items oi
+    SET estado_cocina = CASE
+          WHEN COALESCE(oi.estado, 'activo') = 'cancelado' OR o.estado_pedido = 'cancelado' THEN 'cancelado'
+          WHEN o.estado_pedido = 'entregado' THEN 'servido'
+          WHEN o.estado_pedido IN ('pendiente', 'confirmado')
+               AND COALESCE(o.fecha_creacion, now()) < now() - interval '12 hours' THEN 'servido'
+          ELSE oi.estado_cocina
+        END,
+        servido_en = CASE
+          WHEN o.estado_pedido = 'entregado' AND COALESCE(oi.estado, 'activo') <> 'cancelado'
+            THEN COALESCE(oi.servido_en, o.fecha_cierre, o.fecha_creacion, now())
+          WHEN o.estado_pedido IN ('pendiente', 'confirmado')
+               AND COALESCE(oi.estado, 'activo') <> 'cancelado'
+               AND COALESCE(o.fecha_creacion, now()) < now() - interval '12 hours'
+            THEN COALESCE(oi.servido_en, now())
+          ELSE oi.servido_en
+        END,
+        cancelado_en = CASE
+          WHEN (COALESCE(oi.estado, 'activo') = 'cancelado' OR o.estado_pedido = 'cancelado')
+            THEN COALESCE(oi.cancelado_en, o.cancelado_en, o.fecha_cierre, now())
+          ELSE oi.cancelado_en
+        END
+    FROM public.orders o
+    WHERE o.id = oi.order_id
+      AND oi.estado_cocina = 'pendiente';
+
+    UPDATE public.tickets t
+    SET estado_impresion = CASE WHEN t.impreso = true THEN 'impreso' ELSE 'archivado_historico' END,
+        impreso_en = CASE WHEN t.impreso = true THEN COALESCE(t.impreso_en, t.created_at, now()) ELSE t.impreso_en END
+    WHERE t.estado_impresion = 'pendiente';
+  END IF;
+END $$;
+
 COMMIT;

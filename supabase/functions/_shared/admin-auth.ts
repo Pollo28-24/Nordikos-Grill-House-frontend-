@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient, type User } from 'jsr:@supabase/supabase-js@2';
 
-export const ASSIGNABLE_STAFF_ROLES = ['gerente', 'cajero', 'mesero'] as const;
+export const ASSIGNABLE_STAFF_ROLES = ['gerente', 'cajero', 'mesero', 'cocinero'] as const;
 export type AssignableStaffRole = (typeof ASSIGNABLE_STAFF_ROLES)[number];
 
 const DEFAULT_ALLOWED_ORIGINS = [

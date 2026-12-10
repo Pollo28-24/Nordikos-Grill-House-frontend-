@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
-import { AuthService, MANAGER_ROLES, UserProfile } from './auth.services';
+import {
+  ASSIGNABLE_STAFF_ROLES,
+  AuthService,
+  MANAGER_ROLES,
+  POS_ROLES,
+  UserProfile,
+} from './auth.services';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
 import { privateGuard, publicGuard, roleGuard } from '@shared/guards/auth-guard';
@@ -149,5 +155,28 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
     expect(authService.isAuthenticated()).toBeTrue();
     expect(authService.isActiveStaff()).toBeTrue();
     expect(authService.isAdminOrManager()).toBeTrue();
+  });
+
+  it('perfil cocinero activo habilita isKitchenStaff y ASSIGNABLE_STAFF_ROLES, pero queda fuera de POS_ROLES y MANAGER_ROLES', async () => {
+    expect(ASSIGNABLE_STAFF_ROLES).toContain('cocinero');
+
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-cocina' },
+      profileResponse: {
+        data: { usuario_id: 'u-cocina', nombre_completo: 'Chef KDS', email: 'chef@test.com', rol: 'cocinero', activo: true },
+        error: null,
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isKitchenStaff()).toBeTrue();
+    expect(authService.isPosStaff()).toBeFalse();
+    expect(authService.isAdminOrManager()).toBeFalse();
+
+    const canPos = TestBed.runInInjectionContext(() => roleGuard(POS_ROLES)(dummyRoute, dummyState));
+    const canAdmin = TestBed.runInInjectionContext(() => roleGuard(MANAGER_ROLES)(dummyRoute, dummyState));
+    expect(canPos).toBeFalse();
+    expect(canAdmin).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/home');
   });
 });
