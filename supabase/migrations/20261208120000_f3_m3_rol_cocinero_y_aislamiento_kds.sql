@@ -362,26 +362,140 @@ REVOKE ALL ON FUNCTION public.admin_gestionar_personal_v1(uuid, uuid, text, text
 GRANT EXECUTE ON FUNCTION public.admin_gestionar_personal_v1(uuid, uuid, text, text, boolean) TO service_role;
 
 -- --------------------------------------------------------------------------------------
--- 3. OPCIÓN 1: AISLAR 'cocinero' FUERA DE public.orders Y DE UPDATE DIRECTO EN tickets,
---    CONSERVANDO SEÑAL REALTIME / SELECT EN order_items Y modificadores VÍA HELPER PRIVADO
+-- 3. OPCIÓN 1 PURA ("REALTIME COMO SEÑAL + REFETCH obtener_cola_kds_v1"):
+--    - Elimina privado.es_orden_activa_cocina (costo O(N) por fila) y retira order_items
+--      de supabase_realtime (evitando emitir precio_unitario/total en WAL para KDS).
+--    - Excluye 'cocinero' de rbac_select_orders, rbac_select_order_items,
+--      rbac_select_order_item_modificadores y rbac_update_tickets (0 filas directas).
+--    - Crea tabla de señal pura public.kds_senales (sin montos ni PII) + triggers
+--      internos + publicación en supabase_realtime para disparar refetch en /kds.
 -- --------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION privado.es_orden_activa_cocina(p_order_id bigint)
-RETURNS boolean
-LANGUAGE sql
-STABLE
+DROP FUNCTION IF EXISTS privado.es_orden_activa_cocina(bigint);
+
+CREATE TABLE IF NOT EXISTS public.kds_senales (
+  order_id bigint PRIMARY KEY REFERENCES public.orders(id) ON DELETE CASCADE,
+  ronda integer NOT NULL DEFAULT 1,
+  estacion_cocina_id bigint REFERENCES public.estaciones_cocina(id) ON DELETE SET NULL,
+  tipo_evento text NOT NULL CHECK (tipo_evento IN ('nueva_ronda', 'item_estado', 'item_cancelado', 'orden_cerrada')),
+  actualizado_en timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kds_senales_estacion_cocina_id
+  ON public.kds_senales (estacion_cocina_id);
+
+REVOKE ALL ON TABLE public.kds_senales FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.kds_senales TO authenticated;
+GRANT ALL ON TABLE public.kds_senales TO service_role;
+
+ALTER TABLE public.kds_senales ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS rbac_select_kds_senales ON public.kds_senales;
+CREATE POLICY rbac_select_kds_senales
+  ON public.kds_senales
+  AS PERMISSIVE
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text, 'cocinero'::text])));
+
+DROP POLICY IF EXISTS rbac_insert_kds_senales ON public.kds_senales;
+CREATE POLICY rbac_insert_kds_senales
+  ON public.kds_senales
+  AS PERMISSIVE
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (false);
+
+DROP POLICY IF EXISTS rbac_update_kds_senales ON public.kds_senales;
+CREATE POLICY rbac_update_kds_senales
+  ON public.kds_senales
+  AS PERMISSIVE
+  FOR UPDATE
+  TO authenticated
+  USING (false)
+  WITH CHECK (false);
+
+DROP POLICY IF EXISTS rbac_delete_kds_senales ON public.kds_senales;
+CREATE POLICY rbac_delete_kds_senales
+  ON public.kds_senales
+  AS PERMISSIVE
+  FOR DELETE
+  TO authenticated
+  USING (false);
+
+CREATE OR REPLACE FUNCTION privado.emitir_senal_kds_item()
+RETURNS trigger
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.orders o
-    WHERE o.id = p_order_id
-      AND o.estado_pedido IN ('pendiente', 'confirmado')
-  );
+DECLARE
+  v_tipo text;
+BEGIN
+  IF NEW.order_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    v_tipo := 'nueva_ronda';
+  ELSIF COALESCE(NEW.estado, 'activo') = 'cancelado' OR NEW.estado_cocina = 'cancelado' THEN
+    v_tipo := 'item_cancelado';
+  ELSIF NEW.estado_cocina IS DISTINCT FROM OLD.estado_cocina
+        OR NEW.cantidad IS DISTINCT FROM OLD.cantidad
+        OR NEW.nota IS DISTINCT FROM OLD.nota
+        OR NEW.estacion_cocina_id IS DISTINCT FROM OLD.estacion_cocina_id THEN
+    v_tipo := 'item_estado';
+  ELSE
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.kds_senales (order_id, ronda, estacion_cocina_id, tipo_evento, actualizado_en)
+  VALUES (NEW.order_id, GREATEST(1, COALESCE(NEW.ronda, 1)), NEW.estacion_cocina_id, v_tipo, now())
+  ON CONFLICT (order_id) DO UPDATE
+  SET ronda = GREATEST(public.kds_senales.ronda, EXCLUDED.ronda),
+      estacion_cocina_id = COALESCE(EXCLUDED.estacion_cocina_id, public.kds_senales.estacion_cocina_id),
+      tipo_evento = EXCLUDED.tipo_evento,
+      actualizado_en = now();
+
+  RETURN NEW;
+END;
 $function$;
 
-REVOKE ALL ON FUNCTION privado.es_orden_activa_cocina(bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION privado.es_orden_activa_cocina(bigint) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION privado.emitir_senal_kds_item() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_kds_senal_order_items ON public.order_items;
+CREATE TRIGGER trg_kds_senal_order_items
+  AFTER INSERT OR UPDATE ON public.order_items
+  FOR EACH ROW
+  EXECUTE FUNCTION privado.emitir_senal_kds_item();
+
+CREATE OR REPLACE FUNCTION privado.emitir_senal_kds_orden()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.estado_pedido IN ('entregado', 'cancelado')
+     AND OLD.estado_pedido IS DISTINCT FROM NEW.estado_pedido THEN
+    INSERT INTO public.kds_senales (order_id, ronda, estacion_cocina_id, tipo_evento, actualizado_en)
+    VALUES (NEW.id, GREATEST(1, COALESCE(NEW.ronda_actual, 1)), NULL, 'orden_cerrada', now())
+    ON CONFLICT (order_id) DO UPDATE
+    SET ronda = GREATEST(public.kds_senales.ronda, EXCLUDED.ronda),
+        tipo_evento = 'orden_cerrada',
+        actualizado_en = now();
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION privado.emitir_senal_kds_orden() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_kds_senal_orders ON public.orders;
+CREATE TRIGGER trg_kds_senal_orders
+  AFTER UPDATE OF estado_pedido ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION privado.emitir_senal_kds_orden();
 
 DROP POLICY IF EXISTS rbac_select_orders ON public.orders;
 CREATE POLICY rbac_select_orders
@@ -405,10 +519,6 @@ CREATE POLICY rbac_select_order_items
   TO authenticated
   USING (
     (SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text]))
-    OR (
-      (SELECT privado.tiene_rol(ARRAY['cocinero'::text]))
-      AND (SELECT privado.es_orden_activa_cocina(order_items.order_id))
-    )
     OR EXISTS (
       SELECT 1
       FROM public.orders o
@@ -426,15 +536,6 @@ CREATE POLICY rbac_select_order_item_modificadores
   TO authenticated
   USING (
     (SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text]))
-    OR (
-      (SELECT privado.tiene_rol(ARRAY['cocinero'::text]))
-      AND EXISTS (
-        SELECT 1
-        FROM public.order_items oi
-        WHERE oi.id = order_item_modificadores.order_item_id
-          AND (SELECT privado.es_orden_activa_cocina(oi.order_id))
-      )
-    )
     OR EXISTS (
       SELECT 1
       FROM public.order_items oi
@@ -453,5 +554,22 @@ CREATE POLICY rbac_update_tickets
   TO authenticated
   USING ((SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text])))
   WITH CHECK ((SELECT privado.tiene_rol(ARRAY['admin'::text, 'gerente'::text, 'cajero'::text, 'mesero'::text])));
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'order_items'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime DROP TABLE public.order_items;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'kds_senales'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.kds_senales;
+  END IF;
+END $$;
 
 COMMIT;

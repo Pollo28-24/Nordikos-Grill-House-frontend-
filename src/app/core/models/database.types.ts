@@ -217,6 +217,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"kds_senales": {
+                  Row: {
+                    "actualizado_en": string,"estacion_cocina_id": number | null,"order_id": number,"ronda": number,"tipo_evento": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"estacion_cocina_id"?: number | null,"order_id": number,"ronda"?: number,"tipo_evento": string
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"estacion_cocina_id"?: number | null,"order_id"?: number,"ronda"?: number,"tipo_evento"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "kds_senales_estacion_cocina_id_fkey"
+      columns: ["estacion_cocina_id"]
+isOneToOne: false
+      referencedRelation: "estaciones_cocina"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "kds_senales_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: true
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mesas": {
                   Row: {
                     "activa": boolean,"capacidad": number,"created_at": string,"estado": string,"id": number,"nombre": string | null,"numero": string,"orden_actual_id": number | null,"qr_generado_en": string,"sucursal_id": number,"token_qr": string,"unida_a_mesa_id": number | null,"updated_at": string,"zona_id": number

@@ -15,7 +15,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions, pg_catalog;
 
-SELECT plan(39);
+SELECT plan(47);
 
 -- --------------------------------------------------------------------------------------
 -- 1..5) ALTA ADMINISTRATIVA CON rol_inicial = 'cocinero' Y TRANSICIÓN GOTRUE 2-STEP
@@ -167,8 +167,10 @@ SELECT is(
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000005', true);
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000005","role":"authenticated"}', true);
 
--- 7..17) Tablas sensibles: 0 filas (Opción 1: incluye public.orders)
+-- 7..19) Tablas sensibles: 0 filas (Opción 1 pura: incluye orders, order_items y modificadores)
 SELECT is((SELECT count(*)::int FROM public.orders), 0, 'F3-M3 Opción 1 cocinero: SELECT directo en orders = 0 filas');
+SELECT is((SELECT count(*)::int FROM public.order_items), 0, 'F3-M3 Opción 1 cocinero: SELECT directo en order_items = 0 filas (cero precio_unitario/total)');
+SELECT is((SELECT count(*)::int FROM public.order_item_modificadores), 0, 'F3-M3 Opción 1 cocinero: SELECT directo en order_item_modificadores = 0 filas');
 SELECT is((SELECT count(*)::int FROM public.clientes), 0, 'F3-M3 cocinero: SELECT clientes (PII) = 0 filas');
 SELECT is((SELECT count(*)::int FROM public.order_requests), 0, 'F3-M3 cocinero: SELECT order_requests = 0 filas');
 SELECT is((SELECT count(*)::int FROM public.order_request_items), 0, 'F3-M3 cocinero: SELECT order_request_items = 0 filas');
@@ -190,6 +192,8 @@ WITH upd_tck AS (
 )
 SELECT is((SELECT count(*)::int FROM upd_tck), 0, 'F3-M3 Opción 1 cocinero: UPDATE directo en public.tickets afecta 0 filas');
 
+SELECT throws_ok($sql$INSERT INTO public.kds_senales (order_id, ronda, tipo_evento) VALUES (99999, 1, 'nueva_ronda')$sql$, '42501', NULL, 'F3-M3 cocinero: INSERT directo en kds_senales bloqueado por GRANT/RLS (42501)');
+
 -- 22..34) Bloqueo 42501 en TODAS las RPCs sensibles de POS / caja / admin / mesas / QR
 SELECT throws_ok($sql$SELECT public.orders_create_v1(NULL,4,1,NULL,0,'[{"producto_id":101,"cantidad":1}]'::jsonb,'coc-m3-1')$sql$, '42501', NULL, 'F3-M3 cocinero: orders_create_v1 bloqueado (42501)');
 SELECT throws_ok($sql$SELECT public.agregar_items_orden_v1(1,'[{"producto_id":101,"cantidad":1}]'::jsonb)$sql$, '42501', NULL, 'F3-M3 cocinero: agregar_items_orden_v1 bloqueado (42501)');
@@ -207,13 +211,13 @@ SELECT throws_ok($sql$SELECT public.rotar_token_qr_mesa_v1(1)$sql$, '42501', NUL
 SELECT throws_ok($sql$SELECT public.admin_obtener_costos_catalogo_v1()$sql$, '42501', NULL, 'F3-M3 cocinero: admin_obtener_costos_catalogo_v1 bloqueado (42501)');
 SELECT throws_ok($sql$SELECT public.cambiar_servicio_o_mesa_orden_v1(1,1,1)$sql$, '42501', NULL, 'F3-M3 cocinero: cambiar_servicio_o_mesa_orden_v1 bloqueado (42501)');
 
--- 35..38) Operaciones permitidas al cocinero (KDS, cola de impresión, señal Realtime en order_items/tickets y mi-perfil)
+-- 35..44) Señal pura kds_senales (sin precios/PII), refetch obtener_cola_kds_v1, perfil y grants anon/mesero/cocinero
 SELECT ok(
   (public.obtener_cola_kds_v1(NULL, false)->>'status') = 'success'
   AND jsonb_array_length(public.obtener_cola_kds_v1(NULL, false)->'items') >= 1
-  AND (SELECT count(*) FROM public.order_items) >= 1
+  AND (SELECT count(*) FROM public.kds_senales WHERE tipo_evento = 'nueva_ronda') >= 1
   AND (SELECT count(*) FROM public.tickets) >= 1,
-  'F3-M3 cocinero: lee obtener_cola_kds_v1 y conserva señal Realtime en order_items/tickets'
+  'F3-M3 cocinero: lee kds_senales/tickets como señal Realtime y consulta obtener_cola_kds_v1 sin order_items'
 );
 
 SELECT is(
@@ -225,13 +229,52 @@ SELECT is(
   'F3-M3 cocinero: opera kds_avanzar_estado_item_v1 en cocina'
 );
 
+SELECT is(
+  (
+    SELECT ks.tipo_evento
+    FROM public.kds_senales ks
+    WHERE ks.order_id = ((public.obtener_cola_kds_v1(NULL, false)->'items'->0)->>'order_id')::bigint
+  ),
+  'item_estado',
+  'F3-M3 señal Realtime: kds_avanzar_estado_item_v1 actualiza kds_senales a item_estado'
+);
+
 SELECT ok(
   (public.reclamar_tickets_impresion_v1(NULL, ARRAY['ticket_cocina'], 10, 60)->>'status') = 'success'
   AND (public.actualizar_mi_perfil_personal_v1('Chef Nórdicos', '5511112222')->>'status') = 'success',
   'F3-M3 cocinero: opera cola de impresión RPC y edita su propio perfil sin tocar rol'
 );
 
+-- Verificar desde mesero (...0004): lee kds_senales y NO puede escribir directo
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
+SELECT ok((SELECT count(*) FROM public.kds_senales) >= 1, 'F3-M3 mesero: lee señal kds_senales');
+SELECT throws_ok($sql$UPDATE public.kds_senales SET tipo_evento = 'orden_cerrada' WHERE true$sql$, '42501', NULL, 'F3-M3 mesero: UPDATE directo en kds_senales bloqueado (42501)');
+
+-- Verificar anon y estructura Realtime/Advisors de kds_senales
 RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT throws_ok($sql$SELECT count(*) FROM public.kds_senales$sql$, '42501', NULL, 'F3-M3 anon: SELECT public.kds_senales bloqueado (42501)');
+RESET ROLE;
+
+SELECT ok(
+  to_regprocedure('privado.es_orden_activa_cocina(bigint)') IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'order_items'
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'kds_senales'
+      AND NOT ('precio_unitario' = ANY(attnames))
+      AND NOT ('total' = ANY(attnames))
+  )
+  AND NOT has_table_privilege('anon', 'public.kds_senales', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.kds_senales', 'INSERT')
+  AND NOT has_function_privilege('authenticated', 'privado.emitir_senal_kds_item()', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'privado.emitir_senal_kds_orden()', 'EXECUTE'),
+  'F3-M3 Realtime puro: order_items fuera de Realtime, kds_senales en Realtime sin dinero/PII y triggers cerrados a authenticated/anon'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

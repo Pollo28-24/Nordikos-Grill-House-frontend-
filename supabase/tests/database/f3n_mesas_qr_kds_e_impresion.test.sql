@@ -146,10 +146,10 @@ SELECT is(
     FROM pg_publication_tables
     WHERE pubname = 'supabase_realtime'
       AND schemaname = 'public'
-      AND tablename IN ('mesas', 'tickets', 'order_items')
+      AND tablename IN ('mesas', 'tickets', 'kds_senales')
   ),
   3,
-  'F3-M2b Ajuste #8: supabase_realtime incluye mesas, tickets y order_items'
+  'F3-M2b/M3 Ajuste #8: supabase_realtime incluye mesas, tickets y kds_senales'
 );
 
 SELECT ok(
@@ -816,11 +816,10 @@ SELECT ok(
 
 INSERT INTO _f3n_fx (tag, id_val)
 SELECT
-  CASE WHEN ec.codigo = 'barra' THEN 'kds_item_barra' ELSE 'kds_item_parrilla' END,
-  oi.id
-FROM public.order_items oi
-JOIN public.estaciones_cocina ec ON ec.id = oi.estacion_cocina_id
-WHERE oi.order_id = (SELECT id_val FROM _f3n_fx WHERE tag = 'qr_acc_ord');
+  CASE WHEN (it->>'estacion_codigo') = 'barra' THEN 'kds_item_barra' ELSE 'kds_item_parrilla' END,
+  (it->>'item_id')::bigint
+FROM jsonb_array_elements(public.obtener_cola_kds_v1(NULL, false)->'items') it
+WHERE (it->>'order_id')::bigint = (SELECT id_val FROM _f3n_fx WHERE tag = 'qr_acc_ord');
 
 SELECT ok(
   (public.kds_avanzar_estado_item_v1((SELECT id_val FROM _f3n_fx WHERE tag = 'kds_item_parrilla'), 'en_preparacion')->>'estado_cocina') = 'en_preparacion'

@@ -13,7 +13,7 @@
 3. **Ruteo por estación, rondas e idempotencia (`D3`)**: estaciones `parrilla`, `cocina` y `barra`; categorías `4,5,6,8 -> parrilla`, `7,10 -> cocina`, `9 -> barra`; el producto sobrescribe categoría. `orders_create_v1` (manteniendo ambas firmas de 7 y 13 args) y `accept_order_request` generan `'ticket_cocina'` por cada estación distinta (`imprime_comanda = true`) en **todos** los tipos de servicio además de preservar `'ticket_llevar'` para `Para llevar`/`Delivery`. Clave única `uq_tickets_order_ronda_estacion_tipo` (`(order_id, ronda, estacion_cocina_id, tipo) NULLS NOT DISTINCT`).
 4. **Mesas QR y cierre atómico (`D4`, `D5`)**: múltiples cuentas por mesa; liberación atómica (`SELECT ... FOR UPDATE` sobre `mesas` + recuento de órdenes `pendiente`/`confirmado` en la misma transacción). `registrar_pago_orden_v1` y `cobrar_ordenes_masivo_v1` incorporan `p_cerrar_orden(es) boolean DEFAULT false` para convivir con *"Crear y Cobrar en Caja"* sin marcar `'entregado'` prematuramente. `obtener_qr_mesas_v1` restringida solo a `admin`/`gerente`; `resolver_mesa_por_token_qr` con mensaje genérico único y rate limit (sin prometer timing constante).
 5. **Visibilidad dual (`D6`)**: `productos.visible_pos` y `productos.visible_menu_web` manteniendo `visible` deprecada y sincronizada vía `privado.sincronizar_visibilidad_producto()`; blindaje `costo`/`sku` preservado en grants por columna.
-6. **Rol `'cocinero'` y KDS (`D7` — Opción 1)**: en `F3-M3`, `'cocinero'` queda excluido de `SELECT` directo y Realtime WAL de `public.orders`; KDS escucha señal Realtime (`order_items`/`tickets`) y refetchea por RPC `SECURITY DEFINER` `obtener_cola_kds_v1` sin columnas financieras ni PII. En `mesas`, `token_qr` queda excluido de `SELECT` directo y de la columna-list publicada en `supabase_realtime`.
+6. **Rol `'cocinero'` y KDS (`D7` — Opción 1)**: en `F3-M3`, `'cocinero'` queda excluido de `SELECT` directo y Realtime WAL de `public.orders`, `public.order_items` y `public.order_item_modificadores` (`0` filas); KDS escucha señal Realtime pura (`public.kds_senales` + `public.tickets`, sin precios ni PII) y refetchea por RPC `SECURITY DEFINER` `obtener_cola_kds_v1`. En `mesas`, `token_qr` queda excluido de `SELECT` directo y de la columna-list publicada en `supabase_realtime`.
 
 ---
 
@@ -79,16 +79,20 @@
    - **Rollback verbatim:** `supabase/rollbacks/rollback_f3_m2b_mesas_qr_kds_e_impresion.sql`
    - **Tests pgTAP (`M2a + M2b`):** `supabase/tests/database/f3n_mesas_qr_kds_e_impresion.test.sql` (`74/74`)
    - **Cambios:** `privado.qr_lookup_rate_limit` + `privado.extraer_bucket_qr()`, `resolver_mesa_por_token_qr` (rate limit > 30 req/min por bucket + mensaje unificado `TABLE_NOT_FOUND`), `create_public_order_request_v1` (conviven 9-arg legacy sin cambios en `f1_tramo_1a` y 10-arg con `p_mesa_token`), `accept_order_request`, `rechazar_solicitud_pedido_v1`, `obtener_qr_mesas_v1` (solo `admin`/`gerente`), `rotar_token_qr_mesa_v1`, `admin_gestionar_mesa_v1`, `cambiar_estado_mesa_manual_v1`, `cambiar_servicio_o_mesa_orden_v1` (bloqueos ascendentes por `mesa_id`), `actualizar_configuracion_operativa_v1`, `registrar_pago_orden_v1` (wrapper 3-arg `p_cerrar_orden=false` + 4-arg), `cobrar_ordenes_masivo_v1`, `actualizar_estado_pedido_v1`, `actualizar_estado_pedido_masivo_v1`, `obtener_cola_kds_v1`, `kds_avanzar_estado_item_v1`, `kds_avanzar_ronda_estacion_v1`, `reclamar_tickets_impresion_v1` (`SKIP LOCKED` + lease), `confirmar_ticket_impreso_v1` (`RawBT` -> `'enviado'`), `reportar_error_impresion_v1`, `reencolar_ticket_impresion_v1`, y membresía `supabase_realtime` para `order_items`, `tickets` y `mesas` (excluyendo `token_qr`).
-3. **`F3-M3` (Habilitación de `'cocinero'` + Aislamiento KDS Opción 1):**
+3. **`F3-M3` (Habilitación de `'cocinero'` + Aislamiento KDS Opción 1 Pura y Señal Realtime `kds_senales`):**
    - **Migración:** `supabase/migrations/20261208120000_f3_m3_rol_cocinero_y_aislamiento_kds.sql`
    - **Rollback verbatim:** `supabase/rollbacks/rollback_f3_m3_rol_cocinero_y_aislamiento_kds.sql`
-   - **Tests pgTAP (`M3`):** `supabase/tests/database/f3n_cocinero_aislamiento_y_alta.test.sql` (`39/39`) + actualización Opción 1 en `f1_2b_personal_y_cambio_clave.test.sql` y `f1n_sec02_rbac_ordenes.test.sql`.
-   - **Cambios:** `privado.manejar_nuevo_usuario_auth()`, `public.admin_gestionar_personal_v1()`, `supabase/functions/_shared/admin-auth.ts`, `crear-cuenta-personal/index.ts`, `gestionar-personal/index.ts`, `AuthService`, `StaffService`, `ManageStaffPage`, helper `privado.es_orden_activa_cocina(bigint)` y políticas `rbac_select_orders` (expulsa `'cocinero'`), `rbac_select_order_items`, `rbac_select_order_item_modificadores` (para señal Realtime sin acceso a `orders`), y `rbac_update_tickets` (quita `'cocinero'` de escritura directa).
+   - **Tests pgTAP (`M3`):** `supabase/tests/database/f3n_cocinero_aislamiento_y_alta.test.sql` (`47/47`) + actualización Opción 1 en `f1_2b_personal_y_cambio_clave.test.sql` y `f1n_sec02_rbac_ordenes.test.sql`.
+   - **Cambios:** `privado.manejar_nuevo_usuario_auth()`, `public.admin_gestionar_personal_v1()`, `supabase/functions/_shared/admin-auth.ts`, `crear-cuenta-personal/index.ts`, `gestionar-personal/index.ts`, `AuthService`, `StaffService`, `ManageStaffPage`, políticas `rbac_select_orders`, `rbac_select_order_items`, `rbac_select_order_item_modificadores` (expulsan `'cocinero'` -> `0` filas en todas ellas) y `rbac_update_tickets` (quita `'cocinero'` de escritura directa).
+   - **Esquema Realtime puro KDS (`public.kds_senales`):**
+     - Medición previa: evaluar `privado.es_orden_activa_cocina(order_id)` dentro de `rbac_select_order_items` ejecutó `SubPlan 3` por fila (`93` invocaciones en `93` filas locales, `20.364 ms`, `974` buffers) y `public.order_items` en `supabase_realtime` replicaba `precio_unitario` y `total` en WAL.
+     - Decisión final aplicada: se eliminó `privado.es_orden_activa_cocina()`, se retiró `public.order_items` de `supabase_realtime`, se cerró `SELECT` de `order_items` y `order_item_modificadores` para `'cocinero'`, y se creó `public.kds_senales (order_id, ronda, estacion_cocina_id, tipo_evento, actualizado_en)` alimentada por triggers `SECURITY DEFINER` (`privado.emitir_senal_kds_item()` / `emitir_senal_kds_orden()`). Resultado medido: `EXPLAIN ANALYZE` sobre `kds_senales` = `0.498 ms` (`InitPlan 1`, `5` buffers, `O(1)`) con `0` montos y `0` PII en Realtime.
 - **Puertas de calidad del Bloque BD completo (`M1..M3`):**
   - `npx supabase db reset --yes`: **PASS** (`38/38` migraciones + `seed.sql`).
   - Pruebas dobles de rollback idempotente (`M1`, `M2a`, `M2b`, `M3`): **PASS** (`exit 0` en todas las vueltas).
-  - `npx supabase test db`: **15/15 archivos, 536/536 assertions PASS**.
-  - Advisors tras `F3-M3`: `f3_0001 = 0`, `public_0006 = 0`, `public_0008 = 0`, `advisor_0011 = 0` (`global_0001_strict = 1` corresponde únicamente a `public.clientes.clientes_usuario_id_fkey` con índice único parcial heredado).
+  - `npx supabase test db`: **15/15 archivos, 544/544 assertions PASS**.
+  - Advisors tras `F3-M3` (`kds_senales`): `f3_0001 = 0`, `public_0006 = 0`, `public_0008 = 0`, `advisor_0011 = 0` (`global_0001_strict = 1` corresponde únicamente a `public.clientes.clientes_usuario_id_fkey` con índice único parcial heredado).
+  - **Validación PostgREST real (`HTTP 200`, `0` `PGRST203`):** probadas por nombre de parámetro `create_public_order_request_v1` (4 keys parciales, 9 keys y 10 keys QR), `orders_create_v1` (7/11/13 args), `agregar_items_orden_v1` (4/5 args), `registrar_pago_orden_v1` (2/3/4 args) y `cobrar_ordenes_masivo_v1` (1/3 args).
   - `npm run supabase:types` (`src/app/core/models/database.types.ts`): regenerado y verificado.
   - `npx ngc --noEmit -p tsconfig.app.json`: exit `0`.
   - `npx tsc --noEmit -p tsconfig.spec.json`: exit `0`.
@@ -96,14 +100,49 @@
 
 ---
 
-## 4. Orden Obligatorio de Promoción a Producción
+## 3.1 Alcance Real del Rate Limit QR (`privado.qr_lookup_rate_limit`) y Compatibilidad Frontend Actual
 
-1. **`supabase/seed.sql` NO se aplica en remoto:** solo corre localmente tras `npx supabase db reset --yes`. Toda semilla requerida en producción (estaciones, mapeo inicial de categorías, zonas/mesas base, `configuracion_operativa` y backfills) viaja exclusivamente dentro de las migraciones idempotentes (`F3-M1` / `F3-M2`).
-2. **Ventana fuera de horario de servicio:** indispensable especialmente para `F3-M2` por el corte único `v_corte := now()` que archiva tickets pendientes históricos y cierra `estado_cocina` anterior a `12h`.
-3. **Respaldo fresco obligatorio:** generar `schema` + `data` de producción en `backups/` (sin commitear) inmediatamente antes de tocar la BD remota.
-4. **Verificación transaccional en remoto (`BEGIN; ... ROLLBACK;`)**: validar compatibilidad contra los datos productivos reales antes del push.
-5. **BD primero (`npx supabase db push --remote`):** promover el bloque SQL (`F3-M1` + `F3-M2a/M2b` + `F3-M3`) manteniendo retrocompatibilidad con `DEFAULT` en las RPCs (`orders_create_v1` 7/13 args, `agregar_items_orden_v1`, `create_public_order_request_v1`) mientras conviva el frontend previo.
-6. **Frontend después (merge PR → `main`):** Vercel compila Preview `READY` y promueve a Producción sobre el esquema y RPCs ya activos; validar `smoke` en Producción y cerrar esta bitácora.
+### Alcance honesto de `privado.extraer_bucket_qr()` / `resolver_mesa_por_token_qr`
+- **Qué clave usa como bucket:** `privado.extraer_bucket_qr()` lee de `current_setting('request.headers', true)` la primera IP de `x-forwarded-for`, o en su defecto `x-real-ip` / `cf-connecting-ip` (`ip:<primeras_80_chars>`); si no hay cabecera IP usa `request.jwt.claim.sub` (`sub:<uuid>`); y si ambos faltan cae en `'anon:global'`. Límite: **`30` consultas por minuto** (`date_trunc('minute', now())`), eliminando ventanas previas a `now() - 15 min`.
+- **Qué sí frena:** escaneo/fuerza bruta casual o ráfagas desde una misma IP pública o sesión autenticada individual (`>30` intentos/min reciben `QR_RATE_LIMITED`).
+- **Qué NO frena (límites reales):**
+  1. **Ataques distribuidos / proxy pool**: múltiples IPs obtienen buckets independientes de 30 req/min cada una.
+  2. **NAT / Wi-Fi del restaurante (falso positivo bajo pico):** si varios comensales escanean QR al mismo tiempo conectados al Wi-Fi del local comparten la misma IP pública de salida (`ip:<nat>`), compartiendo el cupo de 30 consultas/min.
+  3. **Fallback `'anon:global'`:** si en un entorno sin proxy inverso no llegan headers de IP en `anon`, todos los clientes sin sesión compartirían ese bucket.
+  4. **No reemplaza Turnstile:** la creación real del pedido (`create_public_order_request_v1`) sigue exigiendo el flujo Turnstile y validaciones anti-takeover de `F1-2C-M2`.
+
+### Matriz de Compatibilidad — Frontend en Producción (`main`) + APK POS vs BD Fase 3
+
+| Flujo / Caller en Producción (`main`) | Firma / Grant / Política que usa | Compatibilidad tras BD Fase 3 |
+| :--- | :--- | :--- |
+| `OrdersRequestsService.submitRequest` (`orders-requests.api.ts:48`) | RPC `create_public_order_request_v1` con **9 parámetros nombrados** (`GRANT EXECUTE TO anon, authenticated, service_role`) | **VÁLIDA** (wrapper 9-arg preservado; HTTP 200 sin `PGRST203` en 4, 9 y 10 keys). |
+| `OrdersRequestsApi.acceptOrderRequest` (`orders-requests.api.ts:88`) | RPC `accept_order_request(3 args)` (`authenticated, service_role`) | **VÁLIDA** (misma firma; ahora puebla `revisado_por`/`en` y ocupa mesa si `mesa_id` existe). |
+| `OrdersRequestsApi.rejectOrderRequest` (`orders-requests.api.ts:96`) | RPC `rechazar_solicitud_pedido_v1(2 args)` (`authenticated, service_role`) | **VÁLIDA** (misma firma; ahora puebla `revisado_por`/`en`). |
+| `OrdersService.sendToServer` / cola offline `OrderDatabase` (`orders.service.ts:263`) | RPC `orders_create_v1` con **11 parámetros nombrados** (o firma **7-arg** en APK POS legado) | **VÁLIDA** (7-arg preservada; 11-arg resuelve a 13-arg por `DEFAULT NULL` en args 12..13; HTTP 200 sin `PGRST203`). |
+| `OrdersService.addItemsToOrder` (`orders.service.ts:195`) | RPC `agregar_items_orden_v1` con **4 parámetros nombrados** (`DEFAULT NULL` en 5to arg `p_batch_request_id`) | **VÁLIDA** (HTTP 200 sin `PGRST203`; genera `ticket_cocina` ronda `N`). |
+| `OrdersRepository.persistItemQuantityAdjustment` / `Cancellation` (`orders.repository.ts:70,106`) | RPCs `ajustar_cantidad_item_orden_v1(4)` y `cancelar_item_orden_v1(3)` | **VÁLIDA** (sincroniza `estado_cocina='cancelado'` y archiva tickets vacíos). |
+| `OrdersRepository.persistServiceTypeChange` (`orders.repository.ts:131-168`) | `UPDATE public.orders` sobre columnas `tipo_servicio_id, numero_mesa, direccion_entrega` (`GRANT UPDATE` en `F1N-SEC02` + `rbac_update_orders`; no toca `mesa_id`) | **VÁLIDA** sin cambios inmediatos; pendiente migrar a RPC `cambiar_servicio_o_mesa_orden_v1` en el PR de `/tables`+POS para mover ocupación de `mesas.mesa_id`. |
+| `OrdersApi.updateOrderStatus` / `bulkUpdateOrderStatus` / `cancelOrder` (`orders.api.ts:76,107,137`) | RPCs `actualizar_estado_pedido_v1`, `actualizar_estado_pedido_masivo_v1`, `cancelar_orden_v1` | **VÁLIDA** (misma firma/grants; ahora sincronizan liberación/ocupación de `mesas`). |
+| `CashRegisterApi.registerOrderPayments` (`cash-register.api.ts:193`) | RPC `registrar_pago_orden_v1` con **2 o 3 parámetros nombrados** (`p_cerrar_orden = false` implícito) | **VÁLIDA** (wrapper 3-arg preservado; HTTP 200 en 2, 3 y 4 keys; mantiene `'confirmado'` en *"Crear y Cobrar en Caja"*). |
+| `CashRegisterApi.bulkChargeOrders` / `cancelOrderAudited` (`cash-register.api.ts:202,270`) | RPCs `cobrar_ordenes_masivo_v1` (1 o 2 args) y `cancelar_orden_auditada_v1` (6 args) | **VÁLIDA** (`p_cerrar_ordenes DEFAULT false` en masivo; cancelación auditada libera mesa y archiva tickets). |
+| `ProductsApi` / `PublicMenu` (`products.api.ts:43,76,179,190`) | `SELECT` público/admin sobre `productos` + `admin_crear_producto_v1` / `admin_actualizar_producto_v1` (`costo`/`sku` bloqueados) | **VÁLIDA** (`visible` heredada sincronizada bidireccionalmente con `visible_menu_web`; políticas Web filtran `visible_menu_web = true`). |
+| APK POS Android (`BluetoothPrinterAdapter`, `TicketService`, `SupabaseOrderRepository`) | Lectura de `orders`, `order_items`, `order_item_modificadores`, `pagos_pedido` vía `POS_ROLES` + impresión ESC/POS Bluetooth/PDF/RawBT (0 usos de `.from('tickets')`) | **VÁLIDA** (`POS_ROLES` conservan `SELECT` completo en órdenes/ítems/pagos; `tickets` sigue acumulándose vía RPCs hasta activar panel `Estación Impresora`). |
+
+---
+
+## 4. Orden Obligatorio de Promoción a Producción (Checklist Ejecutable)
+
+1. **`supabase/seed.sql` NO se aplica en remoto:** solo corre localmente tras `npx supabase db reset --yes`. Toda semilla requerida en producción (estaciones, mapeo inicial de categorías, zonas/mesas base, `configuracion_operativa` y backfills) viaja exclusivamente dentro de las migraciones idempotentes (`F3-M1` / `F3-M2a` / `F3-M2b` / `F3-M3`).
+2. **Ventana fuera de horario de servicio:** indispensable especialmente para `F3-M2a` por el corte único `v_corte := now()` que archiva tickets pendientes históricos y cierra `estado_cocina` anterior a `12h`.
+3. **Respaldo fresco obligatorio (`backups/`, NUNCA commitear):** inmediatamente antes de tocar la BD remota:
+   - Schema remoto: `npx supabase db dump --remote --file backups/<YYYYMMDD>_pre_f3_schema.sql`
+   - Datos remotos: `npx supabase db dump --remote --data-only --use-copy --file backups/<YYYYMMDD>_pre_f3_data.sql`
+4. **Verificación transaccional previa en remoto (`BEGIN; ... ROLLBACK;`):** inspeccionar en producción conteos de órdenes activas/tickets históricos, ausencia de conflictos con las nuevas tablas/migraciones y rollback limpio de prueba antes del push real.
+5. **BD primero (`npx supabase db push --remote`):**
+   - `npx supabase db push --remote --dry-run` (confirmar únicamente las 4 migraciones `20261208110000`..`20261208120000`).
+   - `npx supabase db push --remote --yes` y `npx supabase migration list --remote` (`38/38` migraciones sincronizadas).
+   - Verificación inmediata en remoto: Advisors (`0` críticos; `0001`/`0006`/`0008`/`0011` en limpio sobre objetos Fase 3), smoke transaccional con `ROLLBACK` (`resolver_mesa_por_token_qr`, `create_public_order_request_v1`, `obtener_cola_kds_v1`, `kds_senales`) y retrocompatibilidad con el frontend vigente en `main`.
+6. **Frontend después (merge PR Bloque BD → `main`):** Vercel compila Preview `READY` (`dpl_*` del PR) y promueve a Producción sobre el esquema y RPCs ya activos; validar `smoke` en Producción (`https://nordikos-grill-house-frontend.vercel.app`) y cerrar esta bitácora. Posteriormente, en PR aparte (`chore/vercel-ignore-build`), configurar `vercel.json` (`ignoreCommand`) y avanzar con los sub-PRs de UI (`/tables`, QR público, visibilidad dual, `/kds`, `Estación Impresora`).
 
 ---
 

@@ -730,6 +730,29 @@ CREATE POLICY rbac_select_order_item_modificadores
     )
   );
 
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'kds_senales'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime DROP TABLE public.kds_senales;
+  END IF;
+
+  IF to_regclass('public.order_items') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'order_items'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.order_items;
+  END IF;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_kds_senal_orders ON public.orders;
+DROP TRIGGER IF EXISTS trg_kds_senal_order_items ON public.order_items;
+DROP FUNCTION IF EXISTS privado.emitir_senal_kds_orden();
+DROP FUNCTION IF EXISTS privado.emitir_senal_kds_item();
+DROP TABLE IF EXISTS public.kds_senales;
+
 DROP FUNCTION IF EXISTS privado.es_orden_activa_cocina(bigint);
 
 DROP POLICY IF EXISTS rbac_update_tickets ON public.tickets;
