@@ -8,6 +8,7 @@ import { ToastService } from '@core/services/toast.service';
 import { LocalOrder, OrderDatabase } from '@core/services/order-db.service';
 import { OrderCreateDto, OrderCreateResponse, OrderCreateItem, OrderListItem, OrderSummary, PaymentMethod, ServiceType, Client } from '@core/models/order.model';
 import { translateOrderCreateError } from '@core/utils/order-error.utils';
+import { isBrowserOffline, isNetworkFailure, PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 
 import { OrdersApi } from '@core/api/orders.api';
 import { AuthService } from '@auth/data-access/auth.services';
@@ -38,6 +39,7 @@ export class OrdersService {
   private readonly logger = inject(LoggerService);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
 
   creating = signal(false);
   syncing = signal(false);
@@ -66,7 +68,12 @@ export class OrdersService {
 
       fromEvent(window, 'online').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
         this.isOnline.set(true);
+        this.cachedPaymentMethods = null;
+        this.cachedServiceTypes = null;
         this.syncQueue();
+        if (this.orders().length > 0 && typeof this.api.getOrdersQuery === 'function') {
+          void this.loadOrders();
+        }
       });
 
       fromEvent(window, 'offline').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -85,6 +92,7 @@ export class OrdersService {
     if (!hasCached) {
       this.loadingOrders.set(true);
     }
+    const cacheKey = dateFilter ? `orders:list:${dateFilter.start}_${dateFilter.end}` : 'orders:list:latest';
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     try {
       const query = this.api.getOrdersQuery(dateFilter);
@@ -96,12 +104,26 @@ export class OrdersService {
       const t2 = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
       this.orders.set(mappedOrders);
+      this.error.set(null);
+      void this.offlineCache?.saveSnapshot(cacheKey, mappedOrders);
+      if (dateFilter) {
+        void this.offlineCache?.saveSnapshot('orders:list:latest', mappedOrders);
+      }
       this.logger.info(
         `Orders loaded: network=${Math.round(t1 - t0)}ms, mapping=${Math.round(t2 - t1)}ms, total=${Math.round(t2 - t0)}ms (${mappedOrders.length} orders)`,
         undefined,
         'OrdersService'
       );
     } catch (e: unknown) {
+      if (isNetworkFailure(e)) {
+        const specific = await this.offlineCache?.getSnapshot<OrderListItem[]>(cacheKey);
+        const latest = specific ?? (await this.offlineCache?.getSnapshot<OrderListItem[]>('orders:list:latest'));
+        if (latest?.data) {
+          this.orders.set(latest.data);
+          this.error.set(null);
+          return;
+        }
+      }
       const errorMsg = e instanceof Error ? e.message : 'Error cargando órdenes';
       this.logger.error('Error cargando órdenes', e, 'OrdersService');
       this.error.set(errorMsg);
@@ -128,7 +150,13 @@ export class OrdersService {
       metodo_pago_id: o.metodo_pago_id,
       tipo_servicio_id: o.tipo_servicio_id,
       turno_id: o.turno_id,
+      mesa_id: o.mesa_id ?? null,
+      numero_mesa: o.numero_mesa ?? null,
+      numero_comensales: o.numero_comensales ?? null,
+      direccion_entrega: o.direccion_entrega ?? null,
+      referencias: o.referencias ?? null,
       cliente_nombre: o.clientes?.nombre || 'Consumidor Final',
+      cliente_telefono: o.clientes?.telefono ?? null,
       tipo_servicio_nombre: o.tipos_servicio?.nombre || 'N/A'
     };
   }
@@ -269,7 +297,9 @@ export class OrdersService {
       p_tipo_servicio_id: dto.tipo_servicio_id,
       p_turno_id: dto.turno_id ?? null,
       p_nota_general: dto.nota_general ?? null,
+      p_mesa_id: dto.mesa_id ?? null,
       p_numero_mesa: dto.numero_mesa ?? null,
+      p_numero_comensales: dto.numero_comensales ?? null,
       p_direccion_entrega: dto.direccion_entrega ?? null,
       p_referencias: dto.referencias ?? null,
     });
@@ -505,7 +535,9 @@ export class OrdersService {
     newServiceTypeId: number,
     newServiceCode: ServiceTypeCode,
     options?: {
+      mesa_id?: number | null;
       numero_mesa?: string | null;
+      numero_comensales?: number | null;
       direccion_entrega?: string | null;
       newServiceName?: string;
     }
@@ -527,7 +559,9 @@ export class OrdersService {
       newServiceTypeId,
       newServiceCode,
       newServiceName: options?.newServiceName,
+      mesa_id: options?.mesa_id,
       numero_mesa: options?.numero_mesa,
+      numero_comensales: options?.numero_comensales,
       direccion_entrega: options?.direccion_entrega,
     };
 
@@ -548,7 +582,11 @@ export class OrdersService {
       newServiceCode,
       nextAggregate.numero_mesa ?? null,
       nextAggregate.direccion_entrega ?? null,
-      commandId
+      commandId,
+      {
+        mesaId: nextAggregate.mesa_id ?? null,
+        numeroComensales: nextAggregate.numero_comensales ?? null,
+      }
     );
 
     if (repoResult.success) {
@@ -582,25 +620,105 @@ export class OrdersService {
     if (this.cachedPaymentMethods && !this.cachedPaymentMethods.error) {
       return this.cachedPaymentMethods;
     }
-    const res = await this.api.getPaymentMethods();
-    if (!res.error) {
-      this.cachedPaymentMethods = res;
+    try {
+      const res = await this.api.getPaymentMethods();
+      if (!res.error && res.data) {
+        this.cachedPaymentMethods = res;
+        void this.offlineCache?.saveSnapshot('catalog:payment_methods', res.data);
+        return res;
+      }
+      if (isNetworkFailure(res.error)) {
+        const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:payment_methods');
+        if (cached?.data) return { data: cached.data, error: null };
+      }
+      return res;
+    } catch (err) {
+      const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:payment_methods');
+      if (cached?.data) return { data: cached.data, error: null };
+      return { data: null, error: err };
     }
-    return res;
   }
 
   async getServiceTypes() {
     if (this.cachedServiceTypes && !this.cachedServiceTypes.error) {
       return this.cachedServiceTypes;
     }
-    const res = await this.api.getServiceTypes();
-    if (!res.error) {
-      this.cachedServiceTypes = res;
+    try {
+      const res = await this.api.getServiceTypes();
+      if (!res.error && res.data) {
+        this.cachedServiceTypes = res;
+        void this.offlineCache?.saveSnapshot('catalog:service_types', res.data);
+        return res;
+      }
+      if (isNetworkFailure(res.error)) {
+        const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:service_types');
+        if (cached?.data) return { data: cached.data, error: null };
+      }
+      return res;
+    } catch (err) {
+      const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:service_types');
+      if (cached?.data) return { data: cached.data, error: null };
+      return { data: null, error: err };
     }
-    return res;
   }
-  async getClients(limit: number = 100) { return this.api.getClients(limit); }
-  async getOrderById(id: string | number) { return this.api.getOrderById(id); }
+
+  async getClients(limit: number = 100) {
+    try {
+      const res = await this.api.getClients(limit);
+      if (!res.error && res.data) {
+        void this.offlineCache?.saveSnapshot('catalog:clients', res.data);
+        return res;
+      }
+      if (isNetworkFailure(res.error)) {
+        const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:clients');
+        if (cached?.data) return { data: cached.data, error: null };
+      }
+      return res;
+    } catch (err) {
+      const cached = await this.offlineCache?.getSnapshot<any[]>('catalog:clients');
+      if (cached?.data) return { data: cached.data, error: null };
+      return { data: null, error: err };
+    }
+  }
+
+  async getOrderById(id: string | number) {
+    const cacheKey = `orders:detail:${id}`;
+    try {
+      const res = await this.api.getOrderById(id);
+      if (!res.orderError && res.order) {
+        void this.offlineCache?.saveSnapshot(cacheKey, {
+          order: res.order,
+          items: res.items ?? [],
+        });
+        return res;
+      }
+      if (res.orderError && isNetworkFailure(res.orderError)) {
+        const cached = await this.offlineCache?.getSnapshot<{ order: any; items: any[] }>(cacheKey);
+        if (cached?.data?.order) {
+          return {
+            order: cached.data.order,
+            orderError: null,
+            items: cached.data.items ?? [],
+            itemsError: null,
+          };
+        }
+      }
+      return res;
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        const cached = await this.offlineCache?.getSnapshot<{ order: any; items: any[] }>(cacheKey);
+        if (cached?.data?.order) {
+          return {
+            order: cached.data.order,
+            orderError: null,
+            items: cached.data.items ?? [],
+            itemsError: null,
+          };
+        }
+      }
+      return { order: null, orderError: err, items: null, itemsError: null };
+    }
+  }
 
   async cancelOrder(orderId: number, reason: string) {
     try {

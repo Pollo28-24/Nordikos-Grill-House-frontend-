@@ -189,14 +189,51 @@
       </div>
 
       @if (+(selectedServiceTypeId() ?? 0) === 1) {
-        <div>
-          <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Mesa (Opcional)</label>
-          <input
-            type="text"
-            formControlName="numero_mesa"
-            placeholder="Ej. Mesa 4, Barra..."
-            class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
-          />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="sm:col-span-2">
+            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Mesa (Opcional)</label>
+            @if (tablesGroupedByZone().length > 0) {
+              <select
+                [value]="selectedMesaId() ?? ''"
+                (change)="onMesaSelectionChange($any($event.target).value)"
+                class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition cursor-pointer"
+              >
+                <option value="" class="bg-zinc-900 text-zinc-400">Sin mesa asignada</option>
+                @for (group of tablesGroupedByZone(); track group.zonaNombre) {
+                  <optgroup [label]="group.zonaNombre" class="bg-zinc-900 text-zinc-200">
+                    @for (mesa of group.mesas; track mesa.id) {
+                      <option
+                        [value]="mesa.id"
+                        [selected]="selectedMesaId() === mesa.id"
+                        class="bg-zinc-900 text-zinc-200"
+                      >
+                        {{ mesa.numero }} · {{ mesa.nombre || 'Mesa ' + mesa.numero }} ({{ mesa.estado === 'ocupada' ? 'Ocupada' : mesa.estado === 'reservada' ? 'Reservada' : 'Disponible' }})
+                      </option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            } @else {
+              <input
+                type="text"
+                formControlName="numero_mesa"
+                placeholder="Ej. M1, T1..."
+                class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+              />
+            }
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Comensales</label>
+            <input
+              type="number"
+              min="1"
+              max="50"
+              formControlName="numero_comensales"
+              placeholder="Ej. 4"
+              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 tabular-nums outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+            />
+          </div>
         </div>
       } @else if (+(selectedServiceTypeId() ?? 0) === 3) {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">

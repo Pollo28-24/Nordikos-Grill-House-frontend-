@@ -31,7 +31,9 @@ export interface OrderServiceTypeChangedEvent extends BaseDomainEvent {
   readonly previousType: ServiceTypeCode;
   readonly newType: ServiceTypeCode;
   readonly newServiceTypeId: number;
+  readonly mesa_id?: number | null;
   readonly numero_mesa?: string | null;
+  readonly numero_comensales?: number | null;
   readonly direccion_entrega?: string | null;
 }
 

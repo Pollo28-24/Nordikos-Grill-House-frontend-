@@ -1,11 +1,12 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, effect } from '@angular/core';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrdersService } from '../../../../core/services/orders.service';
 import { ProductsService } from '../../../../core/services/products.service';
+import { TablesService } from '../../../../core/services/tables.service';
 import { OrderCreateDto, PaymentMethod, ServiceType, Client } from '../../../../core/models/order.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -27,8 +28,29 @@ export class NewOrderCart {
   private fb = inject(FormBuilder);
   private toastService = inject(ToastService);
   private productsService = inject(ProductsService);
+  private tablesService = inject(TablesService, { optional: true });
+  private route = inject(ActivatedRoute, { optional: true });
   private router = inject(Router);
   private logger = inject(LoggerService);
+
+  private prefilledMesaIdFromQuery = signal<number | null>(null);
+  private prefilledComensalesFromQuery = signal<number | null>(null);
+
+  selectableTables = computed(() => {
+    const tables = this.tablesService?.tablesWithOrders() ?? [];
+    return tables.filter((m) => m.activa && m.estado !== 'fuera_servicio');
+  });
+
+  tablesGroupedByZone = computed(() => {
+    const groups = new Map<string, ReturnType<typeof this.selectableTables>>();
+    for (const mesa of this.selectableTables()) {
+      const zoneLabel = mesa.zona_nombre || 'Salón';
+      const bucket = groups.get(zoneLabel) ?? [];
+      bucket.push(mesa);
+      groups.set(zoneLabel, bucket);
+    }
+    return Array.from(groups.entries()).map(([zonaNombre, mesas]) => ({ zonaNombre, mesas }));
+  });
 
   cart = this.ordersService.cart;
   creating = this.ordersService.creating;
@@ -65,7 +87,11 @@ export class NewOrderCart {
     tipo_servicio_id: this.fb.control<number | null>(null, { validators: [Validators.required] }),
     propina: this.fb.control<number>(0, { validators: [Validators.min(0)] }),
     nota_general: this.fb.control<string>(''),
+    mesa_id: this.fb.control<number | null>(null),
     numero_mesa: this.fb.control<string>(''),
+    numero_comensales: this.fb.control<number | null>(null, {
+      validators: [Validators.min(1), Validators.max(50)],
+    }),
     direccion_entrega: this.fb.control<string>(''),
     referencias: this.fb.control<string>(''),
   });
@@ -74,9 +100,90 @@ export class NewOrderCart {
     initialValue: this.form.controls.tipo_servicio_id.value,
   });
 
+  selectedMesaId = toSignal(this.form.controls.mesa_id.valueChanges, {
+    initialValue: this.form.controls.mesa_id.value,
+  });
+
   constructor() {
+    this.observeRouteTablePrefill();
+
+    effect(() => {
+      const pendingMesaId = this.prefilledMesaIdFromQuery();
+      const tables = this.selectableTables();
+      if (pendingMesaId !== null && tables.length > 0 && !this.ordersService.editingOrderId()) {
+        const match = tables.find((t) => t.id === pendingMesaId);
+        if (match && this.form.value.mesa_id === match.id && !this.form.value.numero_mesa) {
+          this.form.patchValue({ numero_mesa: match.numero }, { emitEvent: false });
+        }
+      }
+    });
+
+    if (this.tablesService && this.tablesService.tables().length === 0) {
+      void this.tablesService.loadBoard();
+    }
+
     this.loadCatalogs().then(() => {
       this.loadExistingOrderData();
+    });
+  }
+
+  private observeRouteTablePrefill(): void {
+    const applyParams = (params: ParamMap | null | undefined) => {
+      if (!params) return;
+      const rawMesa = params.get('mesaId');
+      const rawComensales = params.get('comensales');
+      if (rawMesa && /^\d+$/.test(rawMesa)) {
+        const mesaId = Number(rawMesa);
+        if (mesaId > 0) {
+          this.prefilledMesaIdFromQuery.set(mesaId);
+        }
+      }
+      if (rawComensales && /^\d+$/.test(rawComensales)) {
+        const c = Number(rawComensales);
+        if (c >= 1 && c <= 50) {
+          this.prefilledComensalesFromQuery.set(c);
+        }
+      }
+      if (!this.ordersService.editingOrderId()) {
+        this.applyPrefilledMesaToForm();
+      }
+    };
+
+    applyParams(this.route?.snapshot?.queryParamMap ?? this.route?.parent?.snapshot?.queryParamMap);
+    this.route?.queryParamMap?.pipe(takeUntilDestroyed()).subscribe(applyParams);
+    this.route?.parent?.queryParamMap?.pipe(takeUntilDestroyed()).subscribe(applyParams);
+  }
+
+  private applyPrefilledMesaToForm(): void {
+    const mesaId = this.prefilledMesaIdFromQuery();
+    if (mesaId === null) return;
+    const comedorType =
+      this.serviceTypes().find((s) => s.nombre?.toLowerCase().includes('mesa') || s.id === 1) ??
+      this.serviceTypes()[0];
+    const matched = this.selectableTables().find((m) => m.id === mesaId);
+
+    this.form.patchValue({
+      tipo_servicio_id: comedorType?.id ?? 1,
+      mesa_id: mesaId,
+      numero_mesa: matched?.numero ?? this.form.value.numero_mesa ?? '',
+      numero_comensales: this.prefilledComensalesFromQuery() ?? this.form.value.numero_comensales ?? null,
+    });
+  }
+
+  onMesaSelectionChange(rawValue: string): void {
+    if (!rawValue) {
+      this.form.patchValue({ mesa_id: null, numero_mesa: '' });
+      return;
+    }
+    const mesaId = Number(rawValue);
+    if (!Number.isFinite(mesaId) || mesaId <= 0) {
+      this.form.patchValue({ mesa_id: null, numero_mesa: '' });
+      return;
+    }
+    const matched = this.selectableTables().find((m) => m.id === mesaId);
+    this.form.patchValue({
+      mesa_id: mesaId,
+      numero_mesa: matched?.numero ?? '',
     });
   }
 
@@ -95,7 +202,9 @@ export class NewOrderCart {
           tipo_servicio_id: order.tipo_servicio_id,
           propina: order.propina || 0,
           nota_general: order.nota_general || '',
+          mesa_id: order.mesa_id ?? null,
           numero_mesa: order.numero_mesa || '',
+          numero_comensales: order.numero_comensales ?? null,
           direccion_entrega: order.direccion_entrega || '',
           referencias: order.referencias || '',
         });
@@ -149,6 +258,10 @@ export class NewOrderCart {
         metodo_pago_id: cashMethod?.id ?? 1,
         tipo_servicio_id: serviciosList[0]?.id ?? null,
       });
+
+      if (!this.ordersService.editingOrderId()) {
+        this.applyPrefilledMesaToForm();
+      }
 
     } catch {
       this.toastService.show('Error al cargar catálogos', 'error');
@@ -264,7 +377,21 @@ export class NewOrderCart {
 
   async createNewOrder(openPaymentAfterCreate = false) {
     const tipoServicioId = Number(this.form.value.tipo_servicio_id);
-    const numeroMesa = tipoServicioId === 1 ? (this.form.value.numero_mesa?.trim() || null) : null;
+    const rawMesaId = this.form.value.mesa_id;
+    const mesaId =
+      tipoServicioId === 1 && rawMesaId !== null && rawMesaId !== undefined && Number(rawMesaId) > 0
+        ? Number(rawMesaId)
+        : null;
+    const matchedMesa = mesaId !== null ? this.selectableTables().find((m) => m.id === mesaId) : null;
+    const numeroMesa =
+      tipoServicioId === 1
+        ? (matchedMesa?.numero || this.form.value.numero_mesa?.trim() || null)
+        : null;
+    const rawComensales = this.form.value.numero_comensales;
+    const numeroComensales =
+      tipoServicioId === 1 && rawComensales !== null && rawComensales !== undefined && Number(rawComensales) > 0
+        ? Number(rawComensales)
+        : null;
     const direccionEntrega = tipoServicioId === 3 ? (this.form.value.direccion_entrega?.trim() || null) : null;
     const referencias = tipoServicioId === 3 ? (this.form.value.referencias?.trim() || null) : null;
 
@@ -275,7 +402,9 @@ export class NewOrderCart {
       turno_id: null,
       propina: 0,
       nota_general: this.form.value.nota_general || null,
+      mesa_id: mesaId,
       numero_mesa: numeroMesa,
+      numero_comensales: numeroComensales,
       direccion_entrega: direccionEntrega,
       referencias,
       items: this.cart(),

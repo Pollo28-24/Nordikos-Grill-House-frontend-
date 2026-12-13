@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed, PLATFORM_ID, resource } from '@angular/core';
+import { Injectable, inject, signal, computed, PLATFORM_ID, resource, DestroyRef } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { isPlatformBrowser } from '@angular/common';
 import { map } from 'rxjs/operators';
@@ -10,6 +10,7 @@ import { AuthService } from '@auth/data-access/auth.services';
 import { Product, CreateProductDto, UpdateProductDto, ModifierCategory, ModifierSelectionType } from '@core/models/product.model';
 import { ProductsApi } from '@core/api/products.api';
 import { LoggerService } from '@core/services/logger.service';
+import { isNetworkFailure, PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 
 export const CATEGORY_CANONICAL_RULES: Record<string, {
   tipo_seleccion: ModifierSelectionType;
@@ -103,7 +104,17 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   private readonly supabaseStorage = inject(SupabaseStorageService);
   private readonly supabase = inject(SupabaseService).client; // Temporalmente para subida de fotos raw
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      const onOnline = () => this.reload();
+      window.addEventListener('online', onOnline);
+      this.destroyRef.onDestroy(() => window.removeEventListener('online', onOnline));
+    }
+  }
 
   private isManagerUser(): boolean {
     return typeof this.authService?.isAdminOrManager === 'function'
@@ -132,15 +143,28 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
     loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
 
-      const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
+      const cacheKey = `products:${authScopeKey}`;
+      try {
+        const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
 
-      const { data, error } = isManager && typeof this.api.getAllAdmin === 'function'
-        ? await this.api.getAllAdmin()
-        : await this.api.getAll();
+        const { data, error } = isManager && typeof this.api.getAllAdmin === 'function'
+          ? await this.api.getAllAdmin()
+          : await this.api.getAll();
 
-      if (error) throw error;
+        if (error) throw error;
 
-      return (data || []).map((row: unknown) => this.mapProductRow(row)) as Product[];
+        const mapped = (data || []).map((row: unknown) => this.mapProductRow(row)) as Product[];
+        void this.offlineCache?.saveSnapshot(cacheKey, mapped);
+        return mapped;
+      } catch (err) {
+        if (isNetworkFailure(err)) {
+          const cached = await this.offlineCache?.getSnapshot<Product[]>(cacheKey);
+          if (cached) {
+            return cached.data;
+          }
+        }
+        throw err;
+      }
     }
   });
 

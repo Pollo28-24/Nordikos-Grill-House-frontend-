@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed, PLATFORM_ID, resource } from '@angular/core';
+import { Injectable, inject, signal, computed, PLATFORM_ID, resource, DestroyRef } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { isPlatformBrowser } from '@angular/common';
 import { from, Observable } from 'rxjs';
@@ -12,6 +12,7 @@ import { Category } from '@core/models/category.model';
 import { AuthService } from '@auth/data-access/auth.services';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { SupabaseStorageService } from '@core/services/supabase-storage.service';
+import { isNetworkFailure, PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 
 @Injectable({
   providedIn: 'root',
@@ -24,7 +25,17 @@ export class CategoriesService { // Actúa como el STATE / FACADE
   private readonly toastService = inject(ToastService);
   private readonly productsService = inject(ProductsService);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      const onOnline = () => this.reload();
+      window.addEventListener('online', onOnline);
+      this.destroyRef.onDestroy(() => window.removeEventListener('online', onOnline));
+    }
+  }
 
   private isActiveStaffUser(): boolean {
     return typeof this.authService?.isActiveStaff === 'function'
@@ -49,6 +60,7 @@ export class CategoriesService { // Actúa como el STATE / FACADE
     params: () => this.resolveAuthScopeKey(),
     loader: async ({ params: authScopeKey }) => {
       if (!isPlatformBrowser(this.platformId)) return [];
+      const cacheKey = `categories:${authScopeKey}`;
       try {
         const isStaff = authScopeKey.endsWith(':staff') || this.isActiveStaffUser();
 
@@ -71,10 +83,18 @@ export class CategoriesService { // Actúa como el STATE / FACADE
 
         if (mapped.length === 0) {
           this.logger.warn('No categories found', 'CategoriesService');
+        } else {
+          void this.offlineCache?.saveSnapshot(cacheKey, mapped);
         }
 
         return mapped;
       } catch (e) {
+        if (isNetworkFailure(e)) {
+          const cached = await this.offlineCache?.getSnapshot<Category[]>(cacheKey);
+          if (cached) {
+            return cached.data;
+          }
+        }
         this.logger.error('Critical error in categoriesResource', e, 'CategoriesService');
         throw e;
       }

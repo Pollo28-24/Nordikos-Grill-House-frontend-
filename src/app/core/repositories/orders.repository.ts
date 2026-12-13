@@ -3,6 +3,11 @@ import { OrdersApi } from '@core/api/orders.api';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
 import {
+  isBrowserOffline,
+  isNetworkFailure,
+  PosOfflineCacheService,
+} from '@core/services/pos-offline-cache.service';
+import {
   ItemAdjustmentReason,
   OrderItemSnapshot,
   OrderSnapshot,
@@ -23,15 +28,21 @@ export class OrdersRepository {
   private readonly api = inject(OrdersApi);
   private readonly supabase = inject(SupabaseService).client;
   private readonly logger = inject(LoggerService);
+  private readonly offlineCache = inject(PosOfflineCacheService, { optional: true });
 
   /**
-   * Obtiene la orden por ID y la mapea a un OrderAggregate de dominio puro.
+   * Obtiene la orden por ID y la mapea a un OrderAggregate de dominio puro (con respaldo offline).
    */
   async getOrderAggregate(orderId: number | string): Promise<{ aggregate: OrderAggregate | null; error?: string }> {
+    const cacheKey = `orders:detail:${orderId}`;
     try {
       const { order, orderError, items, itemsError } = await this.api.getOrderById(orderId);
 
       if (orderError) {
+        if (isNetworkFailure(orderError)) {
+          const offlineFallback = await this.tryLoadOrderFromCache(orderId);
+          if (offlineFallback) return { aggregate: offlineFallback };
+        }
         this.logger.error('Error al obtener orden de Supabase', orderError, 'OrdersRepository');
         return { aggregate: null, error: orderError.message };
       }
@@ -45,13 +56,46 @@ export class OrdersRepository {
         return { aggregate: null, error: itemsError.message };
       }
 
-      const snapshot = this.mapToSnapshot(order, items || []);
+      const resolvedItems = items || [];
+      void this.offlineCache?.saveSnapshot(cacheKey, { order, items: resolvedItems });
+
+      const snapshot = this.mapToSnapshot(order, resolvedItems);
       const aggregate = OrderAggregate.create(snapshot);
       return { aggregate };
     } catch (err: any) {
+      if (isNetworkFailure(err)) {
+        const offlineFallback = await this.tryLoadOrderFromCache(orderId);
+        if (offlineFallback) return { aggregate: offlineFallback };
+      }
       this.logger.error('Excepción al cargar orden', err, 'OrdersRepository');
       return { aggregate: null, error: err?.message || 'Error inesperado de repositorio' };
     }
+  }
+
+  private async tryLoadOrderFromCache(orderId: number | string): Promise<OrderAggregate | null> {
+    const cachedDetail = await this.offlineCache?.getSnapshot<{ order: any; items: any[] }>(
+      `orders:detail:${orderId}`
+    );
+    if (cachedDetail?.data?.order) {
+      const snapshot = this.mapToSnapshot(cachedDetail.data.order, cachedDetail.data.items ?? []);
+      return OrderAggregate.create(snapshot);
+    }
+
+    const cachedList = await this.offlineCache?.getSnapshot<any[]>('orders:list:latest');
+    const summaryMatch = cachedList?.data?.find((o) => String(o?.id) === String(orderId));
+    if (summaryMatch) {
+      const snapshot = this.mapToSnapshot(
+        {
+          ...summaryMatch,
+          clientes: { nombre: summaryMatch.cliente_nombre, telefono: summaryMatch.cliente_telefono },
+          tipos_servicio: { nombre: summaryMatch.tipo_servicio_nombre },
+        },
+        []
+      );
+      return OrderAggregate.create(snapshot);
+    }
+
+    return null;
   }
 
   /**
@@ -126,7 +170,7 @@ export class OrdersRepository {
   }
 
   /**
-   * Persiste el cambio de tipo de servicio (Mesa / Llevar / Domicilio).
+   * Persiste el cambio de tipo de servicio o mesa vía RPC atómica en servidor.
    */
   async persistServiceTypeChange(
     orderId: number,
@@ -134,37 +178,59 @@ export class OrdersRepository {
     serviceCode: ServiceTypeCode,
     numeroMesa: string | null,
     direccionEntrega: string | null,
-    commandId: string
-  ): Promise<RepositoryExecutionResult<{ serviceCode: ServiceTypeCode }>> {
+    commandId: string,
+    options?: {
+      mesaId?: number | null;
+      numeroComensales?: number | null;
+    }
+  ): Promise<RepositoryExecutionResult<{ serviceCode: ServiceTypeCode; mesaId?: number | null; numeroMesa?: string | null }>> {
+    const nonRetryableCodes = new Set([
+      'ORDER_NOT_FOUND',
+      'ORDER_CANCELLED',
+      'ORDER_LOCKED_FOR_SERVICE_CHANGE',
+      'TABLE_NOT_AVAILABLE',
+      'INVALID_GUEST_COUNT',
+      'SERVICE_TYPE_INVALID',
+      '42501',
+    ]);
+
     return this.executeWithRetry(async () => {
-      const updatePayload: any = {
-        tipo_servicio_id: serviceTypeId,
-        numero_mesa: serviceCode === 'comedor' ? numeroMesa : null,
+      const { data, error } = await this.api.changeServiceOrMesa({
+        p_order_id: orderId,
+        p_tipo_servicio_id: serviceTypeId,
+        p_mesa_id: serviceCode === 'comedor' ? (options?.mesaId ?? null) : null,
+        p_numero_mesa: serviceCode === 'comedor' ? numeroMesa : null,
+        p_numero_comensales: serviceCode === 'comedor' ? (options?.numeroComensales ?? null) : null,
+        p_direccion_entrega: serviceCode === 'domicilio' ? (direccionEntrega ?? null) : null,
+      });
+
+      if (error) {
+        const err = error as Error & { error_code?: string; nonRetryable?: boolean };
+        if (err.error_code && nonRetryableCodes.has(err.error_code)) {
+          err.nonRetryable = true;
+        }
+        throw err;
+      }
+
+      const persistedMesaId =
+        data && typeof data['mesa_id'] === 'number'
+          ? data['mesa_id']
+          : (serviceCode === 'comedor' ? (options?.mesaId ?? null) : null);
+      const persistedNumeroMesa =
+        data && typeof data['numero_mesa'] === 'string'
+          ? data['numero_mesa']
+          : (serviceCode === 'comedor' ? numeroMesa : null);
+
+      this.logger.info(
+        'Servicio/mesa actualizado vía RPC en Supabase',
+        { orderId, serviceCode, mesaId: persistedMesaId, numeroMesa: persistedNumeroMesa, commandId },
+        'OrdersRepository'
+      );
+      return {
+        serviceCode,
+        mesaId: persistedMesaId,
+        numeroMesa: persistedNumeroMesa,
       };
-
-      if (serviceCode === 'domicilio' && direccionEntrega) {
-        // En esquemas donde la dirección o nota incluye el destino
-        updatePayload.direccion_entrega = direccionEntrega;
-      }
-
-      // Actualizar en BD usando Supabase directamente
-      const { data, error } = await this.supabase
-        .from('orders')
-        .update(updatePayload)
-        .eq('id', orderId)
-        .select('id');
-
-      if (error) throw error;
-      if (!data || data.length === 0) {
-        const noRowsError: any = new Error(
-          'No se pudo actualizar el tipo de servicio (la orden no existe o requiere permisos de gerencia).'
-        );
-        noRowsError.nonRetryable = true;
-        throw noRowsError;
-      }
-
-      this.logger.info('Tipo de servicio actualizado en Supabase', { orderId, serviceCode, numeroMesa, commandId }, 'OrdersRepository');
-      return { serviceCode };
     }, commandId);
   }
 
@@ -219,6 +285,13 @@ export class OrdersRepository {
 
     while (attempt <= maxRetries) {
       try {
+        if (isBrowserOffline()) {
+          const offlineErr: any = new Error(
+            'Sin conexión a internet: esta operación requiere red para registrarse en el servidor.'
+          );
+          offlineErr.nonRetryable = true;
+          throw offlineErr;
+        }
         const data = await operation();
         return {
           success: true,
@@ -314,7 +387,9 @@ export class OrdersRepository {
       tipo_servicio_id: Number(order.tipo_servicio_id || 1),
       tipo_servicio_codigo: serviceCode,
       tipo_servicio_nombre: order.tipos_servicio?.nombre || undefined,
+      mesa_id: order.mesa_id ? Number(order.mesa_id) : null,
       numero_mesa: order.numero_mesa ? String(order.numero_mesa) : null,
+      numero_comensales: order.numero_comensales ? Number(order.numero_comensales) : null,
       direccion_entrega: order.direccion_entrega ? String(order.direccion_entrega) : null,
       turno_id: order.turno_id ? Number(order.turno_id) : null,
       estado_pedido: order.estado_pedido || 'pendiente',

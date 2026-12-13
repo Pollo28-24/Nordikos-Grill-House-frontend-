@@ -799,6 +799,24 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
         p_nota_general: null,
       });
 
+      await ordersApi.changeServiceOrMesa({
+        p_order_id: 15,
+        p_tipo_servicio_id: 2,
+        p_mesa_id: null,
+        p_numero_mesa: null,
+        p_numero_comensales: null,
+        p_direccion_entrega: null,
+      });
+      expect(rpcSpy).toHaveBeenCalledWith('cambiar_servicio_o_mesa_orden_v1', {
+        p_order_id: 15,
+        p_tipo_servicio_id: 2,
+        p_mesa_id: null,
+        p_numero_mesa: null,
+        p_numero_comensales: null,
+        p_direccion_entrega: null,
+        p_referencias: null,
+      });
+
       expect(fromSpy).not.toHaveBeenCalled();
     });
 
@@ -866,18 +884,26 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       expect((res.error as Error).message).toContain('ya fue procesada o expiró');
     });
 
-    it('OrdersRepository.persistServiceTypeChange falla sin reintentar si RLS/update devuelve 0 filas', async () => {
-      const selectSpy = jasmine.createSpy('select').and.resolveTo({ data: [], error: null });
-      const eqSpy = jasmine.createSpy('eq').and.returnValue({ select: selectSpy });
-      const updateSpy = jasmine.createSpy('update').and.returnValue({ eq: eqSpy });
-      const fromSpy = jasmine.createSpy('from').and.returnValue({ update: updateSpy });
+    it('OrdersRepository.persistServiceTypeChange usa RPC cambiar_servicio_o_mesa_orden_v1 y falla sin reintentar ante error de negocio', async () => {
+      const ordersApiSpy = jasmine.createSpyObj<OrdersApi>('OrdersApi', [
+        'registerPayment',
+        'cancelOrder',
+        'changeServiceOrMesa',
+      ]);
+      const lockedErr = Object.assign(
+        new Error(
+          'Solo administración o gerencia pueden cambiar el servicio o mesa de órdenes cerradas o con cobros.'
+        ),
+        { error_code: 'ORDER_LOCKED_FOR_SERVICE_CHANGE' }
+      );
+      ordersApiSpy.changeServiceOrMesa.and.resolveTo({ data: null, error: lockedErr });
 
       TestBed.configureTestingModule({
         providers: [
           provideZonelessChangeDetection(),
           OrdersRepository,
-          { provide: OrdersApi, useValue: jasmine.createSpyObj<OrdersApi>('OrdersApi', ['registerPayment', 'cancelOrder']) },
-          { provide: SupabaseService, useValue: { client: { from: fromSpy } } },
+          { provide: OrdersApi, useValue: ordersApiSpy },
+          { provide: SupabaseService, useValue: { client: {} } },
           { provide: LoggerService, useValue: jasmine.createSpyObj('LoggerService', ['info', 'warn', 'error']) },
         ],
       });
@@ -886,13 +912,24 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       const failRes = await repo.persistServiceTypeChange(22, 2, 'llevar', null, null, 'cmd-srv-0');
 
       expect(failRes.success).toBeFalse();
-      expect(failRes.error).toContain('requiere permisos de gerencia');
-      expect(fromSpy).toHaveBeenCalledTimes(1);
+      expect(failRes.error).toContain('Solo administración o gerencia');
+      expect(ordersApiSpy.changeServiceOrMesa).toHaveBeenCalledTimes(1);
 
-      selectSpy.and.resolveTo({ data: [{ id: 22 }], error: null });
+      ordersApiSpy.changeServiceOrMesa.and.resolveTo({
+        data: { status: 'success', mesa_id: null, numero_mesa: null },
+        error: null,
+      });
       const okRes = await repo.persistServiceTypeChange(22, 2, 'llevar', null, null, 'cmd-srv-ok');
       expect(okRes.success).toBeTrue();
-      expect(okRes.data).toEqual({ serviceCode: 'llevar' });
+      expect(okRes.data).toEqual({ serviceCode: 'llevar', mesaId: null, numeroMesa: null });
+      expect(ordersApiSpy.changeServiceOrMesa).toHaveBeenCalledWith({
+        p_order_id: 22,
+        p_tipo_servicio_id: 2,
+        p_mesa_id: null,
+        p_numero_mesa: null,
+        p_numero_comensales: null,
+        p_direccion_entrega: null,
+      });
     });
 
     it('OrdersByService.bulkUpdateStatus envía solo órdenes elegibles y actualiza únicamente updated_ids', async () => {

@@ -10,10 +10,14 @@ import {
 } from './auth.services';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
+import { PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 import { privateGuard, publicGuard, roleGuard } from '@shared/guards/auth-guard';
 
+const AUTH_CACHE_KEY = 'nordikos_auth_profile_cache_v1';
+
 function buildSupabaseMock(options: {
-  sessionUser?: { id: string; email?: string } | null;
+  sessionUser?: { id: string; email?: string; app_metadata?: Record<string, any> } | null;
+  sessionError?: any;
   profileResponse?: { data: UserProfile | null; error: any };
 }) {
   const maybeSingle = jasmine.createSpy('maybeSingle').and.resolveTo(
@@ -27,6 +31,10 @@ function buildSupabaseMock(options: {
     supabaseClient: {
       auth: {
         getSession: jasmine.createSpy('getSession').and.resolveTo({
+          data: { session: options.sessionUser ? { user: options.sessionUser } : null },
+          error: options.sessionError ?? null,
+        }),
+        refreshSession: jasmine.createSpy('refreshSession').and.resolveTo({
           data: { session: options.sessionUser ? { user: options.sessionUser } : null },
           error: null,
         }),
@@ -47,13 +55,28 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
   const dummyRoute = {} as ActivatedRouteSnapshot;
   const dummyState = {} as RouterStateSnapshot;
 
+  beforeEach(() => {
+    localStorage.removeItem(AUTH_CACHE_KEY);
+    localStorage.removeItem('sb-test-auth-token');
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(AUTH_CACHE_KEY);
+    localStorage.removeItem('sb-test-auth-token');
+  });
+
   async function setup(options: {
-    sessionUser?: { id: string; email?: string } | null;
+    sessionUser?: { id: string; email?: string; app_metadata?: Record<string, any> } | null;
+    sessionError?: any;
     profileResponse?: { data: UserProfile | null; error: any };
+    offlineCacheMock?: Partial<PosOfflineCacheService>;
   }) {
     const mock = buildSupabaseMock(options);
     const routerSpy = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
     const loggerSpy = jasmine.createSpyObj<LoggerService>('LoggerService', ['info', 'warn', 'error']);
+    const offlineCacheSpy =
+      options.offlineCacheMock ??
+      jasmine.createSpyObj<PosOfflineCacheService>('PosOfflineCacheService', ['clearByPrefix']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -62,13 +85,14 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
         { provide: SupabaseService, useValue: mock },
         { provide: Router, useValue: routerSpy },
         { provide: LoggerService, useValue: loggerSpy },
+        { provide: PosOfflineCacheService, useValue: offlineCacheSpy },
         { provide: PLATFORM_ID, useValue: 'browser' },
       ],
     });
 
     const authService = TestBed.inject(AuthService);
     await authService.init();
-    return { authService, routerSpy, loggerSpy, mock };
+    return { authService, routerSpy, loggerSpy, mock, offlineCacheSpy };
   }
 
   it('perfil admin activo habilita isActiveStaff, isAdminOrManager y roleGuard(MANAGER_ROLES)', async () => {
@@ -178,5 +202,143 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
     expect(canPos).toBeFalse();
     expect(canAdmin).toBeFalse();
     expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('en fallo de red en loadUserProfile conserva perfil cacheado sin enviar a pending-approval', async () => {
+    localStorage.setItem(
+      AUTH_CACHE_KEY,
+      JSON.stringify({
+        usuario_id: 'u-admin',
+        profile: {
+          usuario_id: 'u-admin',
+          nombre_completo: 'Uriel Admin',
+          email: 'admin@nordikos.com',
+          rol: 'admin',
+          activo: true,
+        },
+        user: { id: 'u-admin', email: 'admin@nordikos.com' },
+        cachedAt: Date.now(),
+      })
+    );
+
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-admin', email: 'admin@nordikos.com' },
+      profileResponse: {
+        data: null,
+        error: new TypeError('Failed to fetch'),
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.role()).toBe('admin');
+    expect(authService.isOfflineSession()).toBeTrue();
+
+    const canPrivate = TestBed.runInInjectionContext(() => privateGuard(dummyRoute, dummyState));
+    expect(canPrivate).toBeTrue();
+    expect(routerSpy.navigateByUrl).not.toHaveBeenCalledWith('/auth/pending-approval');
+  });
+
+  it('cuando el servidor responde data null SIN error de red limpia caché previo y marca pendiente', async () => {
+    localStorage.setItem(
+      AUTH_CACHE_KEY,
+      JSON.stringify({
+        usuario_id: 'u-revoked',
+        profile: {
+          usuario_id: 'u-revoked',
+          nombre_completo: 'Ex Admin',
+          email: 'revoked@nordikos.com',
+          rol: 'admin',
+          activo: true,
+        },
+        user: { id: 'u-revoked', email: 'revoked@nordikos.com' },
+        cachedAt: Date.now(),
+      })
+    );
+
+    const { authService } = await setup({
+      sessionUser: { id: 'u-revoked', email: 'revoked@nordikos.com' },
+      profileResponse: {
+        data: null,
+        error: null,
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeFalse();
+    expect(authService.role()).toBe('pendiente');
+    expect(localStorage.getItem(AUTH_CACHE_KEY)).toBeNull();
+  });
+
+  it('en arranque offline restaura contingencia de staff cacheado y reconcilia al volver online', async () => {
+    localStorage.setItem('sb-test-auth-token', '{"access_token":"cached-jwt"}');
+    localStorage.setItem(
+      AUTH_CACHE_KEY,
+      JSON.stringify({
+        usuario_id: 'u-mesero',
+        profile: {
+          usuario_id: 'u-mesero',
+          nombre_completo: 'Mesero Offline',
+          email: 'mesero@nordikos.com',
+          rol: 'mesero',
+          activo: true,
+        },
+        user: { id: 'u-mesero', email: 'mesero@nordikos.com' },
+        cachedAt: Date.now(),
+      })
+    );
+
+    const onLineSpy = spyOnProperty(navigator, 'onLine', 'get').and.returnValue(false);
+    const { authService, mock } = await setup({
+      sessionUser: null,
+      sessionError: new TypeError('Failed to fetch'),
+      profileResponse: {
+        data: {
+          usuario_id: 'u-mesero',
+          nombre_completo: 'Mesero Online',
+          email: 'mesero@nordikos.com',
+          rol: 'mesero',
+          activo: true,
+        },
+        error: null,
+      },
+    });
+
+    expect(authService.isOnline()).toBeFalse();
+    expect(authService.isAuthenticated()).toBeTrue();
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isOfflineSession()).toBeTrue();
+    expect(authService.profile()?.nombre_completo).toBe('Mesero Offline');
+
+    // Simular regreso de red
+    onLineSpy.and.returnValue(true);
+    mock.supabaseClient.auth.getSession.and.resolveTo({
+      data: { session: { user: { id: 'u-mesero', email: 'mesero@nordikos.com' } } },
+      error: null,
+    });
+
+    window.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(authService.isOnline()).toBeTrue();
+    expect(authService.isOfflineSession()).toBeFalse();
+    expect(authService.profile()?.nombre_completo).toBe('Mesero Online');
+  });
+
+  it('signOut limpia el caché local de perfil y catálogos por usuario', async () => {
+    const clearByPrefixSpy = jasmine.createSpy('clearByPrefix').and.resolveTo();
+    const { authService } = await setup({
+      sessionUser: { id: 'u-admin' },
+      profileResponse: {
+        data: { usuario_id: 'u-admin', nombre_completo: 'Admin', email: 'a@test.com', rol: 'admin', activo: true },
+        error: null,
+      },
+      offlineCacheMock: { clearByPrefix: clearByPrefixSpy } as any,
+    });
+
+    expect(localStorage.getItem(AUTH_CACHE_KEY)).not.toBeNull();
+    await authService.signOut();
+
+    expect(localStorage.getItem(AUTH_CACHE_KEY)).toBeNull();
+    expect(clearByPrefixSpy).toHaveBeenCalledWith('products:user:');
+    expect(clearByPrefixSpy).toHaveBeenCalledWith('categories:user:');
   });
 });

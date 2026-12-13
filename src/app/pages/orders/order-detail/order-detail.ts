@@ -298,7 +298,9 @@ export class OrderDetail implements OnInit {
         event.serviceTypeId,
         event.serviceCode,
         {
+          mesa_id: event.mesaId ?? null,
           numero_mesa: event.numeroMesa,
+          numero_comensales: event.numeroComensales ?? null,
           direccion_entrega: event.direccionEntrega,
           newServiceName: event.serviceName,
         }
