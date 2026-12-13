@@ -57,6 +57,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"categorias_insumos": {
+                  Row: {
+                    "created_at": string,"id": number,"nombre": string,"orden": number,"sucursal_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"nombre": string,"orden"?: number,"sucursal_id"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"nombre"?: string,"orden"?: number,"sucursal_id"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"categorias_movimiento_caja": {
                   Row: {
                     "activo": boolean,"created_at": string,"id": number,"nombre": string,"requiere_autorizacion_gerente": boolean,"sucursal_id": number,"tipo": string
@@ -84,6 +98,38 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"compras_insumos": {
+                  Row: {
+                    "confirmado_en": string | null,"confirmado_por": string | null,"created_at": string,"estado": string,"fecha_compra": string,"folio_factura": string | null,"id": number,"impuestos": number,"notas": string | null,"proveedor_id": number,"registrado_por": string | null,"subtotal": number,"sucursal_id": number,"total": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confirmado_en"?: string | null,"confirmado_por"?: string | null,"created_at"?: string,"estado"?: string,"fecha_compra"?: string,"folio_factura"?: string | null,"id"?: never,"impuestos"?: number,"notas"?: string | null,"proveedor_id": number,"registrado_por"?: string | null,"subtotal"?: number,"sucursal_id"?: number,"total"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "confirmado_en"?: string | null,"confirmado_por"?: string | null,"created_at"?: string,"estado"?: string,"fecha_compra"?: string,"folio_factura"?: string | null,"id"?: never,"impuestos"?: number,"notas"?: string | null,"proveedor_id"?: number,"registrado_por"?: string | null,"subtotal"?: number,"sucursal_id"?: number,"total"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "compras_insumos_confirmado_por_fkey"
+      columns: ["confirmado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "compras_insumos_proveedor_id_fkey"
+      columns: ["proveedor_id"]
+isOneToOne: false
+      referencedRelation: "proveedores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "compras_insumos_registrado_por_fkey"
+      columns: ["registrado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    }
                   ]
                 },"configuracion_impresion": {
                   Row: {
@@ -120,6 +166,32 @@ isOneToOne: false
                     {
       foreignKeyName: "configuracion_operativa_updated_by_fkey"
       columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    }
+                  ]
+                },"conteos_fisicos": {
+                  Row: {
+                    "cerrado_en": string | null,"cerrado_por": string | null,"creado_por": string | null,"created_at": string,"estado": string,"fecha_conteo": string,"id": number,"notas": string | null,"sucursal_id": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cerrado_en"?: string | null,"cerrado_por"?: string | null,"creado_por"?: string | null,"created_at"?: string,"estado"?: string,"fecha_conteo"?: string,"id"?: never,"notas"?: string | null,"sucursal_id"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "cerrado_en"?: string | null,"cerrado_por"?: string | null,"creado_por"?: string | null,"created_at"?: string,"estado"?: string,"fecha_conteo"?: string,"id"?: never,"notas"?: string | null,"sucursal_id"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conteos_fisicos_cerrado_por_fkey"
+      columns: ["cerrado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "conteos_fisicos_creado_por_fkey"
+      columns: ["creado_por"]
 isOneToOne: false
       referencedRelation: "perfiles"
       referencedColumns: ["usuario_id"]
@@ -214,6 +286,116 @@ isOneToOne: false
       columns: ["order_id"]
 isOneToOne: false
       referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"insumos": {
+                  Row: {
+                    "activo": boolean,"categoria_id": number | null,"costo_promedio_ponderado": number,"created_at": string,"estado_stock": string,"id": number,"merma_estandar_pct": number,"nombre": string,"proveedor_preferido_id": number | null,"sku": string | null,"stock_actual": number,"stock_minimo": number,"stock_optimo": number | null,"sucursal_id": number,"ultimo_costo_compra": number,"unidad_medida": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"categoria_id"?: number | null,"costo_promedio_ponderado"?: number,"created_at"?: string,"estado_stock"?: string,"id"?: never,"merma_estandar_pct"?: number,"nombre": string,"proveedor_preferido_id"?: number | null,"sku"?: string | null,"stock_actual"?: number,"stock_minimo"?: number,"stock_optimo"?: number | null,"sucursal_id"?: number,"ultimo_costo_compra"?: number,"unidad_medida": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "activo"?: boolean,"categoria_id"?: number | null,"costo_promedio_ponderado"?: number,"created_at"?: string,"estado_stock"?: string,"id"?: never,"merma_estandar_pct"?: number,"nombre"?: string,"proveedor_preferido_id"?: number | null,"sku"?: string | null,"stock_actual"?: number,"stock_minimo"?: number,"stock_optimo"?: number | null,"sucursal_id"?: number,"ultimo_costo_compra"?: number,"unidad_medida"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "insumos_categoria_id_fkey"
+      columns: ["categoria_id"]
+isOneToOne: false
+      referencedRelation: "categorias_insumos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "insumos_proveedor_preferido_id_fkey"
+      columns: ["proveedor_preferido_id"]
+isOneToOne: false
+      referencedRelation: "proveedores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"items_compra_insumo": {
+                  Row: {
+                    "cantidad": number,"compra_id": number,"costo_unitario": number,"created_at": string,"id": number,"insumo_id": number,"total_linea": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cantidad": number,"compra_id": number,"costo_unitario": number,"created_at"?: string,"id"?: never,"insumo_id": number,"total_linea"?: never
+                  }
+                  Update: {
+                    "cantidad"?: number,"compra_id"?: number,"costo_unitario"?: number,"created_at"?: string,"id"?: never,"insumo_id"?: number,"total_linea"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "items_compra_insumo_compra_id_fkey"
+      columns: ["compra_id"]
+isOneToOne: false
+      referencedRelation: "compras_insumos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "items_compra_insumo_insumo_id_fkey"
+      columns: ["insumo_id"]
+isOneToOne: false
+      referencedRelation: "insumos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"items_conteo_fisico": {
+                  Row: {
+                    "cantidad_contada": number,"cantidad_sistema": number,"conteo_id": number,"costo_unitario": number,"created_at": string,"diferencia": number | null,"id": number,"impacto_monetario": number | null,"insumo_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cantidad_contada": number,"cantidad_sistema"?: number,"conteo_id": number,"costo_unitario"?: number,"created_at"?: string,"diferencia"?: never,"id"?: never,"impacto_monetario"?: never,"insumo_id": number
+                  }
+                  Update: {
+                    "cantidad_contada"?: number,"cantidad_sistema"?: number,"conteo_id"?: number,"costo_unitario"?: number,"created_at"?: string,"diferencia"?: never,"id"?: never,"impacto_monetario"?: never,"insumo_id"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "items_conteo_fisico_conteo_id_fkey"
+      columns: ["conteo_id"]
+isOneToOne: false
+      referencedRelation: "conteos_fisicos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "items_conteo_fisico_insumo_id_fkey"
+      columns: ["insumo_id"]
+isOneToOne: false
+      referencedRelation: "insumos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"items_receta": {
+                  Row: {
+                    "cantidad_neta": number,"created_at": string,"id": number,"insumo_id": number | null,"merma_aplicada_pct": number | null,"receta_id": number,"subproducto_componente_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cantidad_neta": number,"created_at"?: string,"id"?: never,"insumo_id"?: number | null,"merma_aplicada_pct"?: number | null,"receta_id": number,"subproducto_componente_id"?: number | null
+                  }
+                  Update: {
+                    "cantidad_neta"?: number,"created_at"?: string,"id"?: never,"insumo_id"?: number | null,"merma_aplicada_pct"?: number | null,"receta_id"?: number,"subproducto_componente_id"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "items_receta_insumo_id_fkey"
+      columns: ["insumo_id"]
+isOneToOne: false
+      referencedRelation: "insumos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "items_receta_receta_id_fkey"
+      columns: ["receta_id"]
+isOneToOne: false
+      referencedRelation: "recetas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "items_receta_subproducto_componente_id_fkey"
+      columns: ["subproducto_componente_id"]
+isOneToOne: false
+      referencedRelation: "subproductos"
       referencedColumns: ["id"]
     }
                   ]
@@ -373,6 +555,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"movimientos_inventario": {
+                  Row: {
+                    "actor_usuario_id": string | null,"cantidad": number,"costo_unitario": number,"created_at": string,"id": number,"idempotency_key": string | null,"insumo_id": number | null,"motivo": string | null,"referencia_id": number | null,"referencia_tabla": string | null,"stock_anterior": number,"stock_posterior": number,"subproducto_id": number | null,"sucursal_id": number,"tipo_movimiento": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_usuario_id"?: string | null,"cantidad": number,"costo_unitario"?: number,"created_at"?: string,"id"?: never,"idempotency_key"?: string | null,"insumo_id"?: number | null,"motivo"?: string | null,"referencia_id"?: number | null,"referencia_tabla"?: string | null,"stock_anterior": number,"stock_posterior": number,"subproducto_id"?: number | null,"sucursal_id"?: number,"tipo_movimiento": string
+                  }
+                  Update: {
+                    "actor_usuario_id"?: string | null,"cantidad"?: number,"costo_unitario"?: number,"created_at"?: string,"id"?: never,"idempotency_key"?: string | null,"insumo_id"?: number | null,"motivo"?: string | null,"referencia_id"?: number | null,"referencia_tabla"?: string | null,"stock_anterior"?: number,"stock_posterior"?: number,"subproducto_id"?: number | null,"sucursal_id"?: number,"tipo_movimiento"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "movimientos_inventario_actor_usuario_id_fkey"
+      columns: ["actor_usuario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["usuario_id"]
+    },{
+      foreignKeyName: "movimientos_inventario_insumo_id_fkey"
+      columns: ["insumo_id"]
+isOneToOne: false
+      referencedRelation: "insumos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_inventario_subproducto_id_fkey"
+      columns: ["subproducto_id"]
+isOneToOne: false
+      referencedRelation: "subproductos"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"order_daily_counter": {
                   Row: {
                     "fecha": string,"last_value": number
@@ -389,14 +603,14 @@ isOneToOne: false
                   ]
                 },"order_item_modificadores": {
                   Row: {
-                    "cantidad": number,"id": number,"modificador_id": number | null,"nombre_modificador": string,"order_item_id": number | null,"precio_unitario": number
+                    "cantidad": number,"costo_unitario": number,"id": number,"modificador_id": number | null,"nombre_modificador": string,"order_item_id": number | null,"precio_unitario": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantidad": number,"id"?: never,"modificador_id"?: number | null,"nombre_modificador": string,"order_item_id"?: number | null,"precio_unitario": number
+                    "cantidad": number,"costo_unitario"?: number,"id"?: never,"modificador_id"?: number | null,"nombre_modificador": string,"order_item_id"?: number | null,"precio_unitario": number
                   }
                   Update: {
-                    "cantidad"?: number,"id"?: never,"modificador_id"?: number | null,"nombre_modificador"?: string,"order_item_id"?: number | null,"precio_unitario"?: number
+                    "cantidad"?: number,"costo_unitario"?: number,"id"?: never,"modificador_id"?: number | null,"nombre_modificador"?: string,"order_item_id"?: number | null,"precio_unitario"?: number
                   }
                   Relationships: [
                     {
@@ -421,14 +635,14 @@ isOneToOne: false
                   ]
                 },"order_items": {
                   Row: {
-                    "batch_request_id": string | null,"cancelado_en": string | null,"cancelado_por": string | null,"cantidad": number,"estacion_cocina_id": number | null,"estado": string | null,"estado_cocina": string,"id": number,"iniciado_en": string | null,"listo_en": string | null,"motivo_cancelacion": string | null,"nombre_producto": string,"nota": string | null,"order_id": number | null,"precio_unitario": number,"producto_id": number | null,"ronda": number,"servido_en": string | null,"total": number,"variante_id": number | null
+                    "batch_request_id": string | null,"cancelado_en": string | null,"cancelado_por": string | null,"cantidad": number,"costo_unitario": number,"estacion_cocina_id": number | null,"estado": string | null,"estado_cocina": string,"id": number,"iniciado_en": string | null,"listo_en": string | null,"motivo_cancelacion": string | null,"nombre_producto": string,"nota": string | null,"order_id": number | null,"precio_unitario": number,"producto_id": number | null,"ronda": number,"servido_en": string | null,"total": number,"variante_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_request_id"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cantidad": number,"estacion_cocina_id"?: number | null,"estado"?: string | null,"estado_cocina"?: string,"id"?: never,"iniciado_en"?: string | null,"listo_en"?: string | null,"motivo_cancelacion"?: string | null,"nombre_producto": string,"nota"?: string | null,"order_id"?: number | null,"precio_unitario": number,"producto_id"?: number | null,"ronda"?: number,"servido_en"?: string | null,"total": number,"variante_id"?: number | null
+                    "batch_request_id"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cantidad": number,"costo_unitario"?: number,"estacion_cocina_id"?: number | null,"estado"?: string | null,"estado_cocina"?: string,"id"?: never,"iniciado_en"?: string | null,"listo_en"?: string | null,"motivo_cancelacion"?: string | null,"nombre_producto": string,"nota"?: string | null,"order_id"?: number | null,"precio_unitario": number,"producto_id"?: number | null,"ronda"?: number,"servido_en"?: string | null,"total": number,"variante_id"?: number | null
                   }
                   Update: {
-                    "batch_request_id"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cantidad"?: number,"estacion_cocina_id"?: number | null,"estado"?: string | null,"estado_cocina"?: string,"id"?: never,"iniciado_en"?: string | null,"listo_en"?: string | null,"motivo_cancelacion"?: string | null,"nombre_producto"?: string,"nota"?: string | null,"order_id"?: number | null,"precio_unitario"?: number,"producto_id"?: number | null,"ronda"?: number,"servido_en"?: string | null,"total"?: number,"variante_id"?: number | null
+                    "batch_request_id"?: string | null,"cancelado_en"?: string | null,"cancelado_por"?: string | null,"cantidad"?: number,"costo_unitario"?: number,"estacion_cocina_id"?: number | null,"estado"?: string | null,"estado_cocina"?: string,"id"?: never,"iniciado_en"?: string | null,"listo_en"?: string | null,"motivo_cancelacion"?: string | null,"nombre_producto"?: string,"nota"?: string | null,"order_id"?: number | null,"precio_unitario"?: number,"producto_id"?: number | null,"ronda"?: number,"servido_en"?: string | null,"total"?: number,"variante_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -771,14 +985,14 @@ isOneToOne: false
                   ]
                 },"productos": {
                   Row: {
-                    "categoria_id": number | null,"costo": number | null,"created_at": string | null,"descripcion": string | null,"descuento": number | null,"disponible": boolean | null,"embalaje": string | null,"estacion_cocina_id": number | null,"id": number,"nombre": string,"orden": number | null,"precio": number | null,"price_type": string,"sku": string | null,"tiempo_preparacion_min": number | null,"updated_at": string | null,"visible": boolean | null,"visible_menu_web": boolean,"visible_pos": boolean
+                    "categoria_id": number | null,"controla_inventario": boolean,"costo": number | null,"created_at": string | null,"descripcion": string | null,"descuento": number | null,"disponible": boolean | null,"embalaje": string | null,"estacion_cocina_id": number | null,"id": number,"nombre": string,"orden": number | null,"precio": number | null,"price_type": string,"sku": string | null,"tiempo_preparacion_min": number | null,"updated_at": string | null,"visible": boolean | null,"visible_menu_web": boolean,"visible_pos": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "categoria_id"?: number | null,"costo"?: number | null,"created_at"?: string | null,"descripcion"?: string | null,"descuento"?: number | null,"disponible"?: boolean | null,"embalaje"?: string | null,"estacion_cocina_id"?: number | null,"id"?: never,"nombre": string,"orden"?: number | null,"precio"?: number | null,"price_type": string,"sku"?: string | null,"tiempo_preparacion_min"?: number | null,"updated_at"?: string | null,"visible"?: boolean | null,"visible_menu_web"?: boolean,"visible_pos"?: boolean
+                    "categoria_id"?: number | null,"controla_inventario"?: boolean,"costo"?: number | null,"created_at"?: string | null,"descripcion"?: string | null,"descuento"?: number | null,"disponible"?: boolean | null,"embalaje"?: string | null,"estacion_cocina_id"?: number | null,"id"?: never,"nombre": string,"orden"?: number | null,"precio"?: number | null,"price_type": string,"sku"?: string | null,"tiempo_preparacion_min"?: number | null,"updated_at"?: string | null,"visible"?: boolean | null,"visible_menu_web"?: boolean,"visible_pos"?: boolean
                   }
                   Update: {
-                    "categoria_id"?: number | null,"costo"?: number | null,"created_at"?: string | null,"descripcion"?: string | null,"descuento"?: number | null,"disponible"?: boolean | null,"embalaje"?: string | null,"estacion_cocina_id"?: number | null,"id"?: never,"nombre"?: string,"orden"?: number | null,"precio"?: number | null,"price_type"?: string,"sku"?: string | null,"tiempo_preparacion_min"?: number | null,"updated_at"?: string | null,"visible"?: boolean | null,"visible_menu_web"?: boolean,"visible_pos"?: boolean
+                    "categoria_id"?: number | null,"controla_inventario"?: boolean,"costo"?: number | null,"created_at"?: string | null,"descripcion"?: string | null,"descuento"?: number | null,"disponible"?: boolean | null,"embalaje"?: string | null,"estacion_cocina_id"?: number | null,"id"?: never,"nombre"?: string,"orden"?: number | null,"precio"?: number | null,"price_type"?: string,"sku"?: string | null,"tiempo_preparacion_min"?: number | null,"updated_at"?: string | null,"visible"?: boolean | null,"visible_menu_web"?: boolean,"visible_pos"?: boolean
                   }
                   Relationships: [
                     {
@@ -792,6 +1006,58 @@ isOneToOne: false
       columns: ["estacion_cocina_id"]
 isOneToOne: false
       referencedRelation: "estaciones_cocina"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proveedores": {
+                  Row: {
+                    "activo": boolean,"contacto_nombre": string | null,"created_at": string,"dias_credito": number,"email": string | null,"id": number,"nombre": string,"notas": string | null,"razon_social": string | null,"rfc": string | null,"sucursal_id": number,"telefono": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"contacto_nombre"?: string | null,"created_at"?: string,"dias_credito"?: number,"email"?: string | null,"id"?: never,"nombre": string,"notas"?: string | null,"razon_social"?: string | null,"rfc"?: string | null,"sucursal_id"?: number,"telefono"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "activo"?: boolean,"contacto_nombre"?: string | null,"created_at"?: string,"dias_credito"?: number,"email"?: string | null,"id"?: never,"nombre"?: string,"notas"?: string | null,"razon_social"?: string | null,"rfc"?: string | null,"sucursal_id"?: number,"telefono"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recetas": {
+                  Row: {
+                    "activo": boolean,"cantidad_rendimiento": number,"costo_calculado": number,"created_at": string,"id": number,"modificador_id": number | null,"notas_preparacion": string | null,"producto_id": number | null,"subproducto_id": number | null,"sucursal_id": number,"updated_at": string,"variante_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"cantidad_rendimiento"?: number,"costo_calculado"?: number,"created_at"?: string,"id"?: never,"modificador_id"?: number | null,"notas_preparacion"?: string | null,"producto_id"?: number | null,"subproducto_id"?: number | null,"sucursal_id"?: number,"updated_at"?: string,"variante_id"?: number | null
+                  }
+                  Update: {
+                    "activo"?: boolean,"cantidad_rendimiento"?: number,"costo_calculado"?: number,"created_at"?: string,"id"?: never,"modificador_id"?: number | null,"notas_preparacion"?: string | null,"producto_id"?: number | null,"subproducto_id"?: number | null,"sucursal_id"?: number,"updated_at"?: string,"variante_id"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recetas_modificador_id_fkey"
+      columns: ["modificador_id"]
+isOneToOne: false
+      referencedRelation: "modificadores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recetas_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recetas_subproducto_id_fkey"
+      columns: ["subproducto_id"]
+isOneToOne: false
+      referencedRelation: "subproductos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recetas_variante_id_fkey"
+      columns: ["variante_id"]
+isOneToOne: false
+      referencedRelation: "producto_variantes"
       referencedColumns: ["id"]
     }
                   ]
@@ -814,6 +1080,20 @@ isOneToOne: false
       referencedRelation: "perfiles"
       referencedColumns: ["usuario_id"]
     }
+                  ]
+                },"subproductos": {
+                  Row: {
+                    "activo": boolean,"costo_unitario": number,"created_at": string,"id": number,"nombre": string,"rendimiento_lote": number,"stock_actual": number,"stock_minimo": number,"sucursal_id": number,"unidad_medida": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activo"?: boolean,"costo_unitario"?: number,"created_at"?: string,"id"?: never,"nombre": string,"rendimiento_lote"?: number,"stock_actual"?: number,"stock_minimo"?: number,"sucursal_id"?: number,"unidad_medida": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "activo"?: boolean,"costo_unitario"?: number,"created_at"?: string,"id"?: never,"nombre"?: string,"rendimiento_lote"?: number,"stock_actual"?: number,"stock_minimo"?: number,"sucursal_id"?: number,"unidad_medida"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"tickets": {
                   Row: {
@@ -962,6 +1242,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"v_margenes_productos": {
+                  Row: {
+                    "costo_ventas": number | null,"fecha_operativa": string | null,"ingreso_neto": number | null,"margen_bruto_pct": number | null,"nombre_producto": string,"producto_id": number | null,"sucursal_id": number,"unidades_vendidas": number | null,"utilidad_bruta": number | null,"variante_id": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "order_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_items_variante_id_fkey"
+      columns: ["variante_id"]
+isOneToOne: false
+      referencedRelation: "producto_variantes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"v_mi_turno_caja_actual": {
                   Row: {
                     "abierto_en": string,"caja_codigo": string,"caja_id": number,"caja_nombre": string,"estado": string,"id": number,"monto_apertura": number,"movimientos_count": number | null,"pagos_count": number | null,"sucursal_id": number,"turno_catalogo_id": number | null,"turno_nombre": string | null,"usuario_apertura_id": string
@@ -1083,6 +1383,9 @@ isOneToOne: false
 "cancelar_orden_v1":
 { Args: { "p_motivo_cancelacion"?: string,"p_nota_general"?: string,"p_order_id": number }; Returns: Json
                            },
+"cerrar_conteo_fisico_v1":
+{ Args: { "p_conteo_id": number }; Returns: Json
+                           },
 "cerrar_turno_caja_v1":
 { Args: { "p_desglose"?: Json,"p_efectivo_contado": number,"p_observaciones"?: string,"p_tarjeta_contada"?: number,"p_transferencia_contada"?: number,"p_turno_caja_id": number }; Returns: Json
                            },
@@ -1095,6 +1398,9 @@ isOneToOne: false
 "configurar_pin_supervisor_v1":
 { Args: { "p_pin": string,"p_target_usuario_id"?: string }; Returns: Json
                            },
+"confirmar_compra_insumos_v1":
+{ Args: { "p_compra_id": number }; Returns: Json
+                           },
 "confirmar_ticket_impreso_v1":
 { Args: { "p_resultado"?: string,"p_ticket_ids": (number)[],"p_transporte"?: string }; Returns: Json
                            },
@@ -1102,6 +1408,9 @@ isOneToOne: false
 { Args: { "p_client_info"?: Json,"p_direccion_entrega"?: string,"p_items"?: Json,"p_location"?: Json,"p_metodo_pago_id"?: number,"p_nota_general"?: string,"p_numero_mesa"?: string,"p_referencias"?: string,"p_tipo_servicio_id"?: number }; Returns: Json
                            } |
 { Args: { "p_client_info": Json,"p_direccion_entrega": string,"p_items": Json,"p_location": Json,"p_mesa_token": string,"p_metodo_pago_id": number,"p_nota_general": string,"p_numero_mesa": string,"p_referencias": string,"p_tipo_servicio_id": number }; Returns: Json
+                           },
+"descontar_inventario_orden_v1":
+{ Args: { "p_order_id": number }; Returns: Json
                            },
 "estado_mi_pin_supervisor_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1111,6 +1420,9 @@ isOneToOne: false
                            },
 "get_next_order_number":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"guardar_receta_v1":
+{ Args: { "p_items"?: Json,"p_payload": Json }; Returns: Json
                            },
 "kds_avanzar_estado_item_v1":
 { Args: { "p_motivo"?: string,"p_nuevo_estado": string,"p_order_item_id": number }; Returns: Json
@@ -1129,6 +1441,12 @@ isOneToOne: false
                            },
 "obtener_detalle_financiero_orden_v1":
 { Args: { "p_order_id": number }; Returns: Json
+                           },
+"obtener_insumos_merma_v1":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"obtener_margenes_productos_v1":
+{ Args: { "p_fecha_fin"?: string,"p_fecha_inicio"?: string }; Returns: Json
                            },
 "obtener_mi_turno_caja_actual_v1":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1153,6 +1471,9 @@ isOneToOne: false
 "reencolar_ticket_impresion_v1":
 { Args: { "p_ticket_id": number }; Returns: Json
                            },
+"registrar_merma_cocina_v1":
+{ Args: { "p_cantidad": number,"p_insumo_id": number,"p_motivo": string }; Returns: Json
+                           },
 "registrar_movimiento_caja_v1":
 { Args: { "p_categoria_id": number,"p_descripcion": string,"p_monto": number,"p_pin"?: string,"p_supervisor_id"?: string,"p_turno_caja_id": number }; Returns: Json
                            },
@@ -1166,6 +1487,9 @@ isOneToOne: false
                            },
 "resolver_mesa_por_token_qr":
 { Args: { "p_token_qr": string }; Returns: Json
+                           },
+"reversar_inventario_cancelacion_v1":
+{ Args: { "p_order_id": number }; Returns: Json
                            },
 "revocar_sesiones_usuario_v1":
 { Args: { "p_usuario_id": string }; Returns: Json
