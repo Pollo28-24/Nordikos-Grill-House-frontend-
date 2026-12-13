@@ -30,7 +30,9 @@
           <app-checkout-service-step
             [serviceTypes]="serviceTypes()"
             [selectedServiceId]="selectedServiceId()"
+            [qrTable]="activeQrTable()"
             (selectService)="selectService($event)"
+            (exitQrMode)="exitQrMode()"
           ></app-checkout-service-step>
         }
         @case ('data') {
@@ -41,9 +43,11 @@
             [capturedLocation]="capturedLocation()"
             [manualAddressMode]="manualAddressMode()"
             [isCustomerSession]="isCustomer()"
+            [qrTable]="activeQrTable()"
             (requestLocation)="requestCurrentLocation()"
             (enableManualAddress)="enableManualDeliveryMode()"
             (openGoogleMaps)="openGoogleMaps()"
+            (exitQrMode)="exitQrMode()"
           ></app-checkout-data-step>
         }
         @case ('payment') {
@@ -82,13 +86,15 @@
         }
 
         @if (step() === 'data') {
-          <button 
-            type="button" 
-            (click)="goToStep('service')" 
-            class="h-12 px-4 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-white active:scale-95 transition cursor-pointer"
-          >
-            Atrás
-          </button>
+          @if (!isQrLocked()) {
+            <button 
+              type="button" 
+              (click)="goToStep('service')" 
+              class="h-12 px-4 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-white active:scale-95 transition cursor-pointer"
+            >
+              Atrás
+            </button>
+          }
           <button 
             type="button" 
             (click)="goToPaymentStep()" 

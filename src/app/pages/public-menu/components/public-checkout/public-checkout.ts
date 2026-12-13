@@ -13,6 +13,7 @@ import { ClientOrdersService } from '@core/services/client-orders.service';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
 import { AuthService } from '@auth/data-access/auth.services';
 import { CustomerAccountService } from '@core/services/customer-account.service';
+import { QrTableSessionService } from '@core/services/qr-table-session.service';
 
 export function mexicanPhoneValidator(control: AbstractControl): ValidationErrors | null {
   if (!control.value) return null;
@@ -60,12 +61,15 @@ export class PublicCheckout implements OnInit {
   readonly clientOrdersService = inject(ClientOrdersService);
   private readonly authService = inject(AuthService);
   private readonly customerAccountService = inject(CustomerAccountService);
+  readonly qrSession = inject(QrTableSessionService);
   private overlayLock = inject(OverlayLockService);
   private destroyRef = inject(DestroyRef);
   private isLockedBySelf = false;
   private lastPrefilledUserId: string | null = null;
 
   readonly isCustomer = this.authService.isCustomer;
+  readonly activeQrTable = this.qrSession.activeTable;
+  readonly isQrLocked = computed(() => Boolean(this.activeQrTable()));
   readonly displayedOrdersCount = computed(() =>
     this.authService.isCustomer()
       ? this.customerAccountService.ordersCount()
@@ -170,6 +174,15 @@ export class PublicCheckout implements OnInit {
       }
     });
 
+    // Prioridad D5: si hay mesa QR activa en sesión, forzar En mesa sobre cualquier draft previo
+    effect(() => {
+      const qr = this.activeQrTable();
+      const types = this.serviceTypes();
+      if (qr && types.length > 0) {
+        this.applyQrLockIfActive();
+      }
+    });
+
     this.destroyRef.onDestroy(() => {
       if (this.isLockedBySelf) {
         this.overlayLock.unlock();
@@ -254,7 +267,11 @@ export class PublicCheckout implements OnInit {
         this.applyAuthenticatedCustomerPrefill(false);
       }
 
-      this.applyValidators(this.serviceCode());
+      if (this.activeQrTable()) {
+        this.applyQrLockIfActive();
+      } else {
+        this.applyValidators(this.serviceCode());
+      }
     } catch (e) {
       console.warn('No se pudo cargar el borrador del checkout:', e);
     }
@@ -302,6 +319,13 @@ export class PublicCheckout implements OnInit {
 
   // --- Selección de Servicio y Configuración de Validadores Dinámicos ---
   selectService(service: { id: number; nombre: string }) {
+    if (this.isQrLocked() && !this.isMesaServiceName(service.nombre)) {
+      this.toastService.show(
+        'Para cambiar de servicio primero libera el modo QR de tu mesa.',
+        'warning'
+      );
+      return;
+    }
     this.selectedServiceId.set(service.id);
     this.checkoutForm.patchValue({ tipo_servicio_id: service.id });
     this.applyValidators(this.serviceCode());
@@ -311,6 +335,48 @@ export class PublicCheckout implements OnInit {
     this.saveDraft();
     // Avanzar al paso de datos
     this.step.set('data');
+  }
+
+  exitQrMode() {
+    this.qrSession.clearSession();
+    const nonMesa = this.serviceTypes().find((s) => !this.isMesaServiceName(s.nombre));
+    const fallback = nonMesa ?? this.serviceTypes()[0] ?? null;
+    this.selectedServiceId.set(fallback?.id ?? null);
+    this.checkoutForm.patchValue(
+      {
+        tipo_servicio_id: fallback?.id ?? null,
+        numero_mesa: '',
+      },
+      { emitEvent: false }
+    );
+    this.applyValidators(this.serviceCode());
+    this.saveDraft();
+    this.step.set('service');
+  }
+
+  private isMesaServiceName(name: string): boolean {
+    const n = name.toLowerCase();
+    return n.includes('mesa') || n.includes('comedor');
+  }
+
+  private applyQrLockIfActive(): void {
+    const qr = this.activeQrTable();
+    const types = this.serviceTypes();
+    if (!qr || types.length === 0) return;
+
+    const mesaService = types.find((t) => this.isMesaServiceName(t.nombre)) ?? types[0];
+    this.selectedServiceId.set(mesaService.id);
+    this.checkoutForm.patchValue(
+      {
+        tipo_servicio_id: mesaService.id,
+        numero_mesa: qr.numero,
+      },
+      { emitEvent: false }
+    );
+    this.applyValidators('mesa');
+    if (this.step() === 'service') {
+      this.step.set('data');
+    }
   }
 
   enableManualDeliveryMode() {
@@ -518,6 +584,7 @@ export class PublicCheckout implements OnInit {
     try {
       this.isSubmitting.set(true);
 
+      const qrCtx = this.activeQrTable();
       const res = await this.requestsService.submitRequest({
         clientInfo: {
           nombre: val.nombre.trim() || (code === 'mesa' ? 'Mesa ' + val.numero_mesa.trim() : 'Cliente'),
@@ -526,11 +593,12 @@ export class PublicCheckout implements OnInit {
           direccion: code === 'delivery' ? val.direccion.trim() : undefined,
         },
         tipo_servicio_id: serviceId,
-        numero_mesa: code === 'mesa' ? val.numero_mesa.trim() : null,
+        numero_mesa: code === 'mesa' ? (qrCtx?.numero || val.numero_mesa.trim()) : null,
         direccion_entrega: code === 'delivery' ? val.direccion.trim() : null,
         referencias: code === 'delivery' ? val.referencias.trim() : null,
         nota_general: val.nota_general.trim() || null,
         metodo_pago: val.metodo_pago || 'efectivo',
+        mesa_token: code === 'mesa' && qrCtx ? qrCtx.token : null,
         location: code === 'delivery' ? this.capturedLocation() : null,
         items: this.items(),
       });
@@ -646,7 +714,7 @@ export class PublicCheckout implements OnInit {
   onHeaderBack() {
     if (this.step() === 'payment') {
       this.goToStep('data');
-    } else if (this.step() === 'data') {
+    } else if (this.step() === 'data' && !this.isQrLocked()) {
       this.goToStep('service');
     }
   }

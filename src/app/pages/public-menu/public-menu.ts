@@ -19,6 +19,7 @@ import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { ClientOrdersService } from '@core/services/client-orders.service';
 import { AuthService } from '@auth/data-access/auth.services';
 import { CustomerAccountService } from '@core/services/customer-account.service';
+import { QrTableSessionService } from '@core/services/qr-table-session.service';
 
 @Component({
   selector: 'app-public-menu',
@@ -46,6 +47,7 @@ export class PublicMenu implements OnInit {
   public clientOrdersService = inject(ClientOrdersService);
   public authService = inject(AuthService);
   public customerAccountService = inject(CustomerAccountService);
+  public qrSession = inject(QrTableSessionService);
   private meta = inject(Meta);
   private title = inject(Title);
   private route = inject(ActivatedRoute);
@@ -114,6 +116,12 @@ export class PublicMenu implements OnInit {
       this.selectedCategoryId.set(catParam ? String(catParam) : null);
       if (params.get('openCart') === '1') {
         this.isCartOpen.set(true);
+      }
+      const mesaToken = params.get('mesa')?.trim();
+      if (mesaToken) {
+        void this.qrSession.resolveToken(mesaToken);
+      } else {
+        this.qrSession.restoreFromSession();
       }
     });
 

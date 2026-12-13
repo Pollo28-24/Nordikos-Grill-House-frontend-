@@ -29,6 +29,7 @@ export interface CreatePublicOrderRequestRpcParams {
       precio_unitario: number;
     }>;
   }>;
+  p_mesa_token?: string;
 }
 
 export interface CreatePublicOrderRequestRpcResponse {
@@ -44,6 +45,12 @@ export interface CreatePublicOrderRequestRpcResponse {
 export class OrdersRequestsApi {
   private readonly supabase = inject(SupabaseService).client;
 
+  async resolveTableByQrToken(token: string) {
+    return this.supabase.rpc('resolver_mesa_por_token_qr', {
+      p_token_qr: token,
+    });
+  }
+
   async createPublicOrderRequest(params: CreatePublicOrderRequestRpcParams) {
     return this.supabase.rpc('create_public_order_request_v1', params);
   }
@@ -51,8 +58,9 @@ export class OrdersRequestsApi {
   getRequestsQuery(status?: string, withReferencias = true) {
     const fields = withReferencias
       ? `
-        id, request_code, estado, total, nota_general, tipo_servicio_id, numero_mesa, direccion_entrega,
+        id, request_code, estado, total, nota_general, tipo_servicio_id, mesa_id, origen_qr, numero_mesa, direccion_entrega,
         referencias, metodo_pago_id, latitude, longitude, accuracy, motivo_rechazo, created_at,
+        mesas (id, numero, nombre),
         clientes (id, nombre, telefono, email, direccion),
         tipos_servicio (nombre),
         metodos_pago (id, nombre),
@@ -62,8 +70,9 @@ export class OrdersRequestsApi {
         )
       `
       : `
-        id, request_code, estado, total, nota_general, tipo_servicio_id, numero_mesa, direccion_entrega,
+        id, request_code, estado, total, nota_general, tipo_servicio_id, mesa_id, origen_qr, numero_mesa, direccion_entrega,
         metodo_pago_id, latitude, longitude, accuracy, motivo_rechazo, created_at,
+        mesas (id, numero, nombre),
         clientes (id, nombre, telefono, email, direccion),
         tipos_servicio (nombre),
         metodos_pago (id, nombre),

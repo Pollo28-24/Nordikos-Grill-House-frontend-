@@ -11,6 +11,58 @@
     </div>
   </div>
 
+  <!-- BANNER MESA QR -->
+  @if (qrSession.resolving()) {
+    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-loading">
+      <div class="bg-[#F8F5EE] border border-orange-300 rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-gray-700 shadow-xs">
+        <lucide-icon name="loader" class="w-4 h-4 text-orange-500 animate-spin shrink-0"></lucide-icon>
+        <span>Verificando tu mesa desde el código QR...</span>
+      </div>
+    </section>
+  } @else if (qrSession.activeTable(); as qrMesa) {
+    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-banner">
+      <div class="bg-orange-50 border border-orange-300 rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-xs">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+            <lucide-icon name="qr-code" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-extrabold text-gray-900 truncate">
+              Pidiendo desde Mesa {{ qrMesa.numero }}{{ qrMesa.zona_nombre ? ' — ' + qrMesa.zona_nombre : '' }}
+            </p>
+            <p class="text-xs text-gray-600">
+              Tu pedido llegará directo a tu mesa sin tener que capturar datos de envío.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="qrSession.clearSession()"
+          data-testid="public-menu-qr-exit-btn"
+          class="px-3.5 py-2 rounded-xl bg-white border border-orange-300 hover:bg-orange-100 text-xs font-bold text-orange-800 transition cursor-pointer shrink-0"
+        >
+          Cambiar a Para llevar / Delivery
+        </button>
+      </div>
+    </section>
+  } @else if (qrSession.errorMessage(); as qrErr) {
+    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-error">
+      <div class="bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 shadow-xs">
+        <div class="flex items-start gap-2.5 text-xs text-amber-900">
+          <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></lucide-icon>
+          <span>{{ qrErr }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="qrSession.clearError()"
+          class="text-xs font-bold text-amber-800 hover:underline shrink-0 cursor-pointer"
+        >
+          Entendido
+        </button>
+      </div>
+    </section>
+  }
+
   <!-- APARTADO DE CUENTA DE CLIENTE / ACCESO RÁPIDO (SIN FRENAR EL PEDIDO INVITADO) -->
   <section class="max-w-7xl mx-auto px-5 mt-4">
     @if (authService.isCustomer()) {

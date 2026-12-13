@@ -207,6 +207,31 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
         expect(service.error()).toContain(testCase.expectedSubstring);
       }
     });
+
+    it('envía 9 parámetros (sin p_mesa_token) en pedido Web normal y 10 parámetros (con p_mesa_token) cuando viene de QR', async () => {
+      apiSpy.createPublicOrderRequest.and.resolveTo({
+        data: { status: 'success', request_id: 50, request_code: 'REQ-50', total: 100 },
+        error: null,
+      } as any);
+
+      await service.submitRequest({
+        tipo_servicio_id: 2,
+        items: [{ producto_id: 1, nombre_producto: 'Burger', cantidad: 1 }],
+      });
+      const normalPayload = apiSpy.createPublicOrderRequest.calls.mostRecent().args[0];
+      expect('p_mesa_token' in normalPayload).toBeFalse();
+      expect(Object.keys(normalPayload).length).toBe(9);
+
+      await service.submitRequest({
+        tipo_servicio_id: 1,
+        numero_mesa: 'M1',
+        mesa_token: 'qr-token-abc',
+        items: [{ producto_id: 1, nombre_producto: 'Burger', cantidad: 1 }],
+      });
+      const qrPayload = apiSpy.createPublicOrderRequest.calls.mostRecent().args[0];
+      expect(qrPayload.p_mesa_token).toBe('qr-token-abc');
+      expect(Object.keys(qrPayload).length).toBe(10);
+    });
   });
 
   describe('OrdersService.addItemsToOrder (RPC atómica agregar_items_orden_v1)', () => {
