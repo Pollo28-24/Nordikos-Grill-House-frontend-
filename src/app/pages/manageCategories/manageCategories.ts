@@ -47,6 +47,7 @@ export class ManageCategories {
 
   // Service Signals
   categories = this.categoriesService.categories;
+  kitchenStations = this.categoriesService.kitchenStations;
   loading = this.categoriesService.loading;
   creating = this.categoriesService.creating;
   updatingId = this.categoriesService.updatingId;
@@ -56,6 +57,7 @@ export class ManageCategories {
   showCreateForm = signal(false);
   newCategoryName = signal('');
   newCategoryDescription = signal('');
+  newCategoryStationId = signal<number | null>(null);
 
   constructor() {
     // Sincronizar categorías locales cuando el servicio cargue datos
@@ -83,6 +85,7 @@ export class ManageCategories {
     if (!this.showCreateForm()) {
       this.newCategoryName.set('');
       this.newCategoryDescription.set('');
+      this.newCategoryStationId.set(null);
     }
   }
   
@@ -90,9 +93,14 @@ export class ManageCategories {
   async createCategory() {
     if (!this.newCategoryName().trim()) return;
     
-    await this.categoriesService.createCategory(this.newCategoryName(), this.newCategoryDescription());
+    await this.categoriesService.createCategory(
+      this.newCategoryName(),
+      this.newCategoryDescription(),
+      this.newCategoryStationId()
+    );
     this.newCategoryName.set('');
     this.newCategoryDescription.set('');
+    this.newCategoryStationId.set(null);
     this.showCreateForm.set(false);
   }
 
@@ -105,6 +113,11 @@ export class ManageCategories {
   // Edit Description
   async updateDescription(id: string, newDescription: string) {
     await this.categoriesService.updateCategory(id, { descripcion: newDescription.trim() });
+  }
+
+  // Edit Default Kitchen Station
+  async updateStation(id: string, stationId: number | null) {
+    await this.categoriesService.updateCategory(id, { estacion_cocina_default_id: stationId });
   }
 
   // Toggle Visibility

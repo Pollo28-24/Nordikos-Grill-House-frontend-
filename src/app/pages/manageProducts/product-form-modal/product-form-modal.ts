@@ -1,9 +1,10 @@
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, Validators, FormArray } from '@angular/forms';
-import { Component, ChangeDetectionStrategy, inject, signal, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, effect, computed } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LucideAngularModule } from "lucide-angular";
 import { Product, ProductVariant, CreateProductDto, UpdateProductDto, ProductVariantCreateDto } from '@core/models/product.model';
 import { ProductsService } from '@core/services/products.service';
+import { CategoriesService } from '@core/services/categories.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
 import { LoggerService } from '@core/services/logger.service';
 import { DecimalPipe } from '@angular/common';
@@ -31,11 +32,22 @@ type PriceMode = 'simple' | 'variant';
 })
 export class ProductFormModal {
   private productsService = inject(ProductsService);
+  private categoriesService = inject(CategoriesService, { optional: true });
   private feedback = inject(UserFeedbackService);
   private fb = inject(FormBuilder);
   private logger = inject(LoggerService);
   private dialogRef = inject(DialogRef<boolean>);
   private dialogData = inject(DIALOG_DATA, { optional: true });
+
+  readonly kitchenStations = computed(() => this.categoriesService?.kitchenStations() ?? []);
+  readonly inheritedStationName = computed(() => {
+    const catId = this.product()?.categoria_id ?? this.categoriaId();
+    if (!catId || !this.categoriesService) return 'Cocina y Guarniciones (por defecto)';
+    const cat = this.categoriesService.categories().find((c) => String(c.id) === String(catId));
+    if (!cat?.estacion_cocina_default_id) return 'Cocina y Guarniciones (por defecto)';
+    const st = this.kitchenStations().find((s) => s.id === cat.estacion_cocina_default_id);
+    return st ? st.nombre : 'Cocina y Guarniciones (por defecto)';
+  });
 
   productId = signal<string | null>(this.dialogData?.productId || null);
   categoriaId = signal<string | null>(this.dialogData?.categoria_id || null);
@@ -67,6 +79,10 @@ export class ProductFormModal {
       productImage: [''],
       disponible: [true],
       visible: [true],
+      visible_menu_web: [true],
+      visible_pos: [true],
+      estacion_cocina_id: [null as number | null],
+      tiempo_preparacion_min: [null as number | null, [Validators.min(1), Validators.max(240)]],
       variants: this.fb.array([]),
     });
 
@@ -113,7 +129,11 @@ export class ProductFormModal {
           sku: product.sku || '',
           productImage: mainImageUrl || '',
           disponible: product.disponible ?? true,
-          visible: product.visible ?? true,
+          visible: (product.visible_menu_web ?? product.visible) ?? true,
+          visible_menu_web: (product.visible_menu_web ?? product.visible) ?? true,
+          visible_pos: product.visible_pos ?? true,
+          estacion_cocina_id: product.estacion_cocina_id ?? null,
+          tiempo_preparacion_min: product.tiempo_preparacion_min ?? null,
         });
         if (mainImageUrl) {
           this.imagePreviewUrl.set(mainImageUrl);
@@ -278,9 +298,15 @@ export class ProductFormModal {
     }
   }
 
-  toggleField(field: 'disponible' | 'visible') {
+  toggleField(field: 'disponible' | 'visible' | 'visible_menu_web' | 'visible_pos') {
     const currentValue = this.productForm.get(field)?.value;
-    this.productForm.get(field)?.patchValue(!currentValue);
+    const next = !currentValue;
+    this.productForm.get(field)?.patchValue(next);
+    if (field === 'visible_menu_web') {
+      this.productForm.get('visible')?.patchValue(next);
+    } else if (field === 'visible') {
+      this.productForm.get('visible_menu_web')?.patchValue(next);
+    }
   }
 
   async onFileSelected(event: Event) {
@@ -365,6 +391,20 @@ export class ProductFormModal {
         const productId = this.productId();
         if (!productId) throw new Error("ID de producto no encontrado");
 
+        const visibleWeb = rawValue.visible_menu_web ?? rawValue.visible ?? true;
+        const parsedPrep =
+          rawValue.tiempo_preparacion_min !== null &&
+          rawValue.tiempo_preparacion_min !== '' &&
+          rawValue.tiempo_preparacion_min !== undefined
+            ? Number(rawValue.tiempo_preparacion_min)
+            : null;
+        const parsedStation =
+          rawValue.estacion_cocina_id !== null &&
+          rawValue.estacion_cocina_id !== '' &&
+          rawValue.estacion_cocina_id !== undefined
+            ? Number(rawValue.estacion_cocina_id)
+            : null;
+
         const updatedProductData: UpdateProductDto = {
           nombre: rawValue.nombre,
           descripcion: rawValue.descripcion,
@@ -375,7 +415,11 @@ export class ProductFormModal {
           sku: rawValue.sku,
           price_type: this.priceMode() === 'variant' ? 'variants' : 'simple',
           disponible: rawValue.disponible,
-          visible: rawValue.visible,
+          visible: visibleWeb,
+          visible_menu_web: visibleWeb,
+          visible_pos: rawValue.visible_pos ?? true,
+          estacion_cocina_id: parsedStation,
+          tiempo_preparacion_min: parsedPrep,
           variants: this.priceMode() === 'variant' ? rawValue.variants.map((v: any) => ({
             id: v.id,
             nombre: v.nombre,
@@ -399,13 +443,31 @@ export class ProductFormModal {
 
       } else {
         // Create Mode
+        const visibleWebCreate = rawValue.visible_menu_web ?? rawValue.visible ?? true;
+        const parsedPrepCreate =
+          rawValue.tiempo_preparacion_min !== null &&
+          rawValue.tiempo_preparacion_min !== '' &&
+          rawValue.tiempo_preparacion_min !== undefined
+            ? Number(rawValue.tiempo_preparacion_min)
+            : null;
+        const parsedStationCreate =
+          rawValue.estacion_cocina_id !== null &&
+          rawValue.estacion_cocina_id !== '' &&
+          rawValue.estacion_cocina_id !== undefined
+            ? Number(rawValue.estacion_cocina_id)
+            : null;
+
         const dto: CreateProductDto = {
           nombre: rawValue.nombre,
           descripcion: rawValue.descripcion,
           categoria_id: this.categoriaId() ?? undefined,
           price_type: this.priceMode() === 'variant' ? 'variants' : 'simple',
           disponible: rawValue.disponible,
-          visible: rawValue.visible,
+          visible: visibleWebCreate,
+          visible_menu_web: visibleWebCreate,
+          visible_pos: rawValue.visible_pos ?? true,
+          estacion_cocina_id: parsedStationCreate,
+          tiempo_preparacion_min: parsedPrepCreate,
         };
 
         if (this.priceMode() === 'simple') {

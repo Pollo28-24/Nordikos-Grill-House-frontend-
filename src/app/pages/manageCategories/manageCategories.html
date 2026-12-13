@@ -63,6 +63,22 @@
             />
           </div>
 
+          <div class="w-full">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Estación de cocina por defecto
+            </label>
+            <select
+              [ngModel]="newCategoryStationId()"
+              (ngModelChange)="newCategoryStationId.set($event === 'null' || $event === null ? null : +$event)"
+              class="w-full bg-[#121212] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FFB300] transition"
+            >
+              <option [ngValue]="null">Sin asignar (usa Cocina por defecto)</option>
+              @for (st of kitchenStations(); track st.id) {
+                <option [ngValue]="st.id">{{ st.nombre }}</option>
+              }
+            </select>
+          </div>
+
           <!-- BOTONES DE ACCIÓN (44px) -->
           <div class="flex items-center justify-end gap-2.5 pt-1">
             <button
@@ -103,9 +119,11 @@
         <div cdkDrag>
           <app-category-card
             [category]="category"
+            [kitchenStations]="kitchenStations()"
             [isUpdating]="updatingId() === category.id"
             (nameChanged)="updateName(category.id, $event)"
             (descriptionChanged)="updateDescription(category.id, $event)"
+            (stationChanged)="updateStation(category.id, $event)"
             (toggleVisibility)="toggleVisibility(category)"
             (delete)="deleteCategory(category)"
             (addProduct)="addProduct(category.id)"

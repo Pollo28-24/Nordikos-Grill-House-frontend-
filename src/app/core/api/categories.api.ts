@@ -24,10 +24,24 @@ export class CategoriesApi {
       .order('nombre', { ascending: true });
   }
 
-  async create(nombre: string, descripcion: string) {
+  async getKitchenStations() {
+    return this.supabase
+      .from('estaciones_cocina')
+      .select('id, sucursal_id, codigo, nombre, color_hex, imprime_comanda, orden_visual, activa')
+      .eq('sucursal_id', 1)
+      .eq('activa', true)
+      .order('orden_visual', { ascending: true })
+      .order('id', { ascending: true });
+  }
+
+  async create(nombre: string, descripcion: string, estacion_cocina_default_id: number | null = null) {
     return this.supabase
       .from('categorias')
-      .insert({ nombre, descripcion })
+      .insert({
+        nombre,
+        descripcion,
+        ...(estacion_cocina_default_id !== null ? { estacion_cocina_default_id } : {}),
+      })
       .select()
       .single();
   }

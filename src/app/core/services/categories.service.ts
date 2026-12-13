@@ -8,7 +8,7 @@ import { ToastService } from './toast.service';
 import { ProductsService } from './products.service';
 import { LoggerService } from './logger.service';
 import { CategoriesApi } from '@core/api/categories.api';
-import { Category } from '@core/models/category.model';
+import { Category, KitchenStation } from '@core/models/category.model';
 import { AuthService } from '@auth/data-access/auth.services';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { SupabaseStorageService } from '@core/services/supabase-storage.service';
@@ -103,11 +103,38 @@ export class CategoriesService { // Actúa como el STATE / FACADE
   
   private readonly _updatingId = signal<string | null>(null);
   private readonly _creating = signal(false);
-  
+
+  private readonly kitchenStationsResource = resource({
+    params: () => this.resolveAuthScopeKey(),
+    loader: async ({ params: authScopeKey }) => {
+      if (!isPlatformBrowser(this.platformId)) return [] as KitchenStation[];
+      const isStaff = authScopeKey.endsWith(':staff') || this.isActiveStaffUser();
+      if (!isStaff || typeof this.api.getKitchenStations !== 'function') {
+        return [] as KitchenStation[];
+      }
+      const cacheKey = `kitchen-stations:${authScopeKey}`;
+      try {
+        const { data, error } = await this.api.getKitchenStations();
+        if (error) throw error;
+        const stations = (data || []) as KitchenStation[];
+        void this.offlineCache?.saveSnapshot(cacheKey, stations);
+        return stations;
+      } catch (e) {
+        if (isNetworkFailure(e)) {
+          const cached = await this.offlineCache?.getSnapshot<KitchenStation[]>(cacheKey);
+          if (cached) return cached.data;
+        }
+        this.logger.warn('No se pudieron cargar las estaciones de cocina', e, 'CategoriesService');
+        return [] as KitchenStation[];
+      }
+    },
+  });
+
   // PUBLIC STATE (Signals & Computeds)
   readonly categories = computed(() => this.categoriesResource.value() ?? []);
   readonly visibleCategories = computed(() => this.categories().filter(c => c.visible !== false));
   readonly totalCategories = computed(() => this.categories().length);
+  readonly kitchenStations = computed(() => this.kitchenStationsResource.value() ?? []);
 
   readonly loading = this.categoriesResource.isLoading;
   readonly updatingId = this._updatingId.asReadonly();
@@ -121,13 +148,18 @@ export class CategoriesService { // Actúa como el STATE / FACADE
   // ACTIONS
   reload() {
     this.categoriesResource.reload();
+    this.kitchenStationsResource.reload();
   }
 
-  async createCategory(nombre: string, descripcion: string = ''): Promise<Category | null> {
+  async createCategory(
+    nombre: string,
+    descripcion: string = '',
+    estacionCocinaDefaultId: number | null = null
+  ): Promise<Category | null> {
     try {
       this._creating.set(true);
 
-      const { data, error } = await this.api.create(nombre, descripcion);
+      const { data, error } = await this.api.create(nombre, descripcion, estacionCocinaDefaultId);
       if (error) throw error;
 
       this.toastService.show('Categoría creada correctamente', 'success');

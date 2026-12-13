@@ -122,6 +122,12 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
       : false;
   }
 
+  private isActiveStaffUser(): boolean {
+    return typeof this.authService?.isActiveStaff === 'function'
+      ? this.authService.isActiveStaff() === true
+      : false;
+  }
+
   private resolveAuthScopeKey(): string {
     const isAuth =
       typeof this.authService?.isAuthenticated === 'function'
@@ -132,7 +138,9 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
       typeof this.authService?.user === 'function'
         ? this.authService.user()?.id ?? 'authenticated'
         : 'authenticated';
-    return `user:${userId}:${this.isManagerUser() ? 'manager' : 'public'}`;
+    if (this.isManagerUser()) return `user:${userId}:manager`;
+    if (this.isActiveStaffUser()) return `user:${userId}:staff`;
+    return `user:${userId}:public`;
   }
 
   // -----------------------------
@@ -146,10 +154,13 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
       const cacheKey = `products:${authScopeKey}`;
       try {
         const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
+        const isStaff = !isManager && (authScopeKey.endsWith(':staff') || this.isActiveStaffUser());
 
         const { data, error } = isManager && typeof this.api.getAllAdmin === 'function'
           ? await this.api.getAllAdmin()
-          : await this.api.getAll();
+          : isStaff && typeof this.api.getAllForStaff === 'function'
+            ? await this.api.getAllForStaff()
+            : await this.api.getAll();
 
         if (error) throw error;
 
@@ -426,10 +437,13 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
     }
 
     return this.executeWithLoading(async () => {
+      const isStaff = !isManager && this.isActiveStaffUser();
       const { data, error } =
         isManager && typeof this.api.getByIdAdmin === 'function'
           ? await this.api.getByIdAdmin(parsedId)
-          : await this.api.getById(parsedId);
+          : isStaff && typeof this.api.getByIdForStaff === 'function'
+            ? await this.api.getByIdForStaff(parsedId)
+            : await this.api.getById(parsedId);
       if (error) throw error;
       return data ? this.mapProductRow(data) : null;
     }, null);
@@ -523,7 +537,15 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   }
 
   private mapProductRow(row: any): Product {
-    const product = { ...row } as Product;
+    const visibleMenuWeb = row.visible_menu_web ?? row.visible ?? true;
+    const product = {
+      ...row,
+      visible_menu_web: visibleMenuWeb !== false,
+      visible: visibleMenuWeb !== false,
+      visible_pos: row.visible_pos !== false,
+      estacion_cocina_id: row.estacion_cocina_id ?? null,
+      tiempo_preparacion_min: row.tiempo_preparacion_min ?? null,
+    } as Product;
     
     if (row.producto_fotos?.length) {
       product.images = row.producto_fotos;

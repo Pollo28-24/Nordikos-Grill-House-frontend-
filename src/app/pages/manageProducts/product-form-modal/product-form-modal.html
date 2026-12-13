@@ -124,25 +124,25 @@
               placeholder="Describe los ingredientes, preparación o detalles del producto..."></textarea>
           </div>
 
-          <!-- Toggles: Disponible & Visible -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <!-- Toggles: Disponible, Visible Web y Visible POS -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <!-- Disponible -->
             <button
               type="button"
               (click)="toggleField('disponible')"
-              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-3 text-left active:scale-[0.99] cursor-pointer"
+              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
               [class.bg-[#FFB300]/10]="productForm.get('disponible')?.value"
               [class.border-[#FFB300]/40]="productForm.get('disponible')?.value"
               [class.bg-[#141414]]="!productForm.get('disponible')?.value"
               [class.border-white/10]="!productForm.get('disponible')?.value">
-              <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
                 <span
                   class="w-2.5 h-2.5 rounded-full shrink-0"
                   [class.bg-[#FFB300]]="productForm.get('disponible')?.value"
                   [class.bg-zinc-600]="!productForm.get('disponible')?.value"></span>
                 <div class="min-w-0">
-                  <p class="text-xs sm:text-sm font-bold text-[#F5F5F5] truncate">Disponible</p>
-                  <p class="text-[10px] text-zinc-400 truncate">Venta habilitada</p>
+                  <p class="text-xs font-bold text-[#F5F5F5] truncate">Disponible</p>
+                  <p class="text-[10px] text-zinc-400 truncate">Stock activo</p>
                 </div>
               </div>
 
@@ -158,38 +158,107 @@
               </div>
             </button>
 
-            <!-- Visible -->
+            <!-- Visible Menú Web -->
             <button
               type="button"
-              (click)="toggleField('visible')"
-              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-3 text-left active:scale-[0.99] cursor-pointer"
-              [class.bg-blue-500/10]="productForm.get('visible')?.value"
-              [class.border-blue-500/40]="productForm.get('visible')?.value"
-              [class.bg-[#141414]]="!productForm.get('visible')?.value"
-              [class.border-white/10]="!productForm.get('visible')?.value">
-              <div class="flex items-center gap-2.5 min-w-0">
+              (click)="toggleField('visible_menu_web')"
+              data-testid="product-toggle-visible-web"
+              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
+              [class.bg-blue-500/10]="productForm.get('visible_menu_web')?.value"
+              [class.border-blue-500/40]="productForm.get('visible_menu_web')?.value"
+              [class.bg-[#141414]]="!productForm.get('visible_menu_web')?.value"
+              [class.border-white/10]="!productForm.get('visible_menu_web')?.value">
+              <div class="flex items-center gap-2 min-w-0">
                 <lucide-icon
-                  [name]="productForm.get('visible')?.value ? 'eye' : 'eye-off'"
+                  [name]="productForm.get('visible_menu_web')?.value ? 'eye' : 'eye-off'"
                   class="h-4 w-4 shrink-0"
-                  [class.text-blue-400]="productForm.get('visible')?.value"
-                  [class.text-zinc-500]="!productForm.get('visible')?.value" />
+                  [class.text-blue-400]="productForm.get('visible_menu_web')?.value"
+                  [class.text-zinc-500]="!productForm.get('visible_menu_web')?.value" />
                 <div class="min-w-0">
-                  <p class="text-xs sm:text-sm font-bold text-[#F5F5F5] truncate">Visible</p>
-                  <p class="text-[10px] text-zinc-400 truncate">Menú público</p>
+                  <p class="text-xs font-bold text-[#F5F5F5] truncate">Menú Web</p>
+                  <p class="text-[10px] text-zinc-400 truncate">Público / QR</p>
                 </div>
               </div>
 
               <div
                 class="flex h-6 w-6 items-center justify-center rounded-full border transition-colors shrink-0"
-                [class.border-blue-500]="productForm.get('visible')?.value"
-                [class.bg-blue-500]="productForm.get('visible')?.value"
-                [class.border-zinc-700]="!productForm.get('visible')?.value"
-                [class.bg-transparent]="!productForm.get('visible')?.value">
-                @if (productForm.get('visible')?.value) {
+                [class.border-blue-500]="productForm.get('visible_menu_web')?.value"
+                [class.bg-blue-500]="productForm.get('visible_menu_web')?.value"
+                [class.border-zinc-700]="!productForm.get('visible_menu_web')?.value"
+                [class.bg-transparent]="!productForm.get('visible_menu_web')?.value">
+                @if (productForm.get('visible_menu_web')?.value) {
                   <lucide-icon name="check" class="h-3.5 w-3.5 text-white stroke-[3]" />
                 }
               </div>
             </button>
+
+            <!-- Visible POS Interno -->
+            <button
+              type="button"
+              (click)="toggleField('visible_pos')"
+              data-testid="product-toggle-visible-pos"
+              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
+              [class.bg-emerald-500/10]="productForm.get('visible_pos')?.value"
+              [class.border-emerald-500/40]="productForm.get('visible_pos')?.value"
+              [class.bg-[#141414]]="!productForm.get('visible_pos')?.value"
+              [class.border-white/10]="!productForm.get('visible_pos')?.value">
+              <div class="flex items-center gap-2 min-w-0">
+                <lucide-icon
+                  name="chef-hat"
+                  class="h-4 w-4 shrink-0"
+                  [class.text-emerald-400]="productForm.get('visible_pos')?.value"
+                  [class.text-zinc-500]="!productForm.get('visible_pos')?.value" />
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-[#F5F5F5] truncate">POS Interno</p>
+                  <p class="text-[10px] text-zinc-400 truncate">Meseros / Caja</p>
+                </div>
+              </div>
+
+              <div
+                class="flex h-6 w-6 items-center justify-center rounded-full border transition-colors shrink-0"
+                [class.border-emerald-500]="productForm.get('visible_pos')?.value"
+                [class.bg-emerald-500]="productForm.get('visible_pos')?.value"
+                [class.border-zinc-700]="!productForm.get('visible_pos')?.value"
+                [class.bg-transparent]="!productForm.get('visible_pos')?.value">
+                @if (productForm.get('visible_pos')?.value) {
+                  <lucide-icon name="check" class="h-3.5 w-3.5 text-white stroke-[3]" />
+                }
+              </div>
+            </button>
+          </div>
+
+          <!-- Estación de Cocina y SLA -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
+                Estación de preparación
+              </label>
+              <select
+                formControlName="estacion_cocina_id"
+                data-testid="product-station-select"
+                class="w-full h-11 rounded-xl bg-[#141414] px-3 text-xs sm:text-sm text-[#F5F5F5] border border-white/10 focus:outline-none focus:border-[#FFB300]"
+              >
+                <option [ngValue]="null">Heredar de categoría ({{ inheritedStationName() }})</option>
+                @for (st of kitchenStations(); track st.id) {
+                  <option [ngValue]="st.id">{{ st.nombre }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
+                Tiempo prep. estimado / SLA (min)
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="240"
+                formControlName="tiempo_preparacion_min"
+                data-testid="product-sla-input"
+                class="w-full h-11 rounded-xl bg-[#141414] px-3 text-xs sm:text-sm text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300]"
+                placeholder="Ej: 12 (opcional)"
+              />
+            </div>
           </div>
         </div>
       </div>

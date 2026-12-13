@@ -36,11 +36,30 @@
         />
       </div>
 
-      <!-- Metadatos y Feedback de Guardado -->
-      <div class="flex items-center gap-3 pt-0.5">
+      <!-- Metadatos y Estación por Defecto -->
+      <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-xs font-semibold text-zinc-400 tabular-nums">
           {{ category().products_count || 0 }} productos
         </span>
+
+        @if (kitchenStations().length > 0) {
+          <div class="inline-flex items-center gap-1.5">
+            <lucide-icon name="chef-hat" class="w-3.5 h-3.5 text-[#FFB300]" />
+            <select
+              [value]="category().estacion_cocina_default_id ?? ''"
+              (change)="onStationSelect($any($event.target).value)"
+              [attr.data-testid]="'category-station-select-' + category().id"
+              class="h-7 px-2 rounded-md bg-[#121212] border border-white/10 text-[11px] font-bold text-zinc-200 focus:outline-none focus:border-[#FFB300]"
+            >
+              <option value="">Estación: Por defecto</option>
+              @for (st of kitchenStations(); track st.id) {
+                <option [value]="st.id" [selected]="category().estacion_cocina_default_id === st.id">
+                  {{ st.nombre }}
+                </option>
+              }
+            </select>
+          </div>
+        }
 
         @if (isUpdating()) {
           <span class="text-[#FFB300] text-xs font-bold flex items-center gap-1.5 animate-pulse">
