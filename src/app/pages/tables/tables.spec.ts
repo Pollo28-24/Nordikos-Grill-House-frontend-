@@ -38,13 +38,16 @@ import {
   User,
   Phone,
   DollarSign,
+  QrCode,
+  Download,
+  Copy,
 } from 'lucide-angular';
 import { TablesPage } from './tables';
 import { TablesService } from '@core/services/tables.service';
 import { OrdersService } from '@core/services/orders.service';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@auth/data-access/auth.services';
-import { MesaConCuentas, ZonaMesa } from '@core/models/table.model';
+import { ConfiguracionOperativa, MesaConCuentas, MesaQrAdminItem, ZonaMesa } from '@core/models/table.model';
 import { Navbar } from '@shared/components/navbar/navbar';
 import { OrderCard } from '@pages/orders/orders-by-service/components/order-card/order-card';
 import { OrderDetailHeader } from '@pages/orders/order-detail/components/order-detail-header/order-detail-header';
@@ -69,6 +72,8 @@ describe('TablesPage y OccupiedTableModal', () => {
   let isOnlineSig: ReturnType<typeof signal<boolean>>;
   let isOfflineSessionSig: ReturnType<typeof signal<boolean>>;
   let showInactiveSig: ReturnType<typeof signal<boolean>>;
+  let qrTablesSig: ReturnType<typeof signal<MesaQrAdminItem[]>>;
+  let operationalConfigSig: ReturnType<typeof signal<ConfiguracionOperativa | null>>;
   let routerSpy: jasmine.SpyObj<Router>;
   let toastSpy: jasmine.SpyObj<ToastService>;
 
@@ -151,6 +156,26 @@ describe('TablesPage y OccupiedTableModal', () => {
     isOnlineSig = signal(true);
     isOfflineSessionSig = signal(false);
     showInactiveSig = signal(false);
+    qrTablesSig = signal<MesaQrAdminItem[]>([
+      {
+        id: 1,
+        zona_id: 1,
+        zona_nombre: 'Salón Principal',
+        numero: 'M1',
+        nombre: 'Mesa 1',
+        capacidad: 4,
+        estado: 'ocupada',
+        activa: true,
+        token_qr: '1234567890abcdef1234567890abcdef',
+        qr_generado_en: '2026-12-10T10:00:00Z',
+      },
+    ]);
+    operationalConfigSig = signal<ConfiguracionOperativa | null>({
+      sucursal_id: 1,
+      pedidos_web_activos: true,
+      pedidos_qr_activos: true,
+      mensaje_cierre_qr: null,
+    });
 
     tablesServiceMock = {
       zones: zonesSig,
@@ -179,6 +204,11 @@ describe('TablesPage y OccupiedTableModal', () => {
       refreshing: signal(false),
       updatingTableId: signal<number | null>(null),
       savingAdmin: signal(false),
+      qrTables: qrTablesSig,
+      qrLoading: signal(false),
+      rotatingTableId: signal<number | null>(null),
+      operationalConfig: operationalConfigSig,
+      savingOperationalConfig: signal(false),
       error: signal<string | null>(null),
       offlineNotice: signal<string | null>(null),
       selectedZoneId: selectedZoneIdSig,
@@ -194,6 +224,10 @@ describe('TablesPage y OccupiedTableModal', () => {
       saveTableAdmin: jasmine.createSpy('saveTableAdmin').and.resolveTo({ success: true }),
       toggleTableActive: jasmine.createSpy('toggleTableActive').and.resolveTo({ success: true }),
       saveZoneAdmin: jasmine.createSpy('saveZoneAdmin').and.resolveTo({ success: true }),
+      loadQrTables: jasmine.createSpy('loadQrTables').and.resolveTo({ success: true }),
+      loadOperationalConfig: jasmine.createSpy('loadOperationalConfig').and.resolveTo({ success: true }),
+      rotateQrToken: jasmine.createSpy('rotateQrToken').and.resolveTo({ success: true }),
+      updateOperationalConfig: jasmine.createSpy('updateOperationalConfig').and.resolveTo({ success: true }),
     };
 
     authServiceMock = {
@@ -249,6 +283,9 @@ describe('TablesPage y OccupiedTableModal', () => {
           User,
           Phone,
           DollarSign,
+          QrCode,
+          Download,
+          Copy,
         }),
       ],
       providers: [
@@ -458,6 +495,62 @@ describe('TablesPage y OccupiedTableModal', () => {
       null,
       jasmine.objectContaining({ nombre: 'Barra Alta', activa: true })
     );
+  });
+
+  it('oculta botón Códigos QR a mesero, abre TableQrModal para admin, alterna switch QR y confirma rotación', async () => {
+    isAdminOrManagerSig.set(false);
+    const fixture = TestBed.createComponent(TablesPage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="tables-qr-admin-btn"]')).toBeNull();
+
+    isAdminOrManagerSig.set(true);
+    fixture.detectChanges();
+
+    const qrBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="tables-qr-admin-btn"]'
+    );
+    expect(qrBtn).not.toBeNull();
+    qrBtn!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.loadQrTables).toHaveBeenCalledTimes(1);
+    expect(tablesServiceMock.loadOperationalConfig).toHaveBeenCalledTimes(1);
+
+    const modal: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="table-qr-modal"]');
+    expect(modal).not.toBeNull();
+    expect(modal?.textContent).toContain('M1');
+    expect(modal?.textContent).toContain('Salón Principal');
+
+    const switchBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="qr-operational-switch"]'
+    );
+    expect(switchBtn).not.toBeNull();
+    switchBtn!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.updateOperationalConfig).toHaveBeenCalledWith(
+      jasmine.objectContaining({ pedidos_qr_activos: false })
+    );
+
+    const rotateBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="qr-rotate-btn-1"]'
+    );
+    expect(rotateBtn).not.toBeNull();
+    rotateBtn!.click();
+    fixture.detectChanges();
+
+    const confirmBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="qr-rotate-confirm-btn"]'
+    );
+    expect(confirmBtn).not.toBeNull();
+    confirmBtn!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.rotateQrToken).toHaveBeenCalledWith(1);
   });
 
   it('OrderDetailSummary permite seleccionar mesa física del salón y emite mesaId al guardar servicio', async () => {

@@ -1,10 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import {
+  ConfiguracionOperativaPayload,
   MesaAdminPayload,
   MesaAdminResponse,
   MesaEstado,
   MesaEstadoCambioResponse,
+  MesaQrAdminResponse,
+  MesaQrRotateResponse,
   ZonaAdminPayload,
 } from '@core/models/table.model';
 import { unwrapOrderRpcResult } from '@core/utils/order-error.utils';
@@ -120,6 +123,48 @@ export class TablesApi {
     return unwrapOrderRpcResult<MesaEstadoCambioResponse & Record<string, any>>(
       res as any,
       'No se pudo actualizar el estado de la mesa.'
+    );
+  }
+
+  async getTablesQrAdmin(mesaId: number | null = null) {
+    const res = await this.supabase.rpc(
+      'obtener_qr_mesas_v1',
+      mesaId === null ? {} : { p_mesa_id: mesaId }
+    );
+    return unwrapOrderRpcResult<MesaQrAdminResponse & Record<string, any>>(
+      res as any,
+      'No se pudieron obtener los códigos QR de las mesas.'
+    );
+  }
+
+  async rotateTableQrToken(mesaId: number) {
+    const res = await this.supabase.rpc('rotar_token_qr_mesa_v1', {
+      p_mesa_id: mesaId,
+    });
+    return unwrapOrderRpcResult<MesaQrRotateResponse & Record<string, any>>(
+      res as any,
+      'No se pudo rotar el código QR de la mesa.'
+    );
+  }
+
+  getOperationalConfig() {
+    return this.supabase
+      .from('configuracion_operativa')
+      .select('sucursal_id, pedidos_web_activos, pedidos_qr_activos, mensaje_cierre_qr, updated_at, updated_by')
+      .eq('sucursal_id', 1)
+      .maybeSingle();
+  }
+
+  async updateOperationalConfig(payload: ConfiguracionOperativaPayload) {
+    const res = await this.supabase.rpc('actualizar_configuracion_operativa_v1', {
+      p_pedidos_web_activos: payload.pedidos_web_activos ?? null,
+      p_pedidos_qr_activos: payload.pedidos_qr_activos ?? null,
+      p_mensaje_cierre_qr:
+        payload.mensaje_cierre_qr === undefined ? null : payload.mensaje_cierre_qr,
+    });
+    return unwrapOrderRpcResult<Record<string, any>>(
+      res as any,
+      'No se pudo actualizar la configuración operativa de pedidos.'
     );
   }
 

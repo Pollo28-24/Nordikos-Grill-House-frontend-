@@ -23,6 +23,10 @@ import {
   TableAdminModal,
   TableAdminModalTab,
 } from './components/table-admin-modal/table-admin-modal';
+import {
+  SaveOperationalConfigEvent,
+  TableQrModal,
+} from './components/table-qr-modal/table-qr-modal';
 
 const STATUS_LABELS: Record<MesaEstado, string> = {
   disponible: 'Disponible',
@@ -35,7 +39,15 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
 @Component({
   selector: 'app-tables-page',
   standalone: true,
-  imports: [CommonModule, DecimalPipe, LucideAngularModule, Navbar, OccupiedTableModal, TableAdminModal],
+  imports: [
+    CommonModule,
+    DecimalPipe,
+    LucideAngularModule,
+    Navbar,
+    OccupiedTableModal,
+    TableAdminModal,
+    TableQrModal,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-navbar />
@@ -94,6 +106,17 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               >
                 <lucide-icon name="layers" class="w-4 h-4 text-[#FFB300]" />
                 <span>Zonas</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="openQrModal()"
+                [disabled]="!isOnline()"
+                class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                data-testid="tables-qr-admin-btn"
+              >
+                <lucide-icon name="qr-code" class="w-4 h-4 text-[#FFB300]" />
+                <span>Códigos QR</span>
               </button>
             }
 
@@ -399,6 +422,20 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
       (toggleTableActive)="onToggleTableActive($event)"
       (saveZone)="onSaveZoneAdmin($event)"
     />
+
+    <app-table-qr-modal
+      [open]="qrModalOpen()"
+      [qrTables]="qrTables()"
+      [loading]="qrLoading()"
+      [rotatingTableId]="rotatingTableId()"
+      [operationalConfig]="operationalConfig()"
+      [savingConfig]="savingOperationalConfig()"
+      [errorMessage]="qrModalError()"
+      (closeModal)="closeQrModal()"
+      (rotateToken)="onRotateQrToken($event)"
+      (saveOperationalConfig)="onSaveOperationalConfig($event)"
+      (linkCopied)="onQrLinkCopied($event)"
+    />
   `,
 })
 export class TablesPage implements OnInit, OnDestroy {
@@ -416,6 +453,11 @@ export class TablesPage implements OnInit, OnDestroy {
   readonly refreshing = this.tablesService.refreshing;
   readonly updatingTableId = this.tablesService.updatingTableId;
   readonly savingAdmin = this.tablesService.savingAdmin;
+  readonly qrTables = this.tablesService.qrTables;
+  readonly qrLoading = this.tablesService.qrLoading;
+  readonly rotatingTableId = this.tablesService.rotatingTableId;
+  readonly operationalConfig = this.tablesService.operationalConfig;
+  readonly savingOperationalConfig = this.tablesService.savingOperationalConfig;
   readonly error = this.tablesService.error;
   readonly offlineNotice = this.tablesService.offlineNotice;
   readonly selectedZoneId = this.tablesService.selectedZoneId;
@@ -442,6 +484,9 @@ export class TablesPage implements OnInit, OnDestroy {
   readonly adminModalTab = signal<TableAdminModalTab>('table');
   readonly editingTable = signal<MesaOperativa | null>(null);
   readonly adminModalError = signal<string | null>(null);
+
+  readonly qrModalOpen = signal(false);
+  readonly qrModalError = signal<string | null>(null);
 
   readonly selectedOccupiedTableId = signal<number | null>(null);
   readonly selectedOccupiedTable = computed<MesaConCuentas | null>(() => {
@@ -511,6 +556,57 @@ export class TablesPage implements OnInit, OnDestroy {
   closeAdminModal(): void {
     this.adminModalOpen.set(false);
     this.adminModalError.set(null);
+  }
+
+  openQrModal(): void {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para gestionar los códigos QR.', 'warning');
+      return;
+    }
+    this.qrModalError.set(null);
+    this.qrModalOpen.set(true);
+    void Promise.all([
+      this.tablesService.loadQrTables(),
+      this.tablesService.loadOperationalConfig(),
+    ]).then(([qrRes, cfgRes]) => {
+      if (!qrRes.success) {
+        this.qrModalError.set(qrRes.error || 'No se pudieron cargar los códigos QR.');
+      } else if (!cfgRes.success) {
+        this.qrModalError.set(cfgRes.error || 'No se pudo cargar la configuración operativa.');
+      }
+    });
+  }
+
+  closeQrModal(): void {
+    this.qrModalOpen.set(false);
+    this.qrModalError.set(null);
+  }
+
+  async onRotateQrToken(mesaId: number): Promise<void> {
+    this.qrModalError.set(null);
+    const res = await this.tablesService.rotateQrToken(mesaId);
+    if (res.success) {
+      this.toastService.show('Código QR rotado correctamente. Imprime el nuevo código.', 'success');
+    } else {
+      this.qrModalError.set(res.error || 'No se pudo rotar el código QR.');
+    }
+  }
+
+  async onSaveOperationalConfig(event: SaveOperationalConfigEvent): Promise<void> {
+    this.qrModalError.set(null);
+    const res = await this.tablesService.updateOperationalConfig({
+      pedidos_qr_activos: event.pedidos_qr_activos,
+      mensaje_cierre_qr: event.mensaje_cierre_qr,
+    });
+    if (res.success) {
+      this.toastService.show('Configuración de pedidos QR actualizada.', 'success');
+    } else {
+      this.qrModalError.set(res.error || 'No se pudo actualizar la configuración QR.');
+    }
+  }
+
+  onQrLinkCopied(message: string): void {
+    this.toastService.show(message, 'success');
   }
 
   async onSaveTableAdmin(event: SaveTableAdminEvent): Promise<void> {

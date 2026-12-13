@@ -15,11 +15,14 @@ import {
   PosOfflineCacheService,
 } from '@core/services/pos-offline-cache.service';
 import {
+  ConfiguracionOperativa,
+  ConfiguracionOperativaPayload,
   MesaAdminPayload,
   MesaConCuentas,
   MesaEstado,
   MesaOperativa,
   MesaOrdenActiva,
+  MesaQrAdminItem,
   ZonaAdminPayload,
   ZonaMesa,
 } from '@core/models/table.model';
@@ -50,6 +53,11 @@ export class TablesService {
   readonly refreshing = signal(false);
   readonly updatingTableId = signal<number | null>(null);
   readonly savingAdmin = signal(false);
+  readonly qrTables = signal<MesaQrAdminItem[]>([]);
+  readonly qrLoading = signal(false);
+  readonly rotatingTableId = signal<number | null>(null);
+  readonly operationalConfig = signal<ConfiguracionOperativa | null>(null);
+  readonly savingOperationalConfig = signal(false);
   readonly error = signal<string | null>(null);
   readonly offlineNotice = signal<string | null>(null);
 
@@ -323,6 +331,135 @@ export class TablesService {
       return { success: false, error: msg };
     } finally {
       this.savingAdmin.set(false);
+    }
+  }
+
+  async loadQrTables(): Promise<{ success: boolean; mesas?: MesaQrAdminItem[]; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: necesitas red para consultar los códigos QR.',
+      };
+    }
+
+    this.qrLoading.set(true);
+    try {
+      const { data, error } = await this.api.getTablesQrAdmin(null);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      const mesas = (data?.mesas as MesaQrAdminItem[]) ?? [];
+      this.qrTables.set(mesas);
+      return { success: true, mesas };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudieron cargar los códigos QR.';
+      this.logger.error('Error al cargar QRs de mesas', err, 'TablesService');
+      return { success: false, error: msg };
+    } finally {
+      this.qrLoading.set(false);
+    }
+  }
+
+  async rotateQrToken(mesaId: number): Promise<{
+    success: boolean;
+    token_qr?: string;
+    qr_generado_en?: string;
+    error?: string;
+  }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: no es posible rotar tokens QR offline.',
+      };
+    }
+
+    this.rotatingTableId.set(mesaId);
+    try {
+      const { data, error } = await this.api.rotateTableQrToken(mesaId);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      const newToken = String(data?.token_qr || '');
+      const generatedAt = String(data?.qr_generado_en || new Date().toISOString());
+
+      this.qrTables.update((items) =>
+        items.map((item) =>
+          item.id === mesaId
+            ? { ...item, token_qr: newToken || item.token_qr, qr_generado_en: generatedAt }
+            : item
+        )
+      );
+      this.tables.update((items) =>
+        items.map((item) => (item.id === mesaId ? { ...item, qr_generado_en: generatedAt } : item))
+      );
+
+      return {
+        success: true,
+        token_qr: newToken,
+        qr_generado_en: generatedAt,
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo rotar el código QR.';
+      return { success: false, error: msg };
+    } finally {
+      this.rotatingTableId.set(null);
+    }
+  }
+
+  async loadOperationalConfig(): Promise<{
+    success: boolean;
+    config?: ConfiguracionOperativa | null;
+    error?: string;
+  }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: no se pudo cargar la configuración operativa.',
+      };
+    }
+
+    try {
+      const { data, error } = await this.api.getOperationalConfig();
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      const cfg = (data as ConfiguracionOperativa | null) ?? null;
+      this.operationalConfig.set(cfg);
+      return { success: true, config: cfg };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo obtener la configuración operativa.';
+      return { success: false, error: msg };
+    }
+  }
+
+  async updateOperationalConfig(payload: ConfiguracionOperativaPayload): Promise<{
+    success: boolean;
+    config?: ConfiguracionOperativa;
+    error?: string;
+  }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: necesitas red para cambiar la configuración operativa.',
+      };
+    }
+
+    this.savingOperationalConfig.set(true);
+    try {
+      const { data, error } = await this.api.updateOperationalConfig(payload);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      const cfg = (data?.['configuracion'] as ConfiguracionOperativa | undefined) ?? null;
+      if (cfg) {
+        this.operationalConfig.set(cfg);
+      }
+      return { success: true, config: cfg ?? undefined };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la configuración operativa.';
+      return { success: false, error: msg };
+    } finally {
+      this.savingOperationalConfig.set(false);
     }
   }
 
