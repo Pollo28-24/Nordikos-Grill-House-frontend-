@@ -76,3 +76,48 @@ export interface ZonaAdminPayload {
   orden_visual?: number;
   activa?: boolean;
 }
+
+export interface MesaQrAdminItem {
+  id: number;
+  zona_id: number;
+  zona_nombre: string;
+  numero: string;
+  nombre: string;
+  capacidad: number;
+  estado: MesaEstado;
+  activa: boolean;
+  token_qr: string;
+  qr_generado_en: string;
+}
+
+export interface MesaQrAdminResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  mesas?: MesaQrAdminItem[];
+}
+
+export interface MesaQrRotateResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  mesa_id?: number;
+  numero?: string;
+  token_qr?: string;
+  qr_generado_en?: string;
+}
+
+export interface ConfiguracionOperativa {
+  sucursal_id: number;
+  pedidos_web_activos: boolean;
+  pedidos_qr_activos: boolean;
+  mensaje_cierre_qr: string | null;
+  updated_at?: string;
+  updated_by?: string | null;
+}
+
+export interface ConfiguracionOperativaPayload {
+  pedidos_web_activos?: boolean | null;
+  pedidos_qr_activos?: boolean | null;
+  mensaje_cierre_qr?: string | null;
+}

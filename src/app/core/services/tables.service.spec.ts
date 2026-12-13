@@ -81,6 +81,10 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
       'manageTableAdmin',
       'createZone',
       'updateZone',
+      'getTablesQrAdmin',
+      'rotateTableQrToken',
+      'getOperationalConfig',
+      'updateOperationalConfig',
       'createTablesRealtimeChannel',
       'removeRealtimeChannel',
     ]);
@@ -93,6 +97,57 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
     apiSpy.manageTableAdmin.and.resolveTo({ data: { status: 'success', mesa: sampleTables[1] }, error: null } as any);
     apiSpy.createZone.and.resolveTo({ data: sampleZones[0], error: null } as any);
     apiSpy.updateZone.and.resolveTo({ data: sampleZones[0], error: null } as any);
+    apiSpy.getTablesQrAdmin.and.resolveTo({
+      data: {
+        status: 'success',
+        mesas: [
+          {
+            id: 1,
+            zona_id: 1,
+            zona_nombre: 'Salón Principal',
+            numero: 'M1',
+            nombre: 'Mesa 1',
+            capacidad: 4,
+            estado: 'disponible',
+            activa: true,
+            token_qr: 'token-inicial-1234567890abcdef12345678',
+            qr_generado_en: '2026-12-10T10:00:00Z',
+          },
+        ],
+      },
+      error: null,
+    } as any);
+    apiSpy.rotateTableQrToken.and.resolveTo({
+      data: {
+        status: 'success',
+        mesa_id: 1,
+        numero: 'M1',
+        token_qr: 'token-rotado-abcdef1234567890abcdef12',
+        qr_generado_en: '2026-12-13T12:00:00Z',
+      },
+      error: null,
+    } as any);
+    apiSpy.getOperationalConfig.and.resolveTo({
+      data: {
+        sucursal_id: 1,
+        pedidos_web_activos: true,
+        pedidos_qr_activos: true,
+        mensaje_cierre_qr: null,
+      },
+      error: null,
+    } as any);
+    apiSpy.updateOperationalConfig.and.resolveTo({
+      data: {
+        status: 'success',
+        configuracion: {
+          sucursal_id: 1,
+          pedidos_web_activos: true,
+          pedidos_qr_activos: false,
+          mensaje_cierre_qr: 'Pausa temporal en salón',
+        },
+      },
+      error: null,
+    } as any);
   });
 
   it('TablesApi.getTables excluye token_qr de la proyección y suscribe Realtime solo a public.mesas', () => {
@@ -321,5 +376,49 @@ describe('TablesService (zonas, cuentas activas y Realtime con debounce)', () =>
 
     await service.saveZoneAdmin(2, { nombre: 'Terraza VIP', activa: true });
     expect(apiSpy.updateZone).toHaveBeenCalledWith(2, { nombre: 'Terraza VIP', activa: true });
+  });
+
+  it('carga QRs de mesas, rota token actualizando señal local, administra config operativa y bloquea offline', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        TablesService,
+        { provide: TablesApi, useValue: apiSpy },
+        { provide: LoggerService, useValue: loggerSpy },
+        { provide: PLATFORM_ID, useValue: 'browser' },
+      ],
+    });
+
+    const service = TestBed.inject(TablesService);
+    const qrRes = await service.loadQrTables();
+    expect(qrRes.success).toBeTrue();
+    expect(service.qrTables().length).toBe(1);
+    expect(service.qrTables()[0].token_qr).toContain('token-inicial');
+
+    const cfgRes = await service.loadOperationalConfig();
+    expect(cfgRes.success).toBeTrue();
+    expect(service.operationalConfig()?.pedidos_qr_activos).toBeTrue();
+
+    const rotRes = await service.rotateQrToken(1);
+    expect(rotRes.success).toBeTrue();
+    expect(service.qrTables()[0].token_qr).toContain('token-rotado');
+
+    const updCfgRes = await service.updateOperationalConfig({
+      pedidos_qr_activos: false,
+      mensaje_cierre_qr: 'Pausa temporal en salón',
+    });
+    expect(updCfgRes.success).toBeTrue();
+    expect(service.operationalConfig()?.pedidos_qr_activos).toBeFalse();
+
+    const onLineSpy = spyOnProperty(navigator, 'onLine', 'get').and.returnValue(false);
+    const offlineRotate = await service.rotateQrToken(1);
+    expect(offlineRotate.success).toBeFalse();
+    expect(offlineRotate.error).toContain('Sin conexión');
+    expect(apiSpy.rotateTableQrToken).toHaveBeenCalledTimes(1);
+
+    const offlineCfg = await service.updateOperationalConfig({ pedidos_qr_activos: true });
+    expect(offlineCfg.success).toBeFalse();
+    expect(apiSpy.updateOperationalConfig).toHaveBeenCalledTimes(1);
+    onLineSpy.and.returnValue(true);
   });
 });

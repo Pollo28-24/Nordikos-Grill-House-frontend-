@@ -131,6 +131,8 @@ import {
   Armchair,
   Wifi,
   WifiOff,
+  QrCode,
+  Download,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -269,6 +271,8 @@ providers: [
         Armchair,
         Wifi,
         WifiOff,
+        QrCode,
+        Download,
       }),
     ),
   ],
