@@ -16,6 +16,28 @@
         </p>
       </div>
 
+      @if (isActiveStaff()) {
+        <div class="bg-zinc-900 rounded-2xl p-5 border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+              <lucide-icon name="chef-hat" class="w-5 h-5 text-[#FFB300]"></lucide-icon>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Pantalla de Cocina (KDS)</h3>
+              <p class="text-xs text-zinc-400">
+                Cola en tiempo real por estación (Parrilla, Cocina, Barra) y control de tiempos SLA.
+              </p>
+            </div>
+          </div>
+          <a
+            routerLink="/kds"
+            class="px-4 py-2.5 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
+          >
+            Abrir KDS
+          </a>
+        </div>
+      }
+
       @if (isPosStaff()) {
         <div class="bg-zinc-900 rounded-2xl p-5 sm:p-6 border border-zinc-800 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">

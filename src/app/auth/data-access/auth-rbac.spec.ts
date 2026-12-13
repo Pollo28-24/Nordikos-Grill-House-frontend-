@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import {
+  ACTIVE_STAFF_ROLES,
   ASSIGNABLE_STAFF_ROLES,
   AuthService,
   MANAGER_ROLES,
@@ -11,7 +12,7 @@ import {
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { LoggerService } from '@core/services/logger.service';
 import { PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
-import { privateGuard, publicGuard, roleGuard } from '@shared/guards/auth-guard';
+import { privateGuard, publicGuard, resolveRootRedirectTarget, roleGuard } from '@shared/guards/auth-guard';
 
 const AUTH_CACHE_KEY = 'nordikos_auth_profile_cache_v1';
 
@@ -183,6 +184,7 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
 
   it('perfil cocinero activo habilita isKitchenStaff y ASSIGNABLE_STAFF_ROLES, pero queda fuera de POS_ROLES y MANAGER_ROLES', async () => {
     expect(ASSIGNABLE_STAFF_ROLES).toContain('cocinero');
+    expect(ACTIVE_STAFF_ROLES).toContain('cocinero');
 
     const { authService, routerSpy } = await setup({
       sessionUser: { id: 'u-cocina' },
@@ -197,11 +199,25 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
     expect(authService.isPosStaff()).toBeFalse();
     expect(authService.isAdminOrManager()).toBeFalse();
 
+    const canKds = TestBed.runInInjectionContext(() => roleGuard(ACTIVE_STAFF_ROLES)(dummyRoute, dummyState));
     const canPos = TestBed.runInInjectionContext(() => roleGuard(POS_ROLES)(dummyRoute, dummyState));
     const canAdmin = TestBed.runInInjectionContext(() => roleGuard(MANAGER_ROLES)(dummyRoute, dummyState));
+    expect(canKds).toBeTrue();
     expect(canPos).toBeFalse();
     expect(canAdmin).toBeFalse();
-    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/home');
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/kds');
+
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: false,
+        isAuthenticated: true,
+        isCustomer: false,
+        isActiveStaff: true,
+        isKitchenStaff: true,
+        mustChangePassword: false,
+      })
+    ).toBe('/kds');
   });
 
   it('en fallo de red en loadUserProfile conserva perfil cacheado sin enviar a pending-approval', async () => {

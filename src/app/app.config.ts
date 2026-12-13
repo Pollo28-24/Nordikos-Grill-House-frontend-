@@ -133,6 +133,9 @@ import {
   WifiOff,
   QrCode,
   Download,
+  Volume2,
+  VolumeX,
+  Undo2,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -273,6 +276,9 @@ providers: [
         WifiOff,
         QrCode,
         Download,
+        Volume2,
+        VolumeX,
+        Undo2,
       }),
     ),
   ],

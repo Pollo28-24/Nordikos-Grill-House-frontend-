@@ -21,24 +21,33 @@ import {
   WifiOff,
   Bell,
   X,
+  ChefHat,
 } from 'lucide-angular';
 import { Navbar } from './navbar';
 import { AuthService } from '@auth/data-access/auth.services';
 import { ToastService } from '@core/services/toast.service';
 import { OrdersRequestsService } from '@core/services/orders-requests.service';
 import { CashRegisterService } from '@core/services/cash-register.service';
+import { KdsService } from '@core/services/kds.service';
 
 describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
   let isOnlineSig: ReturnType<typeof signal<boolean>>;
   let isOfflineSessionSig: ReturnType<typeof signal<boolean>>;
   let isAdminSig: ReturnType<typeof signal<boolean>>;
   let isAdminOrManagerSig: ReturnType<typeof signal<boolean>>;
+  let isPosStaffSig: ReturnType<typeof signal<boolean>>;
+  let isKitchenStaffSig: ReturnType<typeof signal<boolean>>;
+  let requestsMock: any;
+  let cashMock: any;
+  let kdsMock: any;
 
   beforeEach(async () => {
     isOnlineSig = signal(true);
     isOfflineSessionSig = signal(false);
     isAdminSig = signal(true);
     isAdminOrManagerSig = signal(true);
+    isPosStaffSig = signal(true);
+    isKitchenStaffSig = signal(false);
 
     const authMock = {
       user: signal({ id: 'u-admin' }),
@@ -46,23 +55,28 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
       isActiveStaff: signal(true),
       isAdmin: isAdminSig,
       isAdminOrManager: isAdminOrManagerSig,
-      isPosStaff: signal(true),
+      isPosStaff: isPosStaffSig,
+      isKitchenStaff: isKitchenStaffSig,
       isOnline: isOnlineSig,
       isOfflineSession: isOfflineSessionSig,
       mustChangePassword: () => false,
       signOut: jasmine.createSpy('signOut').and.resolveTo({ error: null }),
     };
 
-    const requestsMock = {
+    requestsMock = {
       pendingCount: signal(0),
       loadRequests: jasmine.createSpy('loadRequests'),
       subscribeRealtime: jasmine.createSpy('subscribeRealtime'),
     };
 
-    const cashMock = {
+    cashMock = {
       hasOpenShift: signal(true),
       ensureLoaded: jasmine.createSpy('ensureLoaded').and.resolveTo(),
       resetSessionState: jasmine.createSpy('resetSessionState'),
+    };
+
+    kdsMock = {
+      startPosReadyNotifications: jasmine.createSpy('startPosReadyNotifications'),
     };
 
     await TestBed.configureTestingModule({
@@ -87,6 +101,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
           WifiOff,
           Bell,
           X,
+          ChefHat,
         }),
       ],
       providers: [
@@ -96,6 +111,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
         { provide: ToastService, useValue: { show: jasmine.createSpy('show') } },
         { provide: OrdersRequestsService, useValue: requestsMock },
         { provide: CashRegisterService, useValue: cashMock },
+        { provide: KdsService, useValue: kdsMock },
       ],
     }).compileComponents();
   });
@@ -128,5 +144,21 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
     const pill = fixture.nativeElement.querySelector('[data-testid="navbar-offline-pill"]');
     expect(pill).not.toBeNull();
     expect(pill.textContent).toContain('Sin conexión');
+  });
+
+  it('oculta enlaces POS y no dispara requests/caja cuando el usuario es cocinero', () => {
+    isAdminSig.set(false);
+    isAdminOrManagerSig.set(false);
+    isPosStaffSig.set(false);
+    isKitchenStaffSig.set(true);
+
+    const fixture = TestBed.createComponent(Navbar);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-kds-link"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-gestion-btn"]')).toBeNull();
+    expect(requestsMock.loadRequests).not.toHaveBeenCalled();
+    expect(cashMock.ensureLoaded).not.toHaveBeenCalled();
+    expect(kdsMock.startPosReadyNotifications).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,8 @@ export class Home implements OnInit {
   readonly cashRegisterService = inject(CashRegisterService);
 
   readonly isPosStaff = this.authService.isPosStaff;
+  readonly isActiveStaff = this.authService.isActiveStaff;
+  readonly isKitchenStaff = this.authService.isKitchenStaff;
   readonly activeShift = this.cashRegisterService.activeShift;
   readonly hasOpenCashShift = this.cashRegisterService.hasOpenShift;
 

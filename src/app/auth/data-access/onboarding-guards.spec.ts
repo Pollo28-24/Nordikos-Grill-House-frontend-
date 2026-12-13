@@ -237,19 +237,19 @@ describe('Fase 1 Bloque 2 — Guards, Onboarding y POS_ROLES RBAC', () => {
       changePasswordGuard(dummyRoute, dummyState)
     );
     expect(onboardingRes).toBeFalse();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/kds');
 
     const posRes = await TestBed.runInInjectionContext(() =>
       roleGuard(POS_ROLES)(dummyRoute, dummyState)
     );
     expect(posRes).toBeFalse();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/kds');
 
     const staffRes = await TestBed.runInInjectionContext(() =>
       roleGuard(['admin'])(dummyRoute, dummyState)
     );
     expect(staffRes).toBeFalse();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/kds');
   });
 
   it('updateOwnPasswordAndCompleteOnboarding actualiza auth, llama completar_primer_cambio_clave_v1 y limpia flag', async () => {

@@ -443,7 +443,7 @@ export default class LogIn {
       const rawReturn = this.route.snapshot.queryParamMap.get('returnUrl')?.trim() ?? '';
       const safeReturn = rawReturn.startsWith('/') && !rawReturn.startsWith('//') ? rawReturn : null;
 
-      let nextRoute = '/home';
+      let nextRoute = this.authService.isKitchenStaff() ? '/kds' : '/home';
       if (this.authService.isCustomer()) {
         nextRoute = safeReturn === '/mi-cuenta' || safeReturn === '/menu' ? safeReturn : '/menu';
       } else if (!this.authService.isActiveStaff()) {

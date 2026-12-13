@@ -6,6 +6,7 @@ import { AuthService, USER_ROLE_LABELS } from '@auth/data-access/auth.services';
 import { ToastService } from '@core/services/toast.service';
 import { OrdersRequestsService } from '@core/services/orders-requests.service';
 import { CashRegisterService } from '@core/services/cash-register.service';
+import { KdsService } from '@core/services/kds.service';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -26,6 +27,7 @@ export class Navbar {
   private toastService = inject(ToastService);
   public requestsService = inject(OrdersRequestsService);
   public cashRegisterService = inject(CashRegisterService);
+  private kdsService = inject(KdsService, { optional: true });
   private platformId = inject(PLATFORM_ID);
 
   user = this.authService.user;
@@ -35,6 +37,7 @@ export class Navbar {
   isAdmin = this.authService.isAdmin;
   isAdminOrManager = this.authService.isAdminOrManager;
   isPosStaff = this.authService.isPosStaff;
+  isKitchenStaff = this.authService.isKitchenStaff;
   isOnline = computed(() => this.authService.isOnline?.() ?? true);
   isOfflineSession = computed(() => this.authService.isOfflineSession?.() ?? false);
   hasOpenCashShift = this.cashRegisterService.hasOpenShift;
@@ -80,6 +83,7 @@ export class Navbar {
       this.requestsService.loadRequests('pending');
       this.requestsService.subscribeRealtime();
       void this.cashRegisterService.ensureLoaded();
+      this.kdsService?.startPosReadyNotifications();
     }
   }
 
