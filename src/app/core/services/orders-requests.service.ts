@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed, PLATFORM_ID, DestroyRef } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { OrdersRequestsApi } from '../api/orders-requests.api';
+import { CreatePublicOrderRequestRpcParams, OrdersRequestsApi } from '../api/orders-requests.api';
 import { LoggerService } from './logger.service';
 import { PaymentMethod } from '../models/order.model';
 
@@ -31,7 +31,14 @@ export interface OrderRequest {
   total: number;
   nota_general: string | null;
   tipo_servicio_id: number | null;
+  mesa_id?: number | null;
+  origen_qr?: boolean;
   numero_mesa: string | null;
+  mesas?: {
+    id: number;
+    numero: string;
+    nombre: string | null;
+  } | null;
   direccion_entrega: string | null;
   referencias?: string | null;
   motivo_rechazo: string | null;
@@ -182,6 +189,7 @@ export class OrdersRequestsService {
     referencias?: string | null;
     nota_general?: string | null;
     metodo_pago?: string | null;
+    mesa_token?: string | null;
     location?: { latitude: number; longitude: number; accuracy?: number } | null;
     items: any[];
   }): Promise<{ success: boolean; request_code?: string; request_id?: number; total?: number; error?: string; error_code?: string }> {
@@ -255,7 +263,9 @@ export class OrdersRequestsService {
       });
 
       // 3. Single atomic RPC call to create_public_order_request_v1
-      const { data: rpcRes, error: rpcError } = await this.api.createPublicOrderRequest({
+      // Importante: solo incluir p_mesa_token cuando existe QR activo para no romper firma 9-arg legacy
+      const cleanMesaToken = payload.mesa_token?.trim();
+      const rpcParams: CreatePublicOrderRequestRpcParams = {
         p_client_info: {
           nombre: payload.clientInfo?.nombre?.trim() || null,
           telefono: payload.clientInfo?.telefono?.trim() || null,
@@ -277,8 +287,11 @@ export class OrdersRequestsService {
                 : {})
             }
           : null,
-        p_items: normalizedItems
-      });
+        p_items: normalizedItems,
+        ...(cleanMesaToken ? { p_mesa_token: cleanMesaToken } : {}),
+      };
+
+      const { data: rpcRes, error: rpcError } = await this.api.createPublicOrderRequest(rpcParams);
 
       if (rpcError) {
         const friendlyMsg = this.mapPublicOrderRpcError(rpcError.code, rpcError.message);
@@ -343,6 +356,14 @@ export class OrdersRequestsService {
         return 'Uno o más productos de tu carrito se acaban de agotar o ya no están disponibles.';
       case 'MODIFIER_NOT_AVAILABLE':
         return 'Una o más opciones adicionales seleccionadas ya no están disponibles para ese producto.';
+      case 'QR_ORDERS_DISABLED':
+        return fallbackMessage || 'Los pedidos por QR en mesa están pausados temporalmente.';
+      case 'WEB_ORDERS_DISABLED':
+        return fallbackMessage || 'Los pedidos en línea están pausados temporalmente.';
+      case 'TABLE_NOT_FOUND':
+        return 'El código QR de la mesa ya venció o fue rotado. Cambia a Para llevar o Domicilio.';
+      case 'QR_RATE_LIMITED':
+        return 'Demasiadas consultas seguidas del código QR. Espera un minuto e intenta nuevamente.';
       default:
         return fallbackMessage || 'No se pudo procesar tu pedido en este momento. Intenta nuevamente.';
     }

@@ -168,10 +168,18 @@
                   <lucide-icon name="phone" class="w-3.5 h-3.5 text-zinc-500"></lucide-icon>
                   <span class="font-medium">{{ req.clientes?.telefono || 'Sin teléfono' }}</span>
                 </div>
-                <div class="flex items-center gap-2 text-[11px] text-zinc-450">
+                <div class="flex items-center gap-2 text-[11px] text-zinc-450 flex-wrap">
                   <lucide-icon name="tag" class="w-3.5 h-3.5 text-zinc-550"></lucide-icon>
                   <span class="font-semibold text-amber-500/90">{{ req.tipos_servicio?.nombre || 'General' }}</span>
-                  @if (req.numero_mesa) {
+                  @if (req.origen_qr || req.mesa_id) {
+                    <span
+                      data-testid="request-qr-mesa-badge"
+                      class="inline-flex items-center gap-1 bg-orange-500/20 border border-orange-400/40 text-orange-300 px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide"
+                    >
+                      <lucide-icon name="qr-code" class="w-3 h-3"></lucide-icon>
+                      <span>QR · Mesa {{ req.mesas?.numero || req.numero_mesa }}</span>
+                    </span>
+                  } @else if (req.numero_mesa) {
                     <span class="bg-amber-500/10 text-[#FFB300] px-1.5 py-0.2 rounded text-[10px] font-bold">
                       Mesa {{ req.numero_mesa }}
                     </span>

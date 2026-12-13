@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ServiceCode } from '../../public-checkout';
 import { OrderRequestLocation } from '@core/models/order.model';
+import { QrTableSessionContext } from '@core/services/qr-table-session.service';
 
 @Component({
   selector: 'app-checkout-data-step',
@@ -40,29 +41,61 @@ import { OrderRequestLocation } from '@core/models/order.model';
       
       <!-- SUB-SECCIÓN: COMEDOR / MESA -->
       @if (serviceCode() === 'mesa') {
-        <div class="bg-orange-50/60 border border-orange-200/80 p-3.5 rounded-2xl space-y-2 animate-in fade-in duration-200">
-          <label class="block text-xs font-bold text-gray-800">
-            Número de Mesa <span class="text-orange-600">*</span>
-          </label>
-          <div class="relative">
-            <lucide-icon name="utensils" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none"></lucide-icon>
-            <input 
-              type="text" 
-              formControlName="numero_mesa" 
-              placeholder="Ej: Mesa 4 o Barra 2" 
-              class="w-full pl-11 pr-4 py-2.5 bg-white rounded-xl border text-xs focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition outline-none"
-              [class.border-red-400]="form().get('numero_mesa')?.invalid && form().get('numero_mesa')?.touched"
-              [class.border-[#E2D7B7]]="!form().get('numero_mesa')?.invalid || !form().get('numero_mesa')?.touched"
-            />
+        @if (qrTable(); as qr) {
+          <div
+            class="bg-orange-50/90 border border-orange-300 p-3.5 rounded-2xl space-y-2.5 animate-in fade-in duration-200"
+            data-testid="checkout-qr-mesa-badge"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+                  <lucide-icon name="qr-code" class="w-4 h-4"></lucide-icon>
+                </div>
+                <div>
+                  <p class="text-xs font-black text-gray-900">
+                    Mesa {{ qr.numero }}{{ qr.zona_nombre ? ' (' + qr.zona_nombre + ')' : '' }}
+                  </p>
+                  <p class="text-[11px] text-gray-600">
+                    Mesa verificada por QR · Servicio En mesa bloqueado para tu seguridad.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              (click)="exitQrMode.emit()"
+              data-testid="checkout-exit-qr-btn"
+              class="w-full py-2 px-3 rounded-xl bg-white hover:bg-orange-100 border border-orange-300 text-[11px] font-bold text-orange-800 transition cursor-pointer"
+            >
+              Cambiar a Para llevar / Delivery
+            </button>
           </div>
-          @if (form().get('numero_mesa')?.invalid && form().get('numero_mesa')?.touched) {
-            <p class="text-[11px] text-red-600 font-medium flex items-center gap-1.5 animate-in fade-in">
-              <lucide-icon name="alert-circle" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-              <span>Por favor indica tu número de mesa.</span>
-            </p>
-          }
-          <p class="text-[11px] text-gray-500">Indícanos en qué mesa estás sentado para llevártelo directamente.</p>
-        </div>
+        } @else {
+          <div class="bg-orange-50/60 border border-orange-200/80 p-3.5 rounded-2xl space-y-2 animate-in fade-in duration-200">
+            <label class="block text-xs font-bold text-gray-800">
+              Número de Mesa <span class="text-orange-600">*</span>
+            </label>
+            <div class="relative">
+              <lucide-icon name="utensils" class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none"></lucide-icon>
+              <input 
+                type="text" 
+                formControlName="numero_mesa" 
+                placeholder="Ej: Mesa 4 o Barra 2" 
+                class="w-full pl-11 pr-4 py-2.5 bg-white rounded-xl border text-xs focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition outline-none"
+                [class.border-red-400]="form().get('numero_mesa')?.invalid && form().get('numero_mesa')?.touched"
+                [class.border-[#E2D7B7]]="!form().get('numero_mesa')?.invalid || !form().get('numero_mesa')?.touched"
+              />
+            </div>
+            @if (form().get('numero_mesa')?.invalid && form().get('numero_mesa')?.touched) {
+              <p class="text-[11px] text-red-600 font-medium flex items-center gap-1.5 animate-in fade-in">
+                <lucide-icon name="alert-circle" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                <span>Por favor indica tu número de mesa.</span>
+              </p>
+            }
+            <p class="text-[11px] text-gray-500">Indícanos en qué mesa estás sentado para llevártelo directamente.</p>
+          </div>
+        }
       }
 
       <!-- SUB-SECCIÓN: SERVICIO A DOMICILIO (GPS & DIRECCIÓN) -->
@@ -281,8 +314,10 @@ export class CheckoutDataStepComponent {
   capturedLocation = input<OrderRequestLocation | null>(null);
   manualAddressMode = input<boolean>(false);
   isCustomerSession = input<boolean>(false);
+  qrTable = input<QrTableSessionContext | null>(null);
 
   requestLocation = output<void>();
   enableManualAddress = output<void>();
   openGoogleMaps = output<void>();
+  exitQrMode = output<void>();
 }
