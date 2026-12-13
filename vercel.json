@@ -3,6 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist/Nordikos_Grill_House/browser",
   "framework": "angular",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- src/ angular.json package.json package-lock.json public/ vercel.json",
   "rewrites": [
     {
       "source": "/(.*)",
