@@ -58,6 +58,7 @@ export class Navbar {
       url.startsWith('/products') ||
       url.startsWith('/categories') ||
       url.startsWith('/manageModifiers') ||
+      url.startsWith('/inventory') ||
       url.startsWith('/sales') ||
       url.startsWith('/staff')
     );

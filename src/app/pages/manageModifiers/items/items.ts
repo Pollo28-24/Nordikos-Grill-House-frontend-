@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
@@ -9,12 +10,13 @@ import { ProductsService } from '@core/services/products.service';
 import { CategoriesService } from '@core/services/categories.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
 import { Modifier, Product, CreateModifierDto, UpdateModifierDto } from '@core/models/product.model';
+import { computeMarginMetrics, MarginMetrics } from '@core/models/inventory.model';
 import { ModifierItemCard } from './components/modifier-item-card/modifier-item-card';
 
 @Component({
   selector: 'app-manage-modifiers',
   standalone: true,
-  imports: [LucideAngularModule, ReactiveFormsModule, Navbar, RouterLink, ModifierItemCard],
+  imports: [DecimalPipe, LucideAngularModule, ReactiveFormsModule, Navbar, RouterLink, ModifierItemCard],
   templateUrl: './items.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -53,6 +55,13 @@ export class ManageModifiers implements OnInit {
   // Estado y filtros para el Modal de Asignación (Indexados & Accesibles)
   assignSearchTerm = signal<string>('');
   assignSelectedCategoryId = signal<string | number | null>(null);
+  private readonly formTick = signal(0);
+
+  readonly modifierMarginMetrics = computed<MarginMetrics>(() => {
+    this.formTick();
+    const raw = this.form.getRawValue();
+    return computeMarginMetrics(Number(raw.precio || 0), Number(raw.descuento || 0), Number(raw.costo || 0));
+  });
 
   form = this.fb.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],
@@ -67,6 +76,10 @@ export class ManageModifiers implements OnInit {
   });
 
   constructor() {
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.formTick.update((v) => v + 1));
+
     this.route.queryParams
       .pipe(takeUntilDestroyed())
       .subscribe(params => {

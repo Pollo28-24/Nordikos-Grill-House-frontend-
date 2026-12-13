@@ -150,6 +150,17 @@
                 </a>
 
                 <a
+                  routerLink="/inventory"
+                  routerLinkActive="bg-zinc-800 text-white"
+                  (click)="closeGestionMenu()"
+                  data-testid="navbar-inventory-link"
+                  class="px-3 py-2 rounded-lg text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all flex items-center gap-2.5"
+                >
+                  <lucide-icon name="package-search" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                  <span>Inventario</span>
+                </a>
+
+                <a
                   routerLink="/sales"
                   routerLinkActive="bg-zinc-800 text-white"
                   (click)="closeGestionMenu()"
@@ -373,6 +384,16 @@
           }
 
           @if (isAdminOrManager()) {
+            <a
+              routerLink="/inventory"
+              routerLinkActive="bg-zinc-800 text-white"
+              (click)="toggleMenu()"
+              class="px-4 py-3 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all flex items-center gap-3"
+            >
+              <lucide-icon name="package-search" class="w-5 h-5"></lucide-icon>
+              <span>Inventario</span>
+            </a>
+
             <a 
               routerLink="/sales" 
               routerLinkActive="bg-zinc-800 text-white"

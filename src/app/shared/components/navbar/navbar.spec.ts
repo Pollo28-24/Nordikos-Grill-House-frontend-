@@ -23,6 +23,7 @@ import {
   X,
   ChefHat,
   Printer,
+  PackageSearch,
 } from 'lucide-angular';
 import { Navbar } from './navbar';
 import { AuthService } from '@auth/data-access/auth.services';
@@ -104,6 +105,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
           X,
           ChefHat,
           Printer,
+          PackageSearch,
         }),
       ],
       providers: [
