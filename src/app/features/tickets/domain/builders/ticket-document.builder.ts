@@ -23,6 +23,8 @@ export interface TicketBuildOptions {
   footerMessage?: string;
   currency?: string;
   locale?: string;
+  stationTitle?: string;
+  roundLabel?: string;
 }
 
 export class TicketDocumentBuilder {
@@ -41,7 +43,9 @@ export class TicketDocumentBuilder {
       serviceType: order.tipoServicio,
       tableNumber: order.numeroMesa,
       timestamp: order.fechaCreacion,
-      isKitchenBadge: policy.isKitchenBadge
+      isKitchenBadge: policy.isKitchenBadge,
+      stationTitle: options?.stationTitle,
+      roundLabel: options?.roundLabel,
     };
     sections.push(header);
 

@@ -58,6 +58,11 @@ export const routes: Routes = [
     canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
   },
   {
+    path: 'print-station',
+    loadComponent: () => import('./pages/print-station/print-station').then((m) => m.PrintStationPage),
+    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
+  },
+  {
     path: 'orders/new',
     loadComponent: () => import('./pages/orders/new-order/new-order').then(m => m.NewOrder),
     canActivate: [privateGuard, roleGuard(POS_ROLES)],

@@ -29,12 +29,20 @@
               </p>
             </div>
           </div>
-          <a
-            routerLink="/kds"
-            class="px-4 py-2.5 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
-          >
-            Abrir KDS
-          </a>
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              routerLink="/kds"
+              class="px-4 py-2.5 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
+            >
+              Abrir KDS
+            </a>
+            <a
+              routerLink="/print-station"
+              class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs uppercase tracking-wider border border-zinc-700"
+            >
+              Estación Impresora
+            </a>
+          </div>
         </div>
       }
 
@@ -98,6 +106,13 @@
             >
               <lucide-icon name="calculator" class="w-4 h-4 text-emerald-400"></lucide-icon>
               <span>Caja y Arqueo Ciego</span>
+            </a>
+            <a
+              routerLink="/print-station"
+              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
+            >
+              <lucide-icon name="printer" class="w-4 h-4 text-amber-400"></lucide-icon>
+              <span>Estación Impresora</span>
             </a>
           </div>
         </div>

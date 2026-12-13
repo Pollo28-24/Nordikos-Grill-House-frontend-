@@ -23,8 +23,15 @@ export class TicketLayoutCompiler {
             nodes.push({
               id: nextId(),
               type: 'badge',
-              text: '*** COCINA ***'
+              text: section.stationTitle || '*** COCINA ***'
             });
+            if (section.roundLabel) {
+              nodes.push({
+                id: nextId(),
+                type: 'badge',
+                text: section.roundLabel
+              });
+            }
           }
 
           if (section.serviceType) {

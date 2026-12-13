@@ -7,6 +7,7 @@ import {
   inject,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { Navbar } from '@shared/components/navbar/navbar';
 import { KdsService } from '@core/services/kds.service';
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'app-kds-board',
   standalone: true,
-  imports: [CommonModule, DatePipe, LucideAngularModule, Navbar],
+  imports: [CommonModule, DatePipe, RouterLink, LucideAngularModule, Navbar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-navbar />
@@ -77,6 +78,15 @@ import {
             >
               {{ includeServed() ? 'Ocultar servidos' : 'Ver servidos (2h)' }}
             </button>
+
+            <a
+              routerLink="/print-station"
+              data-testid="kds-print-station-link"
+              class="h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition"
+            >
+              <lucide-icon name="printer" class="w-4 h-4 text-amber-400" />
+              <span>Impresora</span>
+            </a>
 
             <button
               type="button"
@@ -134,6 +144,15 @@ import {
               <lucide-icon name="alert-circle" class="w-5 h-5 text-red-400 shrink-0" />
               <span>{{ error() }}</span>
             </div>
+            <a
+              routerLink="/print-station"
+              data-testid="kds-print-station-link"
+              class="h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition"
+            >
+              <lucide-icon name="printer" class="w-4 h-4 text-amber-400" />
+              <span>Impresora</span>
+            </a>
+
             <button
               type="button"
               (click)="refresh()"

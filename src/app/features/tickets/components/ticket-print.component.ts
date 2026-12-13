@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { TicketService } from '../services/ticket.service';
 import { BluetoothDeviceService } from '../services/bluetooth-device.service';
+import { TicketQueueService } from '../services/ticket-queue.service';
 import { TicketData } from '../models/ticket.model';
 import { calculateItemPriceBreakdown } from '../domain/utils/item-price-breakdown.utils';
 import { ToastService } from '@core/services/toast.service';
@@ -19,6 +20,7 @@ import { Capacitor } from '@capacitor/core';
 export class TicketPrintComponent {
   private ticketService = inject(TicketService);
   private bluetoothService = inject(BluetoothDeviceService);
+  private ticketQueueService = inject(TicketQueueService, { optional: true });
   private toastService = inject(ToastService);
   private platformId = inject(PLATFORM_ID);
 
@@ -82,18 +84,37 @@ export class TicketPrintComponent {
     }
   }
 
-  print() {
+  async print() {
     const data = this.ticketData();
     if (data) {
       const el = document.querySelector('.ticket') as HTMLElement;
-      this.ticketService.printTicket(data, this.ticketType(), el);
+      await this.ticketService.printTicket(data, this.ticketType(), el);
+      const orderId = data.order?.id;
+      if (orderId) {
+        const transport =
+          this.isNative && this.ticketService.getPreferredPrinter() === 'rawbt'
+            ? 'rawbt'
+            : this.isNative && this.isBluetoothConnected()
+              ? 'bluetooth'
+              : 'web';
+        const outcome = transport === 'rawbt' ? 'enviado' : 'impreso';
+        void this.ticketQueueService?.confirmManualPrintForOrder(orderId, this.ticketType(), transport, outcome);
+      }
     }
   }
 
-  printRawBt() {
+  async printRawBt() {
     const data = this.ticketData();
     if (data) {
-      this.ticketService.printTicketRawBt(data, this.ticketType());
+      await this.ticketService.printTicketRawBt(data, this.ticketType());
+      if (data.order?.id) {
+        void this.ticketQueueService?.confirmManualPrintForOrder(
+          data.order.id,
+          this.ticketType(),
+          'rawbt',
+          'enviado'
+        );
+      }
     }
   }
 

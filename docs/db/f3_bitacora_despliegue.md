@@ -222,3 +222,18 @@
 > 1. **Archivar en bloque a `'archivado_historico'`** todos los `public.tickets` con `estado_impresion = 'pendiente'` acumulados hasta el corte previo a encender la estación de impresión (con motivo/corte auditado), **o bien** marcarlos explícitamente como ignorados (`'archivado_historico'`) desde una acción administrativa inicial en la UI/RPC antes del primer ciclo de `reclamar_tickets_impresion_v1`.
 > 2. Confirmar que el contador de `estado_impresion IN ('pendiente', 'reclamado')` previo al encendido quede en **`0`**, evitando así que la impresora térmica descargue decenas o cientos de comandas atrasadas en ráfaga.
 
+
+---
+
+## 7. Cierre de Frontend Fase 3 (UI-1a .. UI-5)
+
+Todos los entregables de Frontend correspondientes a Fase 3 quedaron implementados, verificados con suite Karma (`ngc --noEmit`, `tsc --noEmit`, `ChromeHeadless`) y desplegados por PR con Preview Vercel en verde:
+
+| Entregable | Alcance implementado | Estado / Evidencia |
+|---|---|---|
+| **UI-1a** | `/tables`, CRUD zonas y mesas, selector de mesa en POS (`cart`/`order-detail`), caché offline POS y ajustes responsive en Navbar/OrderCard | Mergeado en `main` (`96dd1ef`) |
+| **UI-1b** | QRs descargables en PNG y PDF (`qrcode` + `jspdf`), rotación de token (`rotar_token_qr_mesa_v1`) y switch global QR operativo (`actualizar_configuracion_operativa_v1`) | Mergeado en `main` (PR #24, `f584665`) — Karma `193/193 SUCCESS` |
+| **UI-2** | Menú público `/menu?mesa=<token>` vía `sessionStorage`, envío QR bloqueado en `PublicCheckout` (`create_public_order_request_v1` 10 args) y badge `QR · Mesa X` en `/orders/requests` | Mergeado en `main` (PR #25, `83a4d96`) — Karma `197/197 SUCCESS` |
+| **UI-3** | Visibilidad dual (`visible_pos` vs `visible_menu_web`) y estaciones de cocina (`parrilla`/`cocina`/`barra` + SLA) en catálogo, POS y `/menu` | Mergeado en `main` (PR #26, `bb30026`) — Karma `201/201 SUCCESS` |
+| **UI-4** | Pantalla `/kds` con Realtime en `kds_senales`, `obtener_cola_kds_v1`, SLA, audio WebAudio, aviso de orden lista al POS y ruteo/guards completos para rol `cocinero` | Mergeado en `main` (PR #27, `5cf5818`) — Karma `206/206 SUCCESS` |
+| **UI-5** | `TicketQueueService` + `/print-station` (`reclamar_tickets_impresion_v1`, `confirmar_ticket_impreso_v1` con `p_ticket_ids[]` y semántica `enviado`/`impreso`, `reportar_error_impresion_v1`, `reencolar_ticket_impresion_v1`), cabeceras de estación/ronda, bloqueo de `auto_imprimir` mientras existan pendientes históricos (§6.3) y confirmación al imprimir manualmente | Rama `feat/f3-ui-5-estacion-impresora` (cierre de Bloque A) |

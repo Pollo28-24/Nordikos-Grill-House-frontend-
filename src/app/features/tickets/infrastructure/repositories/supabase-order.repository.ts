@@ -12,7 +12,7 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
   private supabase = inject(SupabaseService).client;
   private logger = inject(LoggerService);
 
-  async findById(orderId: number): Promise<PrintableOrder | null> {
+  async findById(orderId: number, options?: { itemIds?: number[] }): Promise<PrintableOrder | null> {
     try {
       const [orderResult, itemsResult, pagosResult] = await Promise.all([
         this.supabase
@@ -80,9 +80,14 @@ export class SupabaseOrderRepository implements PrintableOrderRepository {
         throw itemsResult.error;
       }
 
+      const rawItems = itemsResult.data || [];
+      const filteredItems = options?.itemIds?.length
+        ? rawItems.filter((item: any) => options.itemIds!.includes(Number(item.id)))
+        : rawItems;
+
       return SupabaseOrderAssembler.toPrintableOrder(
         orderResult.data,
-        itemsResult.data || [],
+        filteredItems,
         pagosResult.error ? [] : (pagosResult.data || [])
       );
     } catch (error) {
