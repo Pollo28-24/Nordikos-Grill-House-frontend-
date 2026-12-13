@@ -187,7 +187,14 @@ export class OrdersApi {
     if (orderError || !order) return { order: null, orderError, items: null, itemsError: null };
 
     const { data: items, error: itemsError } = await this.supabase.from('order_items')
-      .select(`*, modificadores:order_item_modificadores(*)`)
+      .select(`
+        id, order_id, producto_id, variante_id, estacion_cocina_id, ronda, batch_request_id,
+        estado_cocina, nombre_producto, cantidad, precio_unitario, total, nota, estado,
+        iniciado_en, listo_en, servido_en, cancelado_en, cancelado_por, motivo_cancelacion,
+        modificadores:order_item_modificadores(
+          id, order_item_id, modificador_id, nombre_modificador, cantidad, precio_unitario
+        )
+      `)
       .eq('order_id', id);
 
     return { order, orderError, items, itemsError };

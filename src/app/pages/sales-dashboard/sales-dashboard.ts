@@ -5,7 +5,9 @@ import { LucideAngularModule } from 'lucide-angular';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersService } from '@core/services/orders.service';
 import { CashRegisterService } from '@core/services/cash-register.service';
+import { InventoryApi } from '@core/api/inventory.api';
 import type { VentasResumenResponse } from '@core/models/cash-register.model';
+import type { MarginsReportResponse } from '@core/models/inventory.model';
 import { SalesKpis } from './components/sales-kpis/sales-kpis';
 import { SalesBreakdown } from './components/sales-breakdown/sales-breakdown';
 import { SalesTransactions } from './components/sales-transactions/sales-transactions';
@@ -65,10 +67,12 @@ function addDaysYmd(ymd: string, deltaDays: number): string {
 export class SalesDashboard {
   private ordersService = inject(OrdersService);
   private cashRegisterService = inject(CashRegisterService, { optional: true });
+  private inventoryApi = inject(InventoryApi, { optional: true });
   private platformId = inject(PLATFORM_ID);
   private router = inject(Router);
   private location = inject(Location);
   readonly serverSummary = signal<VentasResumenResponse | null>(null);
+  readonly marginReport = signal<MarginsReportResponse | null>(null);
   
   // State (default 'today' evita pedir todo el historial y truncar en .limit)
   selectedDateRange = signal<'today' | 'week' | 'month' | 'custom' | 'all'>('today');
@@ -259,10 +263,13 @@ export class SalesDashboard {
     if (range === 'all') {
       this.ordersService.loadOrders();
       void this.fetchServerSummary(null, null);
+      void this.fetchMarginReport(null, null);
       return;
     }
 
     const todayYmd = getMexicoCityDateYmd();
+    let startYmd: string | null = todayYmd;
+    let endYmd: string | null = todayYmd;
     let startStr = mexicoCityDayToUtcIso(todayYmd, false);
     let endStr = mexicoCityDayToUtcIso(todayYmd, true);
 
@@ -271,6 +278,8 @@ export class SalesDashboard {
       const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
       const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
       const mondayYmd = addDaysYmd(todayYmd, diffToMonday);
+      startYmd = mondayYmd;
+      endYmd = todayYmd;
       startStr = mexicoCityDayToUtcIso(mondayYmd, false);
       endStr = mexicoCityDayToUtcIso(todayYmd, true);
     } else if (range === 'month') {
@@ -278,11 +287,15 @@ export class SalesDashboard {
       const firstOfMonth = `${y}-${String(m).padStart(2, '0')}-01`;
       const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
       const lastOfMonth = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      startYmd = firstOfMonth;
+      endYmd = lastOfMonth;
       startStr = mexicoCityDayToUtcIso(firstOfMonth, false);
       endStr = mexicoCityDayToUtcIso(lastOfMonth, true);
     } else if (range === 'custom') {
       const customStart = this.customStartDate();
       const customEnd = this.customEndDate();
+      startYmd = customStart || null;
+      endYmd = customEnd || null;
       if (customStart) {
         startStr = mexicoCityDayToUtcIso(customStart, false);
       }
@@ -293,6 +306,7 @@ export class SalesDashboard {
 
     this.ordersService.loadOrders({ start: startStr, end: endStr });
     void this.fetchServerSummary(startStr, endStr);
+    void this.fetchMarginReport(startYmd, endYmd);
   }
 
   private async fetchServerSummary(fechaInicio: string | null, fechaFin: string | null) {
@@ -300,6 +314,20 @@ export class SalesDashboard {
     const res = await this.cashRegisterService.getSalesSummary({ fechaInicio, fechaFin });
     if (!res.error && res.data) {
       this.serverSummary.set(res.data);
+    }
+  }
+
+  private async fetchMarginReport(fechaInicio: string | null, fechaFin: string | null) {
+    if (!isPlatformBrowser(this.platformId) || !this.inventoryApi) return;
+    try {
+      const res = await this.inventoryApi.getProductMargins(fechaInicio, fechaFin);
+      if (!res.error && res.data?.resumen) {
+        this.marginReport.set(res.data);
+      } else {
+        this.marginReport.set(null);
+      }
+    } catch {
+      this.marginReport.set(null);
     }
   }
 }

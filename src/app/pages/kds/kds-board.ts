@@ -80,6 +80,15 @@ import {
             </button>
 
             <a
+              routerLink="/inventory"
+              data-testid="kds-waste-link"
+              class="h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition"
+            >
+              <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-400" />
+              <span>Merma</span>
+            </a>
+
+            <a
               routerLink="/print-station"
               data-testid="kds-print-station-link"
               class="h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition"
@@ -144,6 +153,15 @@ import {
               <lucide-icon name="alert-circle" class="w-5 h-5 text-red-400 shrink-0" />
               <span>{{ error() }}</span>
             </div>
+            <a
+              routerLink="/inventory"
+              data-testid="kds-waste-link"
+              class="h-10 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 transition"
+            >
+              <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-400" />
+              <span>Merma</span>
+            </a>
+
             <a
               routerLink="/print-station"
               data-testid="kds-print-station-link"

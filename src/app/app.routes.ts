@@ -111,6 +111,11 @@ export const routes: Routes = [
     canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
+    path: 'inventory',
+    loadComponent: () => import('./pages/inventory/inventory').then((m) => m.InventoryPage),
+    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
+  },
+  {
     path: 'staff',
     loadComponent: () => import('./pages/manage-staff/manage-staff').then((m) => m.ManageStaffPage),
     canActivate: [privateGuard, roleGuard(['admin'])],

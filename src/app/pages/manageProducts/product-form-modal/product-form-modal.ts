@@ -1,8 +1,10 @@
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, Validators, FormArray } from '@angular/forms';
 import { Component, ChangeDetectionStrategy, inject, signal, effect, computed } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideAngularModule } from "lucide-angular";
 import { Product, ProductVariant, CreateProductDto, UpdateProductDto, ProductVariantCreateDto } from '@core/models/product.model';
+import { computeMarginMetrics, MarginMetrics } from '@core/models/inventory.model';
 import { ProductsService } from '@core/services/products.service';
 import { CategoriesService } from '@core/services/categories.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
@@ -66,6 +68,13 @@ export class ProductFormModal {
   productForm: FormGroup;
 
   isEditMode = signal<boolean>(false);
+  private readonly formTick = signal(0);
+
+  readonly simpleMarginMetrics = computed<MarginMetrics>(() => {
+    this.formTick();
+    const raw = this.productForm.getRawValue();
+    return computeMarginMetrics(raw.precio, raw.descuento, raw.costo);
+  });
 
   constructor() {
     this.productForm = this.fb.group({
@@ -85,6 +94,10 @@ export class ProductFormModal {
       tiempo_preparacion_min: [null as number | null, [Validators.min(1), Validators.max(240)]],
       variants: this.fb.array([]),
     });
+
+    this.productForm.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.formTick.update((v) => v + 1));
 
     effect(() => {
       const id = this.productId();
@@ -511,6 +524,12 @@ export class ProductFormModal {
     } finally {
       this.isSaving.set(false); 
     }
+  }
+
+  getVariantMarginMetrics(variantControl: AbstractControl): MarginMetrics {
+    this.formTick();
+    const val = variantControl.value || {};
+    return computeMarginMetrics(val.precio, val.descuento, val.costo);
   }
 
   isInvalidAndTouched(control: AbstractControl | null): boolean {

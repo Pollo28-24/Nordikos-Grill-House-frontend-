@@ -404,6 +404,24 @@
                 class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
                 placeholder="0.00" />
             </div>
+            @if (simpleMarginMetrics(); as sm) {
+              <div
+                data-testid="simple-margin-badge"
+                class="mt-1.5 flex items-center justify-between text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+                [class]="sm.status === 'healthy'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : sm.status === 'warn'
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    : sm.status === 'low'
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-400'"
+              >
+                <span>Utilidad: MX$ {{ sm.utilidad | number:'1.2-2' }}</span>
+                <span>
+                  Margen: {{ sm.margenPct !== null ? (sm.margenPct | number:'1.1-1') + '%' : 'N/A' }}
+                </span>
+              </div>
+            }
           </div>
 
           <!-- Embalaje (Fila 2, Col 2) -->
@@ -559,6 +577,24 @@
                         class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
                         placeholder="0.00" />
                     </div>
+                    @if (getVariantMarginMetrics(variantGroup); as vm) {
+                      <div
+                        data-testid="variant-margin-badge"
+                        class="mt-1.5 flex items-center justify-between text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+                        [class]="vm.status === 'healthy'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : vm.status === 'warn'
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                            : vm.status === 'low'
+                              ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                              : 'bg-white/[0.03] border-white/10 text-zinc-400'"
+                      >
+                        <span>Utilidad: MX$ {{ vm.utilidad | number:'1.2-2' }}</span>
+                        <span>
+                          Margen: {{ vm.margenPct !== null ? (vm.margenPct | number:'1.1-1') + '%' : 'N/A' }}
+                        </span>
+                      </div>
+                    }
                   </div>
 
                   <!-- Embalaje -->

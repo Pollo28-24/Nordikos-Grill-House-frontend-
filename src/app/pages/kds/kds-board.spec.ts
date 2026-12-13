@@ -13,6 +13,7 @@ import {
   Clock,
   Undo2,
   Printer,
+  AlertTriangle,
 } from 'lucide-angular';
 import { KdsBoardPage } from './kds-board';
 import { KdsService } from '@core/services/kds.service';
@@ -127,6 +128,7 @@ describe('Entregable A4 (UI-4): KdsBoardPage (/kds)', () => {
           Clock,
           Undo2,
           Printer,
+          AlertTriangle,
         }),
       ],
       providers: [
