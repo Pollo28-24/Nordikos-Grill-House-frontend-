@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { customerGuard, privateGuard, roleGuard, rootRedirectFn } from './shared/guards/auth-guard';
-import { MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
+import { ACTIVE_STAFF_ROLES, MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
 
 export const routes: Routes = [
   {
@@ -51,6 +51,11 @@ export const routes: Routes = [
     path: 'tables',
     loadComponent: () => import('./pages/tables/tables').then((m) => m.TablesPage),
     canActivate: [privateGuard, roleGuard(POS_ROLES)],
+  },
+  {
+    path: 'kds',
+    loadComponent: () => import('./pages/kds/kds-board').then((m) => m.KdsBoardPage),
+    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
   },
   {
     path: 'orders/new',
