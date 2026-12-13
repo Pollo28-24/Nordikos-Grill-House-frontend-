@@ -33,6 +33,8 @@ export interface HeaderSection extends BaseTicketSection {
   readonly tableNumber?: string;
   readonly timestamp: string;
   readonly isKitchenBadge?: boolean;
+  readonly stationTitle?: string;
+  readonly roundLabel?: string;
 }
 
 export interface CustomerSection extends BaseTicketSection {

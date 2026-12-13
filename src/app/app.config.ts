@@ -136,6 +136,9 @@ import {
   Volume2,
   VolumeX,
   Undo2,
+  Play,
+  Square,
+  Archive,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -279,6 +282,9 @@ providers: [
         Volume2,
         VolumeX,
         Undo2,
+        Play,
+        Square,
+        Archive,
       }),
     ),
   ],

@@ -1,5 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import {
   LucideAngularModule,
   ChefHat,
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Undo2,
+  Printer,
 } from 'lucide-angular';
 import { KdsBoardPage } from './kds-board';
 import { KdsService } from '@core/services/kds.service';
@@ -124,10 +126,12 @@ describe('Entregable A4 (UI-4): KdsBoardPage (/kds)', () => {
           CheckCircle2,
           Clock,
           Undo2,
+          Printer,
         }),
       ],
       providers: [
         provideZonelessChangeDetection(),
+        provideRouter([]),
         { provide: KdsService, useValue: kdsServiceMock },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['show']) },
         { provide: AuthService, useValue: { hasRole: hasRoleSpy } },

@@ -89,7 +89,10 @@ export class HtmlTicketRenderer implements TicketRenderer<RenderOutput<string>> 
     out += `<div class="divider"></div>`;
 
     if (header.isKitchenBadge) {
-      out += `<p class="ticket-label">*** COCINA ***</p>`;
+      out += `<p class="ticket-label">${this.escapeHtml(header.stationTitle || '*** COCINA ***')}</p>`;
+      if (header.roundLabel) {
+        out += `<p class="ticket-label">${this.escapeHtml(header.roundLabel)}</p>`;
+      }
     }
     out += `</div>`;
 
@@ -189,6 +192,15 @@ export class HtmlTicketRenderer implements TicketRenderer<RenderOutput<string>> 
     out += `<div class="barcode">||| |||| ||||| |||| |||</div>`;
     out += `</div>`;
     return out;
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   private formatDate(isoDate: string): string {

@@ -20,7 +20,7 @@ import { PdfShareAdapter } from '../infrastructure/printers/pdf-share.adapter';
 import { BluetoothDeviceService } from './bluetooth-device.service';
 import { RawBtPrinterAdapter } from '../infrastructure/printers/rawbt-printer.adapter';
 import { Capacitor } from '@capacitor/core';
-import { PrintDestination } from '../domain/models/render-context.model';
+import { PrintDestination, PrintProfile } from '../domain/models/render-context.model';
 
 @Injectable({
   providedIn: 'root'
@@ -265,5 +265,88 @@ export class TicketService {
       this.logger.error('Error generating/sharing PDF ticket via pipeline', err, 'TicketService');
       throw err;
     }
+  }
+
+  async printPrintableOrder(
+    order: PrintableOrder,
+    options: {
+      type: 'account' | 'kitchen';
+      transport: 'bluetooth' | 'rawbt' | 'web' | 'desktop';
+      paperWidthMm?: 58 | 80;
+      copies?: number;
+      stationTitle?: string;
+      roundLabel?: string;
+    }
+  ): Promise<{ outcome: 'impreso' | 'enviado'; transportUsed: 'bluetooth' | 'rawbt' | 'web' | 'desktop' }> {
+    if (!isPlatformBrowser(this.platformId)) {
+      throw new Error('Impresión no disponible fuera del navegador.');
+    }
+
+    const policy = options.type === 'kitchen' ? KitchenOrderPolicy : CustomerAccountPolicy;
+    const profile: PrintProfile = options.paperWidthMm === 80 ? 'pos80' : 'pos58';
+    const widthCharacters = options.paperWidthMm === 80 ? 48 : 32;
+    const copies = Math.max(1, Math.min(5, Math.trunc(options.copies ?? 1)));
+
+    const document = TicketDocumentBuilder.build(order, {
+      policy,
+      stationTitle: options.stationTitle,
+      roundLabel: options.roundLabel,
+    });
+
+    if (options.transport === 'bluetooth') {
+      let isConnected = await this.bluetoothDeviceService.checkBluetoothConnection();
+      if (!isConnected) {
+        const savedMac = this.selectedDeviceAddress();
+        if (savedMac) {
+          this.bluetoothDeviceService.connectionState.set('connecting');
+          try {
+            await this.bluetoothDeviceService.connectBluetooth(savedMac);
+            this.bluetoothDeviceService.isBluetoothConnected.set(true);
+            this.bluetoothDeviceService.connectionState.set('connected');
+            isConnected = true;
+          } catch (err) {
+            this.bluetoothDeviceService.isBluetoothConnected.set(false);
+            this.bluetoothDeviceService.connectionState.set('error');
+            this.bluetoothDeviceService.errorMessage.set('No se pudo conectar a la impresora térmica guardada.');
+            throw err;
+          }
+        }
+      }
+      if (!isConnected) {
+        throw new Error('Impresora Bluetooth no conectada.');
+      }
+
+      const output = this.escPosRenderer.render(document, {
+        profile,
+        destination: 'bluetooth',
+        widthCharacters,
+      });
+      for (let i = 0; i < copies; i++) {
+        await this.bluetoothDeviceService.writeBluetooth(output.payload);
+      }
+      return { outcome: 'impreso', transportUsed: 'bluetooth' };
+    }
+
+    if (options.transport === 'rawbt') {
+      const output = this.escPosRenderer.render(document, {
+        profile,
+        destination: 'bluetooth',
+        widthCharacters,
+      });
+      for (let i = 0; i < copies; i++) {
+        await this.rawBtPrinter.print(output);
+      }
+      return { outcome: 'enviado', transportUsed: 'rawbt' };
+    }
+
+    const htmlOutput = this.htmlRenderer.render(document, {
+      profile,
+      destination: 'web',
+      widthCharacters,
+    });
+    for (let i = 0; i < copies; i++) {
+      await this.webPrinter.print(htmlOutput);
+    }
+    return { outcome: 'impreso', transportUsed: options.transport };
   }
 }
