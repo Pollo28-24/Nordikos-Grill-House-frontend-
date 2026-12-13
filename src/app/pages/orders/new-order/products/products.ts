@@ -101,13 +101,15 @@ export class NewOrderProducts {
     });
   }
 
-  // PRE-NORMALIZED PRODUCTS
+  // PRE-NORMALIZED PRODUCTS (filtrados por visibilidad POS interna)
   normalizedProducts = computed(() => {
-    return this.products().map((p: any) => ({
-      ...p,
-      _normalizedName: this.normalize(p.nombre),
-      _normalizedDesc: this.normalize(p.descripcion)
-    }));
+    return this.products()
+      .filter((p: any) => p.visible_pos !== false)
+      .map((p: any) => ({
+        ...p,
+        _normalizedName: this.normalize(p.nombre),
+        _normalizedDesc: this.normalize(p.descripcion)
+      }));
   });
 
   // GROUPS COMPAT (Búsqueda ultra-eficiente e inteligente)

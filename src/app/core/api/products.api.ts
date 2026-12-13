@@ -3,7 +3,8 @@ import { SupabaseService } from '@shared/data-access/supabase.service';
 import type { Json } from '@core/models/database.types';
 
 export const PUBLIC_PRODUCT_COLS =
-  'id, categoria_id, nombre, descripcion, precio, price_type, descuento, embalaje, disponible, visible, orden, created_at, updated_at';
+  'id, categoria_id, nombre, descripcion, precio, price_type, descuento, embalaje, disponible, visible, visible_menu_web, tiempo_preparacion_min, orden, created_at, updated_at';
+export const STAFF_PRODUCT_COLS = `${PUBLIC_PRODUCT_COLS}, visible_pos, estacion_cocina_id`;
 export const PUBLIC_VARIANT_COLS =
   'id, producto_id, nombre, precio, descuento, embalaje, disponible, created_at, updated_at';
 export const PUBLIC_MODIFIER_COLS =
@@ -54,13 +55,29 @@ export class ProductsApi {
       .order('nombre', { ascending: true });
   }
 
+  async getAllForStaff() {
+    return this.supabase
+      .from('productos')
+      .select(`
+        ${STAFF_PRODUCT_COLS},
+        producto_variantes(${PUBLIC_VARIANT_COLS}),
+        producto_fotos(*),
+        producto_modificadores(
+          modificador_id,
+          modificadores(${PUBLIC_MODIFIER_COLS}, modificador_categorias(*))
+        )
+      `)
+      .order('orden', { ascending: true })
+      .order('nombre', { ascending: true });
+  }
+
   async getAdminCatalogCosts() {
     return this.supabase.rpc('admin_obtener_costos_catalogo_v1');
   }
 
   async getAllAdmin() {
     const [catalogRes, costsRes] = await Promise.all([
-      this.getAll(),
+      this.getAllForStaff(),
       this.getAdminCatalogCosts(),
     ]);
     if (catalogRes.error) return catalogRes;
@@ -79,9 +96,17 @@ export class ProductsApi {
       .single();
   }
 
+  async getByIdForStaff(id: string | number) {
+    return this.supabase
+      .from('productos')
+      .select(`${STAFF_PRODUCT_COLS}, producto_variantes(${PUBLIC_VARIANT_COLS}), producto_fotos(*)`)
+      .eq('id', this.parsedId(id))
+      .single();
+  }
+
   async getByIdAdmin(id: string | number) {
     const [productRes, costsRes] = await Promise.all([
-      this.getById(id),
+      this.getByIdForStaff(id),
       this.getAdminCatalogCosts(),
     ]);
     if (productRes.error || !productRes.data) return productRes;

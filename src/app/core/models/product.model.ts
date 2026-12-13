@@ -107,6 +107,10 @@ export interface Product {
   embalaje?: string | null; // character varying en BD
   disponible?: boolean;
   visible?: boolean;
+  visible_pos?: boolean;
+  visible_menu_web?: boolean;
+  estacion_cocina_id?: number | null;
+  tiempo_preparacion_min?: number | null;
   orden?: number;
   // Campo calculador - primera foto del producto
   imagen_url?: string; 

@@ -103,8 +103,8 @@ export class PublicMenu implements OnInit {
       });
     }
 
-    // Only show visible products
-    return items.filter(p => p.visible !== false);
+    // Only show products enabled for public web menu
+    return items.filter(p => (p.visible_menu_web ?? p.visible) !== false);
   });
 
   ngOnInit() {
