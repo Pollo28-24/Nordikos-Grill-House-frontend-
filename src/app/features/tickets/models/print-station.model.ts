@@ -72,11 +72,12 @@ export interface QueuedTicketRow {
   readonly ronda: number;
   readonly estado_impresion: TicketPrintStatus;
   readonly intentos_impresion: number;
-  readonly transporte?: PrintTransport | null;
+  readonly transporte_usado?: PrintTransport | null;
   readonly ultimo_error?: string | null;
-  readonly reclamado_at?: string | null;
-  readonly impresora_id?: string | null;
+  readonly reclamado_en?: string | null;
+  readonly reclamado_por?: string | null;
+  readonly enviado_en?: string | null;
   readonly payload_resumen?: TicketPayloadResumen | null;
   readonly created_at: string;
-  readonly impreso_at?: string | null;
+  readonly impreso_en?: string | null;
 }

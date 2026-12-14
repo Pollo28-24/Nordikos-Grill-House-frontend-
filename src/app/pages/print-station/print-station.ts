@@ -458,8 +458,8 @@ import {
 
                         <p class="text-[11px] text-zinc-400">
                           Ticket #{{ ticket.id }} · Intentos: {{ ticket.intentos_impresion }} · {{ ticket.created_at | date:'short' }}
-                          @if (ticket.transporte) {
-                            · Vía {{ ticket.transporte }}
+                          @if (ticket.transporte_usado) {
+                            · Vía {{ ticket.transporte_usado }}
                           }
                         </p>
 
@@ -697,7 +697,7 @@ export class PrintStationPage implements OnInit {
   }
 
   async confirmManually(ticket: QueuedTicketRow): Promise<void> {
-    const transporte = ticket.transporte ?? this.selectedProfile()?.transporte ?? 'web';
+    const transporte = ticket.transporte_usado ?? this.selectedProfile()?.transporte ?? 'web';
     const res = await this.queueService.confirmTicketManually(ticket.id, transporte);
     if (!res.success) {
       this.toastService.show(res.error || 'No se pudo confirmar.', 'error');

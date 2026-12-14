@@ -2,7 +2,7 @@ import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/co
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '@auth/data-access/auth.services';
-import { CategoriesApi } from '@core/api/categories.api';
+import { CATEGORY_COLS, CategoriesApi } from '@core/api/categories.api';
 import { CategoriesService } from './categories.service';
 import { LoggerService } from './logger.service';
 import { ProductsService } from './products.service';
@@ -29,7 +29,7 @@ describe('CategoriesApi & CategoriesService (F0-M3b & 2C-1 safety)', () => {
     await api.getAll();
 
     expect(fromSpy).toHaveBeenCalledWith('categorias');
-    expect(selectSpy).toHaveBeenCalledWith('*');
+    expect(selectSpy).toHaveBeenCalledWith(CATEGORY_COLS);
     const selectedArg = selectSpy.calls.mostRecent().args[0] as string;
     expect(selectedArg).not.toContain('productos(');
   });
@@ -52,7 +52,7 @@ describe('CategoriesApi & CategoriesService (F0-M3b & 2C-1 safety)', () => {
     await api.getAllAdmin();
 
     expect(fromSpy).toHaveBeenCalledWith('categorias');
-    expect(selectSpy).toHaveBeenCalledWith('*, productos(id)');
+    expect(selectSpy).toHaveBeenCalledWith(`${CATEGORY_COLS}, productos(id)`);
   });
 
   it('CategoriesService usa getAll() para anon y cliente autenticado, y recarga con getAllAdmin() para staff activo', async () => {

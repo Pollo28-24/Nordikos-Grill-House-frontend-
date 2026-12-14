@@ -70,6 +70,7 @@ export class OrdersRequestsService {
   private readonly api = inject(OrdersRequestsApi);
   private readonly logger = inject(LoggerService);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly requests = signal<OrderRequest[]>([]);
   readonly loading = signal(false);
@@ -85,6 +86,12 @@ export class OrdersRequestsService {
   readonly pendingCount = computed(() => this.pendingRequests().length);
 
   private channel: any = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.unsubscribeRealtime();
+    });
+  }
 
   // Realtime subscription setup
   subscribeRealtime() {

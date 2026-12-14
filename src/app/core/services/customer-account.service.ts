@@ -211,6 +211,7 @@ export class CustomerAccountService {
   });
 
   private realtimeChannel: RealtimeChannel | null = null;
+  private realtimeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private activeCustomerId: number | null = null;
 
   constructor() {
@@ -719,7 +720,7 @@ export class CustomerAccountService {
           filter: `cliente_id=eq.${clienteId}`,
         },
         () => {
-          void this.refreshHistory();
+          this.scheduleRealtimeRefresh();
         }
       )
       .on(
@@ -731,13 +732,27 @@ export class CustomerAccountService {
           filter: `cliente_id=eq.${clienteId}`,
         },
         () => {
-          void this.refreshHistory();
+          this.scheduleRealtimeRefresh();
         }
       )
       .subscribe();
   }
 
+  private scheduleRealtimeRefresh(): void {
+    if (this.realtimeDebounceTimer !== null) {
+      clearTimeout(this.realtimeDebounceTimer);
+    }
+    this.realtimeDebounceTimer = setTimeout(() => {
+      this.realtimeDebounceTimer = null;
+      void this.refreshHistory();
+    }, 300);
+  }
+
   private unsubscribeRealtime(): void {
+    if (this.realtimeDebounceTimer !== null) {
+      clearTimeout(this.realtimeDebounceTimer);
+      this.realtimeDebounceTimer = null;
+    }
     if (this.realtimeChannel) {
       void this.supabase.removeChannel(this.realtimeChannel);
       this.realtimeChannel = null;

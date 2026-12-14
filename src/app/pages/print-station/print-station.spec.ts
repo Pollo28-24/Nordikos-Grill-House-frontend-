@@ -67,7 +67,7 @@ describe('Entregable A5 (UI-5): PrintStationPage (/print-station)', () => {
         ronda: 1,
         estado_impresion: 'error',
         intentos_impresion: 2,
-        transporte: 'bluetooth',
+        transporte_usado: 'bluetooth',
         ultimo_error: 'Sin papel',
         created_at: '2026-12-13T12:00:00Z',
         payload_resumen: { numero_orden: 42 },
