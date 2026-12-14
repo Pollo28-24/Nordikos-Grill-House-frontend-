@@ -3,7 +3,8 @@
 - **Proyecto Supabase:** `Nordikos_Grill_House` (`dbltmjhhukhjrhyvurlo`, `us-east-2`)
 - **Rama base de cierre Fase 5:** `main`
 - **Entregable C1 (BD + Edge Functions):** PR `#31` mergeado en `ccbc98a`
-- **Entregable C2 (Frontend + Documentación):** rama `feat/f5-ui-delivery-marketing-lealtad`
+- **Entregable C2 (Frontend + Documentación):** PR `#32` mergeado en `2a16acf`
+- **Promoción Remota y Cierre Operativo:** Verificado en producción (`dbltmjhhukhjrhyvurlo`, `2026-12-14`)
 
 ---
 
@@ -41,20 +42,27 @@
 
 ---
 
-## 3. Runbook de Promoción Remota (Ventana Sin Servicio Activo) y Bloque D
+## 3. Evidencia de Promoción Remota y Cierre Operativo (Ventana Sin Servicio Activo — `2026-12-14`)
 
-> **Importante:** Las migraciones F4 (`20261214*`) y F5 (`20261215*`) más Edge Functions v3 se promueven **juntas** únicamente fuera de horario operativo tras confirmación explícita del propietario:
-
-1. **Respaldo fresco completo previo (`backups/`):**
-   - Dump de esquema y datos reales de `dbltmjhhukhjrhyvurlo` antes de cualquier DDL remoto.
-2. **Verificación transaccional en remoto (`BEGIN ... ROLLBACK`):**
-   - Validar ausencia de conflictos en catálogos o datos antes del push.
-3. **Promoción BD y Edge Functions v3:**
-   - `npx supabase db push --remote` (promueve `F4-M1..M3` + `F5-M1..M3`, 6 migraciones nuevas).
-   - `npx supabase functions deploy crear-cuenta-personal gestionar-personal --project-ref dbltmjhhukhjrhyvurlo --no-verify-jwt`.
-   - Verificar **Advisors** (`get_advisors` / `0001`, `0006`, `0008`, `0011` = `0`).
-4. **Cierre Operativo Manual (Bloque D):**
-   - Depuración acordada de las 362 órdenes históricas abiertas (`2026-07..12`).
-   - Configurar `latitud_local` / `longitud_local` desde `/marketing` antes de habilitar cotización en vivo.
-   - *(Opcional en plan Supabase Pro)* Activar *HaveIBeenPwned (Leaked Password Protection)* en Supabase Dashboard.
-   - Generar APK Android final (`npm run build && npx cap sync android && ./gradlew assembleRelease`).
+1. **Respaldo fresco pre-promoción (`backups/`, excluido de Git):**
+   - `backups/20261214_pre_f4_f5_schema.sql` (`502,746` bytes)
+   - `backups/20261214_pre_f4_f5_data.sql` (`1,476,913` bytes)
+2. **Depuración operativa ejecutada ANTES de promover F4/F5 (`BEGIN ... COMMIT`):**
+   - `377` órdenes históricas abiertas (`confirmado`) marcadas como `estado_pedido = 'entregado'` sin alterar `estado_pago` ni montos (`1,381` órdenes, `$409,357.00` intactos).
+   - `177` ítems activos (`126` + `51`) marcados como `estado_cocina = 'servido'` (`v_cola_kds = 0`, `orders_abiertas = 0`, `mesas_no_disponibles = 0`).
+   - `158` tickets en `'pendiente'` archivados como `'archivado_historico'` (`tickets_pendientes = 0`).
+   - `turnos_caja.id = 5` (abierto desde `2026-12-13`, `efectivo_esperado = 4659.00`) conservado abierto intencionalmente para arqueo físico del operador en `/cash-register`.
+3. **Verificación transaccional y promoción BD (`F4-M1..M3` + `F5-M1..M3`):**
+   - Dry-run transaccional `BEGIN ... ROLLBACK` remoto: **`DRY_RUN_F4_F5_OK`** (`categorias_insumos = 7`, `zonas_entrega = 3`, `programas_lealtad = 1`), seguido de rollback limpio verificado.
+   - `npx supabase db push --remote --yes` + `npx supabase migration list --remote`: **`44/44` migraciones sincronizadas (`local === remote`, `20260127000000..20261215100000`)**.
+4. **Edge Functions v3 promovidas y verificadas en producción:**
+   - `crear-cuenta-personal`: `version 3`, `ACTIVE`, `verify_jwt: false` (`OPTIONS` -> `204` con `Access-Control-Allow-Origin: https://nordikos-grill-house-frontend.vercel.app`, `POST` sin token -> `401`).
+   - `gestionar-personal`: `version 3`, `ACTIVE`, `verify_jwt: false` (`OPTIONS` -> `204`, `POST` sin token -> `401`).
+5. **Advisors, smoke remoto y producción Vercel:**
+   - Advisors Performance: **`0` issues `0001` / `0006`**, `0` `ERROR`/`WARN` (`unused_index` en `INFO`).
+   - Advisors Security: **`0` `ERROR`**, **`0` `0008` / `0011`** (`auth_leaked_password_protection` en `WARN` bloqueado por plan Supabase FREE; `6` RPCs `anon` y `80` RPCs `authenticated` `SECURITY DEFINER` esperadas/auditadas).
+   - Smoke remoto (`BEGIN ... ROLLBACK`): `zonas_entrega = 3`, `programas_lealtad = 1`, `perfiles_rol_check` incluye `'repartidor'`, `create_public_order_request_v1` (9/10/11 args), `listar_ordenes_cursor_v1` y `cotizar_envio_entrega_v1` (`LOCAL_COORDS_NOT_CONFIGURED`) verificadas; Producción Vercel **`HTTP 200`**.
+6. **Auditoría de ramas Git y acciones manuales del propietario:**
+   - Ramas activas conservadas exclusivamente: `main`, `menu` y `menupdf` (cero ramas de trabajo pendientes por mergear).
+   - **Acciones finales en interfaz del propietario:** (1) configurar `latitud_local` / `longitud_local` en `/marketing`, (2) realizar arqueo físico y cerrar `turno_caja id = 5` en `/cash-register`, (3) revisar visualmente las pantallas en Producción Web y, tras aprobar las interfaces, (4) compilar/firmar el APK Android final (`npm run build && npx cap sync android && ./gradlew assembleRelease`).
+   - *(Opcional futuro en plan Supabase Pro)* Activar *HaveIBeenPwned (Leaked Password Protection)* en Supabase Dashboard.
