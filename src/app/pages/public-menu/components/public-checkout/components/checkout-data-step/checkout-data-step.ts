@@ -6,6 +6,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { ServiceCode } from '../../public-checkout';
 import { OrderRequestLocation } from '@core/models/order.model';
 import { QrTableSessionContext } from '@core/services/qr-table-session.service';
+import type { CustomerAddress, DeliveryQuote } from '@core/models/growth.model';
 
 @Component({
   selector: 'app-checkout-data-step',
@@ -164,6 +165,46 @@ import { QrTableSessionContext } from '@core/services/qr-table-session.service';
             </div>
           }
 
+          @if (isCustomerSession() && savedAddresses().length > 0) {
+            <div class="space-y-1.5 pt-1">
+              <span class="block text-[11px] font-bold text-gray-600">Mis direcciones guardadas:</span>
+              <div class="flex flex-wrap gap-1.5">
+                @for (addr of savedAddresses(); track addr.id) {
+                  <button
+                    type="button"
+                    (click)="selectSavedAddress.emit(addr)"
+                    class="px-2.5 py-1 rounded-full bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[11px] font-bold text-orange-800 transition cursor-pointer"
+                  >
+                    {{ addr.etiqueta }}{{ addr.es_principal ? ' ★' : '' }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (deliveryQuote(); as quote) {
+            <div
+              class="rounded-xl p-2.5 text-[11px] border"
+              [class]="quote.status === 'success' && quote.cumple_pedido_minimo
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-red-50 border-red-200 text-red-800'"
+            >
+              @if (quote.status === 'success') {
+                <p class="font-bold">
+                  {{ quote.zona_nombre }} ({{ quote.distancia_km }} km) ·
+                  {{ quote.envio_gratis ? 'Envío GRATIS' : ('Envío: $' + quote.costo_envio_final) }}
+                </p>
+                @if (!quote.cumple_pedido_minimo) {
+                  <p class="text-red-700 mt-0.5">
+                    Pedido mínimo de zona: \${{ quote.pedido_minimo }} (faltan \${{ quote.faltante_pedido_minimo }}).
+                  </p>
+                }
+              } @else if (quote.error_code === 'OUT_OF_COVERAGE') {
+                <p class="font-bold">{{ quote.message }}</p>
+              }
+            </div>
+          }
+
           <!-- Modo Manual o Campos de Dirección -->
           <div class="space-y-2 pt-1 border-t border-gray-100">
             <div class="flex items-center justify-between">
@@ -315,9 +356,12 @@ export class CheckoutDataStepComponent {
   manualAddressMode = input<boolean>(false);
   isCustomerSession = input<boolean>(false);
   qrTable = input<QrTableSessionContext | null>(null);
+  savedAddresses = input<CustomerAddress[]>([]);
+  deliveryQuote = input<DeliveryQuote | null>(null);
 
   requestLocation = output<void>();
   enableManualAddress = output<void>();
   openGoogleMaps = output<void>();
   exitQrMode = output<void>();
+  selectSavedAddress = output<CustomerAddress>();
 }

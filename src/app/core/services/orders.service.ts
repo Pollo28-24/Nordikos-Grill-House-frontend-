@@ -8,6 +8,7 @@ import { ToastService } from '@core/services/toast.service';
 import { LocalOrder, OrderDatabase } from '@core/services/order-db.service';
 import { OrderCreateDto, OrderCreateResponse, OrderCreateItem, OrderListItem, OrderSummary, PaymentMethod, ServiceType, Client } from '@core/models/order.model';
 import { translateOrderCreateError } from '@core/utils/order-error.utils';
+import { isMissingPhase5SchemaError } from '@core/models/growth.model';
 import { isBrowserOffline, isNetworkFailure, PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 
 import { OrdersApi } from '@core/api/orders.api';
@@ -54,6 +55,10 @@ export class OrdersService {
 
   orders = signal<OrderListItem[]>([]);
   loadingOrders = signal(false);
+  loadingMoreCursor = signal(false);
+  cursorHasMore = signal(false);
+  private cursorNextFecha = signal<string | null>(null);
+  private cursorNextId = signal<number | null>(null);
 
   // --- FACHADA HACIA CART STATE (CERO REGRESIONES) ---
   get cart() { return this.cartState.cart; }
@@ -771,4 +776,45 @@ export class OrdersService {
   decrement(i: any) { this.cartState.decrement(i); }
   remove(i: any) { this.cartState.remove(i); }
   clearCart() { this.cartState.clearCart(); }
+
+  async loadMoreOrdersKeyset(limit = 30): Promise<{ loaded: number; hasMore: boolean }> {
+    if (!isPlatformBrowser(this.platformId) || this.loadingMoreCursor()) {
+      return { loaded: 0, hasMore: this.cursorHasMore() };
+    }
+    this.loadingMoreCursor.set(true);
+    try {
+      const current = this.orders();
+      const tail = current.length > 0 ? current[current.length - 1] : null;
+      const cursorFecha = this.cursorNextFecha() ?? tail?.fecha_creacion ?? null;
+      const cursorId = this.cursorNextId() ?? (tail?.id ? Number(tail.id) : null);
+
+      const { data, error } = await this.api.listOrdersCursor({
+        cursorFecha,
+        cursorId,
+        limit,
+      });
+
+      if (error || !data || data.status !== 'success') {
+        if (error && isMissingPhase5SchemaError(error)) {
+          this.cursorHasMore.set(false);
+        }
+        return { loaded: 0, hasMore: false };
+      }
+
+      const incoming = Array.isArray(data.items) ? data.items.map((row: any) => this.mapOrderListItem(row)) : [];
+      const existingIds = new Set(current.map((o) => Number(o.id)));
+      const uniqueNew = incoming.filter((o: OrderListItem) => !existingIds.has(Number(o.id)));
+
+      if (uniqueNew.length > 0) {
+        this.orders.update((list) => [...list, ...uniqueNew]);
+      }
+
+      this.cursorHasMore.set(Boolean(data.has_more));
+      this.cursorNextFecha.set(data.next_cursor_fecha ?? null);
+      this.cursorNextId.set(data.next_cursor_id ?? null);
+      return { loaded: uniqueNew.length, hasMore: Boolean(data.has_more) };
+    } finally {
+      this.loadingMoreCursor.set(false);
+    }
+  }
 }

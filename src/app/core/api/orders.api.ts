@@ -207,4 +207,22 @@ export class OrdersApi {
   removeRealtimeChannel(channel: any) {
     this.supabase.removeChannel(channel);
   }
+
+  listOrdersCursor(params: {
+    cursorFecha?: string | null;
+    cursorId?: number | null;
+    limit?: number;
+    estadoPedido?: string | null;
+    tipoServicioId?: number | null;
+    estadoEntrega?: string | null;
+  }) {
+    return (this.supabase as any).rpc('listar_ordenes_cursor_v1', {
+      p_cursor_fecha: params.cursorFecha ?? null,
+      p_cursor_id: params.cursorId ?? null,
+      p_limit: params.limit ?? 30,
+      p_estado_pedido: params.estadoPedido ?? null,
+      p_tipo_servicio_id: params.tipoServicioId ?? null,
+      p_estado_entrega: params.estadoEntrega ?? null,
+    });
+  }
 }

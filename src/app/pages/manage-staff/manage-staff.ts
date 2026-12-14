@@ -30,6 +30,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   cajero: 'Cajero',
   mesero: 'Mesero',
   cocinero: 'Cocinero',
+  repartidor: 'Repartidor',
   pendiente: 'Pendiente',
   cliente: 'Cliente',
 };

@@ -5,6 +5,8 @@ import {
   ACTIVE_STAFF_ROLES,
   ASSIGNABLE_STAFF_ROLES,
   AuthService,
+  DELIVERY_ACCESS_ROLES,
+  KITCHEN_AND_POS_ROLES,
   MANAGER_ROLES,
   POS_ROLES,
   UserProfile,
@@ -218,6 +220,45 @@ describe('Fase 2 — RBAC AuthService & Route Guards', () => {
         mustChangePassword: false,
       })
     ).toBe('/kds');
+  });
+
+  it('perfil repartidor activo habilita isDeliveryStaff y DELIVERY_ACCESS_ROLES, quedando fuera de KITCHEN_AND_POS_ROLES y POS_ROLES', async () => {
+    expect(ASSIGNABLE_STAFF_ROLES).toContain('repartidor');
+    expect(ACTIVE_STAFF_ROLES).toContain('repartidor');
+    expect(DELIVERY_ACCESS_ROLES).toContain('repartidor');
+    expect(KITCHEN_AND_POS_ROLES).not.toContain('repartidor');
+
+    const { authService, routerSpy } = await setup({
+      sessionUser: { id: 'u-reparto' },
+      profileResponse: {
+        data: { usuario_id: 'u-reparto', nombre_completo: 'Moto Uno', email: 'moto@test.com', rol: 'repartidor', activo: true },
+        error: null,
+      },
+    });
+
+    expect(authService.isActiveStaff()).toBeTrue();
+    expect(authService.isDeliveryStaff()).toBeTrue();
+    expect(authService.isKitchenStaff()).toBeFalse();
+    expect(authService.isPosStaff()).toBeFalse();
+    expect(authService.isAdminOrManager()).toBeFalse();
+
+    const canDelivery = TestBed.runInInjectionContext(() => roleGuard(DELIVERY_ACCESS_ROLES)(dummyRoute, dummyState));
+    const canKds = TestBed.runInInjectionContext(() => roleGuard(KITCHEN_AND_POS_ROLES)(dummyRoute, dummyState));
+    expect(canDelivery).toBeTrue();
+    expect(canKds).toBeFalse();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/delivery');
+
+    expect(
+      resolveRootRedirectTarget({
+        isBrowser: true,
+        isNative: false,
+        isAuthenticated: true,
+        isCustomer: false,
+        isActiveStaff: true,
+        isDeliveryStaff: true,
+        mustChangePassword: false,
+      })
+    ).toBe('/delivery');
   });
 
   it('en fallo de red en loadUserProfile conserva perfil cacheado sin enviar a pending-approval', async () => {

@@ -44,16 +44,24 @@
             [manualAddressMode]="manualAddressMode()"
             [isCustomerSession]="isCustomer()"
             [qrTable]="activeQrTable()"
+            [savedAddresses]="growth.customerAddresses()"
+            [deliveryQuote]="deliveryQuote()"
             (requestLocation)="requestCurrentLocation()"
             (enableManualAddress)="enableManualDeliveryMode()"
             (openGoogleMaps)="openGoogleMaps()"
             (exitQrMode)="exitQrMode()"
+            (selectSavedAddress)="onSelectSavedAddress($event)"
           ></app-checkout-data-step>
         }
         @case ('payment') {
           <app-checkout-payment-step
             [form]="checkoutForm"
-            [total]="total()"
+            [total]="checkoutPricing().total"
+            [shippingFee]="shippingFee()"
+            [couponResult]="appliedCoupon()"
+            [couponBusy]="couponBusy()"
+            (applyCoupon)="onApplyCoupon($event)"
+            (clearCoupon)="onClearCoupon()"
           ></app-checkout-payment-step>
         }
         @case ('success') {
@@ -124,7 +132,7 @@
               <span>Enviando Comanda...</span>
             } @else {
               <lucide-icon name="send" class="h-4 w-4"></lucide-icon>
-              <span>Confirmar y Enviar Pedido ({{ total() | currencyMxn }})</span>
+              <span>Confirmar y Enviar Pedido ({{ checkoutPricing().total | currencyMxn }})</span>
             }
           </button>
         }

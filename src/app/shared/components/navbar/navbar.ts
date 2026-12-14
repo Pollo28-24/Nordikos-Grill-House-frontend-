@@ -38,6 +38,9 @@ export class Navbar {
   isAdminOrManager = this.authService.isAdminOrManager;
   isPosStaff = this.authService.isPosStaff;
   isKitchenStaff = this.authService.isKitchenStaff;
+  isDeliveryStaff = this.authService.isDeliveryStaff ?? signal(false);
+  canAccessKdsAndPrint = computed(() => Boolean(this.isPosStaff?.()) || Boolean(this.isKitchenStaff?.()));
+  canAccessDelivery = computed(() => Boolean(this.isPosStaff?.()) || Boolean(this.isDeliveryStaff?.()));
   isOnline = computed(() => this.authService.isOnline?.() ?? true);
   isOfflineSession = computed(() => this.authService.isOfflineSession?.() ?? false);
   hasOpenCashShift = this.cashRegisterService.hasOpenShift;
@@ -59,6 +62,7 @@ export class Navbar {
       url.startsWith('/categories') ||
       url.startsWith('/manageModifiers') ||
       url.startsWith('/inventory') ||
+      url.startsWith('/marketing') ||
       url.startsWith('/sales') ||
       url.startsWith('/staff')
     );

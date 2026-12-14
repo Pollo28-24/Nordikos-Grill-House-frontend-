@@ -24,9 +24,17 @@ interface CachedAuthState {
   cachedAt: number;
 }
 
-export type UserRole = 'admin' | 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'pendiente' | 'cliente';
+export type UserRole =
+  | 'admin'
+  | 'gerente'
+  | 'cajero'
+  | 'mesero'
+  | 'cocinero'
+  | 'repartidor'
+  | 'pendiente'
+  | 'cliente';
 export type AccountType = 'personal' | 'cliente';
-export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero' | 'cocinero';
+export type AssignableStaffRole = 'gerente' | 'cajero' | 'mesero' | 'cocinero' | 'repartidor';
 
 export interface UserProfile {
   usuario_id: string;
@@ -45,14 +53,30 @@ export const ACTIVE_STAFF_ROLES: readonly UserRole[] = [
   'cajero',
   'mesero',
   'cocinero',
+  'repartidor',
 ];
 
 export const POS_ROLES: readonly UserRole[] = ['admin', 'gerente', 'cajero', 'mesero'];
+export const KITCHEN_AND_POS_ROLES: readonly UserRole[] = [
+  'admin',
+  'gerente',
+  'cajero',
+  'mesero',
+  'cocinero',
+];
+export const DELIVERY_ACCESS_ROLES: readonly UserRole[] = [
+  'admin',
+  'gerente',
+  'cajero',
+  'mesero',
+  'repartidor',
+];
 export const ASSIGNABLE_STAFF_ROLES: readonly AssignableStaffRole[] = [
   'gerente',
   'cajero',
   'mesero',
   'cocinero',
+  'repartidor',
 ];
 export const MANAGER_ROLES: readonly UserRole[] = ['admin', 'gerente'];
 
@@ -62,6 +86,7 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   cajero: 'Cajero',
   mesero: 'Mesero',
   cocinero: 'Cocinero',
+  repartidor: 'Repartidor',
   pendiente: 'Pendiente',
   cliente: 'Cliente',
 };
@@ -151,6 +176,10 @@ export class AuthService {
 
   readonly isKitchenStaff = computed<boolean>(() => {
     return this.isActiveStaff() && this.role() === 'cocinero';
+  });
+
+  readonly isDeliveryStaff = computed<boolean>(() => {
+    return this.isActiveStaff() && this.role() === 'repartidor';
   });
 
   readonly isCustomer = computed<boolean>(() => {

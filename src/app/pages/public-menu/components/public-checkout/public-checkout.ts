@@ -14,6 +14,13 @@ import { OverlayLockService } from '@core/services/overlay-lock.service';
 import { AuthService } from '@auth/data-access/auth.services';
 import { CustomerAccountService } from '@core/services/customer-account.service';
 import { QrTableSessionService } from '@core/services/qr-table-session.service';
+import { GrowthService } from '@core/services/growth.service';
+import {
+  computeCheckoutFinalTotal,
+  type CouponValidationResult,
+  type CustomerAddress,
+  type DeliveryQuote,
+} from '@core/models/growth.model';
 
 export function mexicanPhoneValidator(control: AbstractControl): ValidationErrors | null {
   if (!control.value) return null;
@@ -62,6 +69,7 @@ export class PublicCheckout implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly customerAccountService = inject(CustomerAccountService);
   readonly qrSession = inject(QrTableSessionService);
+  readonly growth = inject(GrowthService);
   private overlayLock = inject(OverlayLockService);
   private destroyRef = inject(DestroyRef);
   private isLockedBySelf = false;
@@ -97,6 +105,23 @@ export class PublicCheckout implements OnInit {
   geoStatus = signal<'idle' | 'requesting' | 'success' | 'denied' | 'error'>('idle');
   capturedLocation = signal<OrderRequestLocation | null>(null);
   manualAddressMode = signal<boolean>(false);
+  deliveryQuote = signal<DeliveryQuote | null>(null);
+  appliedCoupon = signal<CouponValidationResult | null>(null);
+  couponBusy = signal<boolean>(false);
+
+  readonly shippingFee = computed<number>(() => {
+    if (this.serviceCode() !== 'delivery') return 0;
+    const q = this.deliveryQuote();
+    return q?.status === 'success' ? Number(q.costo_envio_final ?? 0) : 0;
+  });
+
+  readonly checkoutPricing = computed(() =>
+    computeCheckoutFinalTotal({
+      subtotal: this.total(),
+      shippingFee: this.shippingFee(),
+      coupon: this.appliedCoupon(),
+    })
+  );
 
   // Submission & Confirmation
   isSubmitting = signal<boolean>(false);
@@ -170,6 +195,7 @@ export class PublicCheckout implements OnInit {
         this.applyAuthenticatedCustomerPrefill(shouldOverride);
         if (custProf) {
           this.lastPrefilledUserId = uid;
+          void this.growth.loadCustomerGrowthData(custProf.id);
         }
       }
     });
@@ -455,6 +481,7 @@ export class PublicCheckout implements OnInit {
         this.geoStatus.set('success');
         this.saveDraft();
         this.toastService.show('Ubicación capturada con éxito', 'success');
+        void this.refreshDeliveryQuote(loc.latitude, loc.longitude);
       },
       (error) => {
         console.warn('Geolocation error:', error);
@@ -539,6 +566,19 @@ export class PublicCheckout implements OnInit {
         );
         return;
       }
+
+      const quote = this.deliveryQuote();
+      if (quote?.error_code === 'OUT_OF_COVERAGE') {
+        this.toastService.show(quote.message || 'Tu ubicación está fuera de cobertura de entrega.', 'error');
+        return;
+      }
+      if (quote?.status === 'success' && quote.cumple_pedido_minimo === false) {
+        this.toastService.show(
+          `El pedido mínimo para ${quote.zona_nombre} es de $${quote.pedido_minimo}.`,
+          'error'
+        );
+        return;
+      }
     }
 
     this.saveDraft();
@@ -599,12 +639,14 @@ export class PublicCheckout implements OnInit {
         nota_general: val.nota_general.trim() || null,
         metodo_pago: val.metodo_pago || 'efectivo',
         mesa_token: code === 'mesa' && qrCtx ? qrCtx.token : null,
+        codigo_cupon: this.appliedCoupon()?.valido ? (this.appliedCoupon()?.codigo ?? null) : null,
         location: code === 'delivery' ? this.capturedLocation() : null,
         items: this.items(),
       });
 
       if (res.success && res.request_code) {
-        this.submittedTotal.set(this.total());
+        const finalAmount = res.total !== undefined && res.total > 0 ? res.total : this.checkoutPricing().total;
+        this.submittedTotal.set(finalAmount);
         this.successRequestCode.set(res.request_code);
 
         const submittedOrder: ClientSubmittedOrder = {
@@ -623,7 +665,7 @@ export class PublicCheckout implements OnInit {
             nota: i.nota ?? undefined,
             modificadores: i.modificadores,
           })),
-          total: this.total(),
+          total: finalAmount,
           cliente: {
             nombre: val.nombre.trim() || (code === 'mesa' ? 'Mesa ' + val.numero_mesa.trim() : 'Cliente'),
             telefono: val.telefono.trim(),
@@ -699,6 +741,8 @@ export class PublicCheckout implements OnInit {
     this.geoStatus.set('idle');
     this.capturedLocation.set(null);
     this.manualAddressMode.set(false);
+    this.deliveryQuote.set(null);
+    this.appliedCoupon.set(null);
 
     if (this.serviceTypes()[0]) {
       this.selectedServiceId.set(this.serviceTypes()[0].id);
@@ -764,5 +808,50 @@ export class PublicCheckout implements OnInit {
     if (url && isPlatformBrowser(this.platformId)) {
       window.open(url, '_blank');
     }
+  }
+
+  onSelectSavedAddress(addr: CustomerAddress): void {
+    this.checkoutForm.patchValue({
+      direccion: addr.direccion_texto,
+      referencias: addr.referencias ?? '',
+    });
+    this.manualAddressMode.set(true);
+    this.saveDraft();
+    this.toastService.show(`Dirección "${addr.etiqueta}" aplicada. Confirma tu GPS actual si estás ahí.`, 'success');
+  }
+
+  async refreshDeliveryQuote(lat: number, lng: number): Promise<void> {
+    const q = await this.growth.quoteDelivery(lat, lng, this.total());
+    if (!q || q.error_code === 'LOCAL_COORDS_NOT_CONFIGURED') {
+      this.deliveryQuote.set(null);
+      return;
+    }
+    this.deliveryQuote.set(q);
+  }
+
+  async onApplyCoupon(code: string): Promise<void> {
+    this.couponBusy.set(true);
+    try {
+      const clienteId = this.customerAccountService.customerProfile()?.id ?? null;
+      const res = await this.growth.validateCoupon({
+        codigo: code,
+        subtotal: this.total(),
+        costoEnvio: this.shippingFee(),
+        tipoServicioId: this.selectedServiceId(),
+        clienteId,
+      });
+      this.appliedCoupon.set(res);
+      if (res.valido) {
+        this.toastService.show(`Cupón ${res.codigo} aplicado.`, 'success');
+      } else {
+        this.toastService.show(res.message || 'Cupón no válido.', 'error');
+      }
+    } finally {
+      this.couponBusy.set(false);
+    }
+  }
+
+  onClearCoupon(): void {
+    this.appliedCoupon.set(null);
   }
 }

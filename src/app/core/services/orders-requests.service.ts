@@ -190,6 +190,7 @@ export class OrdersRequestsService {
     nota_general?: string | null;
     metodo_pago?: string | null;
     mesa_token?: string | null;
+    codigo_cupon?: string | null;
     location?: { latitude: number; longitude: number; accuracy?: number } | null;
     items: any[];
   }): Promise<{ success: boolean; request_code?: string; request_id?: number; total?: number; error?: string; error_code?: string }> {
@@ -265,6 +266,7 @@ export class OrdersRequestsService {
       // 3. Single atomic RPC call to create_public_order_request_v1
       // Importante: solo incluir p_mesa_token cuando existe QR activo para no romper firma 9-arg legacy
       const cleanMesaToken = payload.mesa_token?.trim();
+      const cleanCoupon = payload.codigo_cupon?.trim().toUpperCase();
       const rpcParams: CreatePublicOrderRequestRpcParams = {
         p_client_info: {
           nombre: payload.clientInfo?.nombre?.trim() || null,
@@ -289,6 +291,7 @@ export class OrdersRequestsService {
           : null,
         p_items: normalizedItems,
         ...(cleanMesaToken ? { p_mesa_token: cleanMesaToken } : {}),
+        ...(cleanCoupon ? { p_mesa_token: cleanMesaToken || null as any, p_codigo_cupon: cleanCoupon } : {}),
       };
 
       const { data: rpcRes, error: rpcError } = await this.api.createPublicOrderRequest(rpcParams);
@@ -348,6 +351,18 @@ export class OrdersRequestsService {
         return 'El tipo de servicio seleccionado no es válido.';
       case 'INVALID_PAYMENT_METHOD':
         return 'El método de pago seleccionado no es válido.';
+      case 'OUT_OF_COVERAGE':
+      case 'MINIMUM_ORDER_NOT_MET':
+      case 'COUPON_NOT_FOUND':
+      case 'COUPON_EXPIRED':
+      case 'COUPON_NOT_YET_VALID':
+      case 'COUPON_MINIMUM_NOT_MET':
+      case 'COUPON_GLOBAL_LIMIT_REACHED':
+      case 'COUPON_CUSTOMER_LIMIT_REACHED':
+      case 'COUPON_FIRST_ORDER_ONLY':
+      case 'COUPON_CHANNEL_MISMATCH':
+      case 'COUPON_DELIVERY_ONLY':
+        return fallbackMessage || 'Verifica las condiciones de envío o del cupón promocional.';
       case 'INVALID_LOCATION':
         return 'Las coordenadas GPS de entrega no son válidas. Intenta actualizar tu ubicación.';
       case 'VARIANT_REQUIRED':

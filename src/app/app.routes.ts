@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 import { customerGuard, privateGuard, roleGuard, rootRedirectFn } from './shared/guards/auth-guard';
-import { ACTIVE_STAFF_ROLES, MANAGER_ROLES, POS_ROLES } from './auth/data-access/auth.services';
+import {
+  DELIVERY_ACCESS_ROLES,
+  KITCHEN_AND_POS_ROLES,
+  MANAGER_ROLES,
+  POS_ROLES,
+} from './auth/data-access/auth.services';
 
 export const routes: Routes = [
   {
@@ -55,12 +60,17 @@ export const routes: Routes = [
   {
     path: 'kds',
     loadComponent: () => import('./pages/kds/kds-board').then((m) => m.KdsBoardPage),
-    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
+    canActivate: [privateGuard, roleGuard(KITCHEN_AND_POS_ROLES)],
   },
   {
     path: 'print-station',
     loadComponent: () => import('./pages/print-station/print-station').then((m) => m.PrintStationPage),
-    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
+    canActivate: [privateGuard, roleGuard(KITCHEN_AND_POS_ROLES)],
+  },
+  {
+    path: 'delivery',
+    loadComponent: () => import('./pages/delivery/delivery').then((m) => m.DeliveryPage),
+    canActivate: [privateGuard, roleGuard(DELIVERY_ACCESS_ROLES)],
   },
   {
     path: 'orders/new',
@@ -113,7 +123,12 @@ export const routes: Routes = [
   {
     path: 'inventory',
     loadComponent: () => import('./pages/inventory/inventory').then((m) => m.InventoryPage),
-    canActivate: [privateGuard, roleGuard(ACTIVE_STAFF_ROLES)],
+    canActivate: [privateGuard, roleGuard(KITCHEN_AND_POS_ROLES)],
+  },
+  {
+    path: 'marketing',
+    loadComponent: () => import('./pages/marketing/marketing').then((m) => m.MarketingPage),
+    canActivate: [privateGuard, roleGuard(MANAGER_ROLES)],
   },
   {
     path: 'staff',

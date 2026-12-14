@@ -11,16 +11,17 @@ export interface RootRedirectContext {
   isCustomer: boolean;
   isActiveStaff: boolean;
   isKitchenStaff?: boolean;
+  isDeliveryStaff?: boolean;
   mustChangePassword: boolean;
 }
 
 /**
  * Resuelve el destino inicial según plataforma y sesión:
- * - Web (Vercel): invitados/clientes aterrizan directo en `/menu`; staff activo entra a `/home` (o `/kds` para cocina, o onboarding).
+ * - Web (Vercel): invitados/clientes aterrizan directo en `/menu`; staff activo entra a `/home` (o `/kds` para cocina, `/delivery` para reparto, o onboarding).
  * - APK nativo (Capacitor): siempre entra al sistema interno (`/home` -> `/auth/log-in` si no hay sesión).
  */
 export function resolveRootRedirectTarget(ctx: RootRedirectContext): string {
-  const staffHome = ctx.isKitchenStaff ? '/kds' : '/home';
+  const staffHome = ctx.isDeliveryStaff ? '/delivery' : ctx.isKitchenStaff ? '/kds' : '/home';
 
   if (!ctx.isBrowser) {
     return '/menu';
@@ -54,6 +55,7 @@ export const rootRedirectFn: RedirectFunction = () => {
     isCustomer: authService.isCustomer(),
     isActiveStaff: authService.isActiveStaff(),
     isKitchenStaff: authService.isKitchenStaff(),
+    isDeliveryStaff: authService.isDeliveryStaff(),
     mustChangePassword: authService.mustChangePassword(),
   });
 };
@@ -120,7 +122,13 @@ export function roleGuard(allowedRoles: readonly UserRole[]): CanActivateFn {
     }
 
     if (!authService.hasRole(allowedRoles)) {
-      router.navigateByUrl(authService.isKitchenStaff() ? '/kds' : '/home');
+      router.navigateByUrl(
+        authService.isDeliveryStaff()
+          ? '/delivery'
+          : authService.isKitchenStaff()
+            ? '/kds'
+            : '/home'
+      );
       return false;
     }
 
@@ -152,7 +160,11 @@ export const publicGuard: CanActivateFn = () => {
     router.navigateByUrl(
       authService.mustChangePassword()
         ? '/auth/change-password'
-        : (authService.isKitchenStaff() ? '/kds' : '/home')
+        : authService.isDeliveryStaff()
+          ? '/delivery'
+          : authService.isKitchenStaff()
+            ? '/kds'
+            : '/home'
     );
     return false;
   }
@@ -185,7 +197,11 @@ export const customerGuard: CanActivateFn = () => {
     router.navigateByUrl(
       authService.mustChangePassword()
         ? '/auth/change-password'
-        : (authService.isKitchenStaff() ? '/kds' : '/home')
+        : authService.isDeliveryStaff()
+          ? '/delivery'
+          : authService.isKitchenStaff()
+            ? '/kds'
+            : '/home'
     );
     return false;
   }
@@ -217,7 +233,13 @@ export const changePasswordGuard: CanActivateFn = () => {
   }
 
   if (!authService.mustChangePassword()) {
-    router.navigateByUrl(authService.isKitchenStaff() ? '/kds' : '/home');
+    router.navigateByUrl(
+      authService.isDeliveryStaff()
+        ? '/delivery'
+        : authService.isKitchenStaff()
+          ? '/kds'
+          : '/home'
+    );
     return false;
   }
 

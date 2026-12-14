@@ -74,6 +74,8 @@ export class OrdersByService implements OnInit, OnDestroy {
 
   orders = this.ordersService.orders;
   loading = this.ordersService.loadingOrders;
+  loadingMoreCursor = this.ordersService.loadingMoreCursor;
+  cursorHasMore = this.ordersService.cursorHasMore;
 
   serviceTypes = signal<ServiceType[]>([]);
   selectedTypeId = signal<number | null>(getSavedFilter<number | null>('selectedTypeId', null));
@@ -569,4 +571,7 @@ export class OrdersByService implements OnInit, OnDestroy {
     }
   }
 
+  async loadMoreOrdersKeyset(): Promise<void> {
+    await this.ordersService.loadMoreOrdersKeyset(30);
+  }
 }
