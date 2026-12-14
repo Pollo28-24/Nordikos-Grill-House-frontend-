@@ -262,6 +262,20 @@
 
     </div>
 
+    @if (orders().length >= 50 || cursorHasMore()) {
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          (click)="loadMoreOrdersKeyset()"
+          [disabled]="loadingMoreCursor()"
+          class="px-5 h-10 rounded-xl bg-[#18181A] hover:bg-[#222226] border border-white/10 text-zinc-200 text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          <lucide-icon name="history" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+          <span>{{ loadingMoreCursor() ? 'Cargando historial...' : 'Cargar más órdenes (Keyset)' }}</span>
+        </button>
+      </div>
+    }
+
     }
 
     }

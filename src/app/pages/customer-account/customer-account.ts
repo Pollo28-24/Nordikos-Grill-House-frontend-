@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '@auth/data-access/auth.services';
@@ -25,6 +25,7 @@ import {
   CustomerAccountService,
   type CustomerUnifiedOrder,
 } from '@core/services/customer-account.service';
+import { GrowthService } from '@core/services/growth.service';
 import { ToastService } from '@core/services/toast.service';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { getGoogleMapsUrl } from '@core/utils/order-location.utils';
@@ -34,13 +35,14 @@ import {
   TurnstileWidgetComponent,
 } from '@shared/components/turnstile-widget/turnstile-widget';
 
-type AccountTab = 'orders' | 'profile' | 'security';
+type AccountTab = 'orders' | 'addresses' | 'loyalty' | 'profile' | 'security';
 
 @Component({
   selector: 'app-customer-account',
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     LucideAngularModule,
     RouterLink,
@@ -131,46 +133,74 @@ type AccountTab = 'orders' | 'profile' | 'security';
         </section>
 
         <!-- Navegación Tabs -->
-        <nav class="grid grid-cols-3 gap-1.5 sm:gap-2 bg-[#F8F5EE] p-1.5 rounded-2xl border border-[#D5C7A0]">
+        <nav class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 bg-[#F8F5EE] p-1.5 rounded-2xl border border-[#D5C7A0]">
           <button
             type="button"
             (click)="activeTab.set('orders')"
-            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'orders'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="history" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <lucide-icon name="history" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
             <span class="truncate">Mis Pedidos</span>
           </button>
 
           <button
             type="button"
+            (click)="activeTab.set('addresses')"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer"
+            [ngClass]="
+              activeTab() === 'addresses'
+                ? 'bg-zinc-900 text-white shadow-sm'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+            "
+          >
+            <lucide-icon name="map-pin" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+            <span class="truncate">Direcciones</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="activeTab.set('loyalty')"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer"
+            [ngClass]="
+              activeTab() === 'loyalty'
+                ? 'bg-zinc-900 text-white shadow-sm'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+            "
+          >
+            <lucide-icon name="award" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+            <span class="truncate">Club & Puntos</span>
+          </button>
+
+          <button
+            type="button"
             (click)="activeTab.set('profile')"
-            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
+            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'profile'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="user" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <lucide-icon name="user" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
             <span class="truncate">Mis Datos</span>
           </button>
 
           <button
             type="button"
             (click)="activeTab.set('security')"
-            class="py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 sm:gap-2 transition cursor-pointer"
+            class="col-span-2 sm:col-span-1 py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer"
             [ngClass]="
               activeTab() === 'security'
                 ? 'bg-zinc-900 text-white shadow-sm'
                 : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
             "
           >
-            <lucide-icon name="lock" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></lucide-icon>
+            <lucide-icon name="lock" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
             <span class="truncate">Seguridad</span>
           </button>
         </nav>
@@ -321,25 +351,86 @@ type AccountTab = 'orders' | 'profile' | 'security';
                       </div>
                     }
 
-                    <div class="pt-3 border-t border-[#E2D7B7] flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5">
-                      <a
-                        [href]="accountService.getWhatsAppShareUrl(order)"
-                        target="_blank"
-                        class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
-                      >
-                        <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
-                        <span>Enviar / Compartir WhatsApp</span>
-                      </a>
+                    <div class="pt-3 border-t border-[#E2D7B7] space-y-3">
+                      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5">
+                        @if (order.order_id && order.status_code === 'entregado' && !growth.schemaPending()) {
+                          @if (findOrderReview(order.order_id); as rev) {
+                            <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                              <lucide-icon name="star" class="w-3.5 h-3.5"></lucide-icon>
+                              <span>Tu reseña: {{ rev.puntuacion_general }}/5 ★</span>
+                            </span>
+                          } @else {
+                            <button
+                              type="button"
+                              (click)="toggleReviewForm(order.order_id)"
+                              class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition cursor-pointer"
+                            >
+                              <lucide-icon name="star" class="w-3.5 h-3.5"></lucide-icon>
+                              <span>Calificar pedido</span>
+                            </button>
+                          }
+                        }
 
-                      <button
-                        type="button"
-                        (click)="reorder(order)"
-                        [disabled]="reorderingKey() === order.key || order.items.length === 0"
-                        class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
-                      >
-                        <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
-                        <span>{{ reorderingKey() === order.key ? 'Agregando...' : 'Volver a pedir' }}</span>
-                      </button>
+                        <a
+                          [href]="accountService.getWhatsAppShareUrl(order)"
+                          target="_blank"
+                          class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                        >
+                          <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
+                          <span>Enviar / Compartir WhatsApp</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          (click)="reorder(order)"
+                          [disabled]="reorderingKey() === order.key || order.items.length === 0"
+                          class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                        >
+                          <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
+                          <span>{{ reorderingKey() === order.key ? 'Agregando...' : 'Volver a pedir' }}</span>
+                        </button>
+                      </div>
+
+                      @if (reviewingOrderId() === order.order_id && order.order_id) {
+                        <div class="rounded-2xl bg-white border border-[#D5C7A0] p-3.5 space-y-2.5">
+                          <div class="flex items-center gap-1.5">
+                            @for (star of [1, 2, 3, 4, 5]; track star) {
+                              <button
+                                type="button"
+                                (click)="reviewRating.set(star)"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer"
+                                [class]="reviewRating() >= star ? 'bg-amber-500 text-white border-amber-500' : 'bg-gray-50 text-gray-500 border-gray-200'"
+                              >
+                                {{ star }} ★
+                              </button>
+                            }
+                          </div>
+                          <input
+                            type="text"
+                            [ngModel]="reviewComment()"
+                            (ngModelChange)="reviewComment.set($event)"
+                            placeholder="¿Qué te pareció la comida y el servicio?"
+                            class="w-full px-3 py-2 rounded-xl border border-[#E2D7B7] text-xs bg-white"
+                          />
+                          <div class="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              (click)="reviewingOrderId.set(null)"
+                              class="px-3 py-1.5 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              (click)="submitOrderReview(order.order_id)"
+                              [disabled]="growthBusy()"
+                              class="px-4 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Enviar reseña
+                            </button>
+                          </div>
+                        </div>
+                      }
                     </div>
                   </article>
                 }
@@ -348,7 +439,180 @@ type AccountTab = 'orders' | 'profile' | 'security';
           </section>
         }
 
-        <!-- TAB 2: MIS DATOS DE ENVÍO -->
+        <!-- TAB 2: LIBRETA DE DIRECCIONES -->
+        @if (activeTab() === 'addresses') {
+          <section class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+            <div>
+              <h3 class="text-base font-extrabold text-gray-900">Libreta de Direcciones</h3>
+              <p class="text-xs text-gray-600 mt-0.5">
+                Guarda tus ubicaciones favoritas (Casa, Oficina) para acelerar tus envíos a domicilio.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-white p-4 rounded-2xl border border-[#E2D7B7]">
+              <input
+                type="text"
+                [ngModel]="addrLabel()"
+                (ngModelChange)="addrLabel.set($event)"
+                placeholder="Etiqueta (ej. Casa, Trabajo)"
+                class="px-3 py-2 rounded-xl border border-[#E2D7B7] text-xs"
+              />
+              <input
+                type="text"
+                [ngModel]="addrText()"
+                (ngModelChange)="addrText.set($event)"
+                placeholder="Calle, número exterior/interior, colonia..."
+                class="sm:col-span-2 px-3 py-2 rounded-xl border border-[#E2D7B7] text-xs"
+              />
+              <input
+                type="text"
+                [ngModel]="addrRefs()"
+                (ngModelChange)="addrRefs.set($event)"
+                placeholder="Referencias (color de fachada, portón...)"
+                class="sm:col-span-2 px-3 py-2 rounded-xl border border-[#E2D7B7] text-xs"
+              />
+              <button
+                type="button"
+                (click)="addSavedAddress()"
+                [disabled]="growthBusy() || addrLabel().trim().length < 2 || addrText().trim().length < 5"
+                class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:bg-gray-300 text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar dirección
+              </button>
+            </div>
+
+            @if (growth.customerAddresses().length === 0) {
+              <p class="text-xs text-gray-500 text-center py-4">Aún no tienes direcciones guardadas.</p>
+            } @else {
+              <div class="space-y-2.5">
+                @for (addr of growth.customerAddresses(); track addr.id) {
+                  <div class="bg-white border border-[#E2D7B7] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-extrabold text-gray-900">{{ addr.etiqueta }}</span>
+                        @if (addr.es_principal) {
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                            Principal
+                          </span>
+                        }
+                      </div>
+                      <p class="text-xs text-gray-700 mt-1">{{ addr.direccion_texto }}</p>
+                      @if (addr.referencias) {
+                        <p class="text-[11px] text-gray-500">Ref: {{ addr.referencias }}</p>
+                      }
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      @if (!addr.es_principal) {
+                        <button
+                          type="button"
+                          (click)="makePrincipalAddress(addr.id)"
+                          [disabled]="growthBusy()"
+                          class="px-3 py-1.5 rounded-xl border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                        >
+                          Principal
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        (click)="removeSavedAddress(addr.id)"
+                        [disabled]="growthBusy()"
+                        class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-[11px] font-bold text-red-700 cursor-pointer"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- TAB 3: CLUB NÓRDIKOS & PUNTOS -->
+        @if (activeTab() === 'loyalty') {
+          <section class="space-y-4">
+            <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 sm:p-6 shadow-sm flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-base font-extrabold text-gray-900">
+                  {{ growth.customerLoyalty()?.programa?.nombre || 'Club Nórdikos' }}
+                </h3>
+                <p class="text-xs text-gray-600 mt-0.5">
+                  Acumula puntos en cada pedido pagado y canjéalos por cupones personales.
+                </p>
+              </div>
+              <div class="bg-white border border-[#E2D7B7] rounded-2xl px-5 py-3 text-center shrink-0">
+                <p class="text-[10px] font-bold uppercase text-gray-400">Disponibles</p>
+                <p class="text-2xl font-black text-orange-600">{{ puntosDisponibles() }} pts</p>
+              </div>
+            </div>
+
+            @if ((growth.customerLoyalty()?.cupones_disponibles?.length ?? 0) > 0) {
+              <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 space-y-2.5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-600">Tus cupones listos para usar</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  @for (cp of growth.customerLoyalty()!.cupones_disponibles; track cp.id) {
+                    <div class="bg-white border border-orange-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <p class="text-xs font-mono font-black text-orange-600">{{ cp.codigo }}</p>
+                        <p class="text-[11px] text-gray-600">{{ cp.nombre }}</p>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="copyCouponCode(cp.codigo)"
+                        class="px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-gray-600">Recompensas disponibles</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                @for (rw of growth.loyaltyRewards(); track rw.id) {
+                  <div class="bg-white border border-[#E2D7B7] rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <p class="text-xs font-extrabold text-gray-900">{{ rw.nombre }}</p>
+                      <p class="text-[11px] text-gray-500 mt-0.5">{{ rw.puntos_requeridos }} puntos requeridos</p>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="redeemLoyaltyReward(rw.id)"
+                      [disabled]="growthBusy() || puntosDisponibles() < rw.puntos_requeridos"
+                      class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      Canjear
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+
+            @if ((growth.customerLoyalty()?.movimientos?.length ?? 0) > 0) {
+              <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 space-y-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-600">Movimientos recientes</h4>
+                <div class="divide-y divide-[#E2D7B7]">
+                  @for (mv of growth.customerLoyalty()!.movimientos; track mv.id) {
+                    <div class="py-2 flex items-center justify-between text-xs">
+                      <div>
+                        <p class="font-semibold text-gray-800">{{ mv.descripcion }}</p>
+                        <p class="text-[11px] text-gray-500">{{ formatDate(mv.created_at) }}</p>
+                      </div>
+                      <span class="font-black" [class]="mv.puntos >= 0 ? 'text-emerald-700' : 'text-red-600'">
+                        {{ mv.puntos >= 0 ? '+' : '' }}{{ mv.puntos }} pts
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
+
+        <!-- TAB 4: MIS DATOS DE ENVÍO -->
         @if (activeTab() === 'profile') {
           <section class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
             <div>
@@ -643,6 +907,7 @@ export default class CustomerAccountPage {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   readonly accountService = inject(CustomerAccountService);
+  readonly growth = inject(GrowthService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -651,6 +916,13 @@ export default class CustomerAccountPage {
   private readonly turnstileWidget = viewChild(TurnstileWidgetComponent);
 
   readonly activeTab = signal<AccountTab>('orders');
+  readonly growthBusy = signal(false);
+  readonly addrLabel = signal('Casa');
+  readonly addrText = signal('');
+  readonly addrRefs = signal('');
+  readonly reviewingOrderId = signal<number | null>(null);
+  readonly reviewRating = signal<number>(5);
+  readonly reviewComment = signal('');
   readonly reorderingKey = signal<string | null>(null);
   readonly needsReauthOtp = signal(false);
   readonly securityBusy = signal(false);
@@ -683,7 +955,11 @@ export default class CustomerAccountPage {
   });
 
   readonly puntosDisponibles = computed(() => {
-    return this.accountService.customerProfile()?.puntos_disponibles ?? 0;
+    return (
+      this.growth.customerLoyalty()?.puntos_disponibles ??
+      this.accountService.customerProfile()?.puntos_disponibles ??
+      0
+    );
   });
 
   readonly profileForm = this.fb.nonNullable.group({
@@ -710,6 +986,7 @@ export default class CustomerAccountPage {
       const prof = this.accountService.customerProfile();
       const authProf = this.authService.profile();
       if (prof) {
+        void this.growth.loadCustomerGrowthData(prof.id);
         this.profileForm.patchValue(
           {
             nombre: prof.nombre || authProf?.nombre_completo || '',
@@ -927,6 +1204,109 @@ export default class CustomerAccountPage {
     await this.authService.signOut();
     this.toastService.show('Sesión cerrada.', 'success');
     await this.router.navigateByUrl('/menu');
+  }
+
+  findOrderReview(orderId: number) {
+    return this.growth.reviews().find((r) => r.order_id === orderId) ?? null;
+  }
+
+  toggleReviewForm(orderId: number): void {
+    this.reviewingOrderId.set(this.reviewingOrderId() === orderId ? null : orderId);
+    this.reviewRating.set(5);
+    this.reviewComment.set('');
+  }
+
+  async submitOrderReview(orderId: number): Promise<void> {
+    this.growthBusy.set(true);
+    try {
+      const { data, error } = await this.growth.submitReview({
+        orderId,
+        puntuacionGeneral: this.reviewRating(),
+        comentario: this.reviewComment().trim() || null,
+      });
+      if (error || data?.status !== 'success') {
+        this.toastService.show(data?.message ?? 'No se pudo enviar tu reseña.', 'error');
+        return;
+      }
+      this.reviewingOrderId.set(null);
+      this.toastService.show('¡Gracias por calificar tu pedido!', 'success');
+    } finally {
+      this.growthBusy.set(false);
+    }
+  }
+
+  async addSavedAddress(): Promise<void> {
+    const clienteId = this.accountService.customerProfile()?.id;
+    if (!clienteId) return;
+    this.growthBusy.set(true);
+    try {
+      const { error } = await this.growth.saveAddress({
+        cliente_id: clienteId,
+        etiqueta: this.addrLabel().trim(),
+        direccion_texto: this.addrText().trim(),
+        referencias: this.addrRefs().trim() || null,
+        es_principal: this.growth.customerAddresses().length === 0,
+      });
+      if (error) {
+        this.toastService.show('No se pudo guardar la dirección.', 'error');
+        return;
+      }
+      this.addrText.set('');
+      this.addrRefs.set('');
+      this.toastService.show('Dirección guardada.', 'success');
+    } finally {
+      this.growthBusy.set(false);
+    }
+  }
+
+  async makePrincipalAddress(addressId: number): Promise<void> {
+    const clienteId = this.accountService.customerProfile()?.id;
+    if (!clienteId) return;
+    this.growthBusy.set(true);
+    try {
+      await this.growth.setPrincipalAddress(addressId, clienteId);
+      this.toastService.show('Dirección principal actualizada.', 'success');
+    } finally {
+      this.growthBusy.set(false);
+    }
+  }
+
+  async removeSavedAddress(addressId: number): Promise<void> {
+    const clienteId = this.accountService.customerProfile()?.id;
+    if (!clienteId) return;
+    this.growthBusy.set(true);
+    try {
+      await this.growth.deleteAddress(addressId, clienteId);
+      this.toastService.show('Dirección eliminada.', 'success');
+    } finally {
+      this.growthBusy.set(false);
+    }
+  }
+
+  async redeemLoyaltyReward(rewardId: number): Promise<void> {
+    const clienteId = this.accountService.customerProfile()?.id ?? null;
+    this.growthBusy.set(true);
+    try {
+      const { data, error } = await this.growth.redeemReward(rewardId, clienteId);
+      if (error || data?.status !== 'success') {
+        this.toastService.show(data?.message ?? 'No se pudo canjear la recompensa.', 'error');
+        return;
+      }
+      await this.accountService.refreshHistory();
+      this.toastService.show(`¡Canje listo! Cupón generado: ${data.codigo_cupon}`, 'success', 6000);
+    } finally {
+      this.growthBusy.set(false);
+    }
+  }
+
+  async copyCouponCode(code: string): Promise<void> {
+    if (!isPlatformBrowser(this.platformId) || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      this.toastService.show(`Código ${code} copiado al portapapeles.`, 'success');
+    } catch {}
   }
 
   private startSecurityCooldown(seconds: number): void {

@@ -30,12 +30,18 @@ export interface CreatePublicOrderRequestRpcParams {
     }>;
   }>;
   p_mesa_token?: string;
+  p_codigo_cupon?: string | null;
 }
 
 export interface CreatePublicOrderRequestRpcResponse {
   status: 'success' | 'error';
   request_id?: number;
   request_code?: string;
+  subtotal?: number;
+  costo_envio?: number;
+  descuento_estimado?: number;
+  codigo_cupon?: string | null;
+  zona_entrega_id?: number | null;
   total?: number;
   error_code?: string;
   message?: string;
@@ -52,7 +58,13 @@ export class OrdersRequestsApi {
   }
 
   async createPublicOrderRequest(params: CreatePublicOrderRequestRpcParams) {
-    return this.supabase.rpc('create_public_order_request_v1', params);
+    const res = await this.supabase.rpc('create_public_order_request_v1', params);
+    const code = String(res?.error?.code ?? '');
+    if (res.error && code === 'PGRST202' && !params.p_codigo_cupon) {
+      const { p_codigo_cupon: _ignored, ...compatParams } = params;
+      return this.supabase.rpc('create_public_order_request_v1', compatParams);
+    }
+    return res;
   }
 
   getRequestsQuery(status?: string, withReferencias = true) {

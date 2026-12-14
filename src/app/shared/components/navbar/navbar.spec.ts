@@ -24,6 +24,8 @@ import {
   ChefHat,
   Printer,
   PackageSearch,
+  Bike,
+  Tag,
 } from 'lucide-angular';
 import { Navbar } from './navbar';
 import { AuthService } from '@auth/data-access/auth.services';
@@ -39,6 +41,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
   let isAdminOrManagerSig: ReturnType<typeof signal<boolean>>;
   let isPosStaffSig: ReturnType<typeof signal<boolean>>;
   let isKitchenStaffSig: ReturnType<typeof signal<boolean>>;
+  let isDeliveryStaffSig: ReturnType<typeof signal<boolean>>;
   let requestsMock: any;
   let cashMock: any;
   let kdsMock: any;
@@ -50,6 +53,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
     isAdminOrManagerSig = signal(true);
     isPosStaffSig = signal(true);
     isKitchenStaffSig = signal(false);
+    isDeliveryStaffSig = signal(false);
 
     const authMock = {
       user: signal({ id: 'u-admin' }),
@@ -59,6 +63,7 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
       isAdminOrManager: isAdminOrManagerSig,
       isPosStaff: isPosStaffSig,
       isKitchenStaff: isKitchenStaffSig,
+      isDeliveryStaff: isDeliveryStaffSig,
       isOnline: isOnlineSig,
       isOfflineSession: isOfflineSessionSig,
       mustChangePassword: () => false,
@@ -106,6 +111,8 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
           ChefHat,
           Printer,
           PackageSearch,
+          Bike,
+          Tag,
         }),
       ],
       providers: [
@@ -164,5 +171,21 @@ describe('Navbar (dropdown Gestión y pastilla Sin conexión)', () => {
     expect(requestsMock.loadRequests).not.toHaveBeenCalled();
     expect(cashMock.ensureLoaded).not.toHaveBeenCalled();
     expect(kdsMock.startPosReadyNotifications).not.toHaveBeenCalled();
+  });
+
+  it('muestra Reparto y oculta KDS, Impresora y Gestión cuando el usuario es repartidor', () => {
+    isAdminSig.set(false);
+    isAdminOrManagerSig.set(false);
+    isPosStaffSig.set(false);
+    isKitchenStaffSig.set(false);
+    isDeliveryStaffSig.set(true);
+
+    const fixture = TestBed.createComponent(Navbar);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-delivery-link"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-kds-link"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-print-station-link"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="navbar-gestion-btn"]')).toBeNull();
   });
 });

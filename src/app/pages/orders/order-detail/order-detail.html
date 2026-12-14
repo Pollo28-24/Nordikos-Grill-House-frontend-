@@ -59,14 +59,35 @@
             </div>
 
             @if (order().estado_pedido !== 'cancelado' && order().estado_pago !== 'reembolsado' && saldoPendiente() > 0) {
-              <button
-                type="button"
-                (click)="showDiscountForm.set(!showDiscountForm())"
-                class="h-9 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <lucide-icon name="tag" class="w-3.5 h-3.5" />
-                <span>{{ showDiscountForm() ? 'Ocultar' : '+ Descuento / Cortesía' }}</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    maxlength="40"
+                    [ngModel]="couponCodeInput()"
+                    (ngModelChange)="couponCodeInput.set($event)"
+                    placeholder="Cupón (ej. NORDIKOS10)"
+                    class="h-9 w-36 sm:w-44 bg-[#121212] border border-white/15 rounded-xl px-3 text-xs uppercase text-white focus:outline-none focus:border-[#FFB300]"
+                  />
+                  <button
+                    type="button"
+                    (click)="applyOrderCoupon()"
+                    [disabled]="applyingCoupon() || !couponCodeInput().trim()"
+                    class="h-9 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-40 border border-emerald-500/35 text-emerald-300 text-xs font-bold cursor-pointer"
+                  >
+                    {{ applyingCoupon() ? '...' : 'Aplicar' }}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="showDiscountForm.set(!showDiscountForm())"
+                  class="h-9 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <lucide-icon name="tag" class="w-3.5 h-3.5" />
+                  <span>{{ showDiscountForm() ? 'Ocultar' : '+ Descuento / Cortesía' }}</span>
+                </button>
+              </div>
             }
           </div>
 
@@ -223,6 +244,43 @@
             }
           }
         </section>
+
+        @if (order().tipo_servicio_id === 3 && order().estado_pedido !== 'cancelado' && !growthService.schemaPending()) {
+          <section class="p-5 sm:p-6 rounded-2xl bg-[#1A1A1A] border border-white/10 space-y-3 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-zinc-200 flex items-center gap-2">
+                <lucide-icon name="bike" class="w-4 h-4 text-[#FFB300]" />
+                <span>Despacho Delivery</span>
+              </h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                {{ formatDeliveryState(order().estado_entrega) }}
+              </span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <select
+                [ngModel]="selectedDeliveryCourierId()"
+                (ngModelChange)="selectedDeliveryCourierId.set($event)"
+                class="flex-1 bg-[#121212] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FFB300]"
+              >
+                <option value="">Selecciona repartidor activo...</option>
+                @for (rep of growthService.couriers(); track rep.usuario_id) {
+                  <option [value]="rep.usuario_id">
+                    {{ rep.nombre_completo }} ({{ rep.entregas_activas }} activas)
+                  </option>
+                }
+              </select>
+              <button
+                type="button"
+                (click)="assignOrderCourier()"
+                [disabled]="assigningCourier() || !selectedDeliveryCourierId() || order().estado_pedido === 'entregado'"
+                class="h-9 px-4 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 disabled:opacity-40 text-zinc-950 text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                {{ assigningCourier() ? 'Asignando...' : (order().repartidor_id ? 'Reasignar Repartidor' : 'Asignar Repartidor') }}
+              </button>
+            </div>
+          </section>
+        }
       </div>
     }
 

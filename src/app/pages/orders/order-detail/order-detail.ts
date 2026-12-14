@@ -14,6 +14,9 @@ import { ToastService } from '@core/services/toast.service';
 import { TicketPrintComponent } from '@features/tickets/components/ticket-print.component';
 import { TicketService } from '@features/tickets/services/ticket.service';
 import { PaymentCheckoutModal } from '@features/payments/payment-checkout-modal/payment-checkout-modal';
+import { GrowthApi } from '@core/api/growth.api';
+import { GrowthService } from '@core/services/growth.service';
+import { formatDeliveryStateLabel } from '@core/models/growth.model';
 import {
   SupervisorPinModal,
   type SupervisorPinConfirmEvent,
@@ -61,6 +64,8 @@ export class OrderDetail implements OnInit {
   private tickService = inject(TickService);
   private toastService = inject(ToastService);
   private authService = inject(AuthService, { optional: true });
+  private growthApi = inject(GrowthApi);
+  readonly growthService = inject(GrowthService);
 
   readonly userRole = computed<UserRole>(() => {
     if (this.authService?.isAuthenticated() === true && this.authService?.profileLoaded()) {
@@ -85,6 +90,10 @@ export class OrderDetail implements OnInit {
   readonly discountTipo = signal<DescuentoTipo>('porcentaje');
   readonly discountEtiqueta = signal('');
   readonly discountValor = signal<number>(10);
+  readonly couponCodeInput = signal('');
+  readonly applyingCoupon = signal(false);
+  readonly selectedDeliveryCourierId = signal('');
+  readonly assigningCourier = signal(false);
 
   readonly pinModalOpen = signal(false);
   readonly pinAction = signal<'apply_discount' | 'void_discount' | 'void_payment' | 'cancel_order' | null>(null);
@@ -195,6 +204,10 @@ export class OrderDetail implements OnInit {
       }
 
       const loaded = this.order();
+      if (loaded?.tipo_servicio_id === 3) {
+        this.selectedDeliveryCourierId.set(String(loaded.repartidor_id || ''));
+        void this.growthService.loadDeliveryBoard(true);
+      }
       if (
         this.pendingOpenPaymentFromRoute() &&
         loaded &&
@@ -584,6 +597,47 @@ export class OrderDetail implements OnInit {
       if (data) {
         this.ticketService.printTicket(data, this.ticketType());
       }
+    }
+  }
+
+  formatDeliveryState(state: string | null | undefined): string {
+    return formatDeliveryStateLabel(state);
+  }
+
+  async applyOrderCoupon(): Promise<void> {
+    const id = this.orderIdNumber();
+    const code = this.couponCodeInput().trim().toUpperCase();
+    if (!id || !code) return;
+    this.applyingCoupon.set(true);
+    try {
+      const { data, error } = await this.growthApi.applyCouponToOrder(id, code);
+      if (error || data?.status !== 'success') {
+        this.feedback.showError(data?.message || 'No se pudo aplicar el cupón a la orden.');
+        return;
+      }
+      this.couponCodeInput.set('');
+      this.toastService.show(`Cupón ${data.codigo} aplicado correctamente.`, 'success');
+      await this.loadOrder(String(id));
+    } finally {
+      this.applyingCoupon.set(false);
+    }
+  }
+
+  async assignOrderCourier(): Promise<void> {
+    const id = this.orderIdNumber();
+    const courierId = this.selectedDeliveryCourierId();
+    if (!id || !courierId) return;
+    this.assigningCourier.set(true);
+    try {
+      const { data, error } = await this.growthService.assignCourier(id, courierId, true);
+      if (error || data?.status !== 'success') {
+        this.feedback.showError(data?.message || 'No se pudo asignar el repartidor.');
+        return;
+      }
+      this.toastService.show('Repartidor asignado a la orden.', 'success');
+      await this.loadOrder(String(id));
+    } finally {
+      this.assigningCourier.set(false);
     }
   }
 }
