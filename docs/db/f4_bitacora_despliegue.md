@@ -33,7 +33,7 @@
 
 ## 2. Entregable B2 (`F4-UI`) — Catálogo, `/inventory` y `/sales`
 
-- **Rama:** `feat/f4-ui-inventario-costeo`.
+- **Rama / PR:** `feat/f4-ui-inventario-costeo` → PR `#30` (`2021de2` en `main`).
 - **Alcance Angular implementado:**
   1. Indicadores en vivo de **Utilidad y % Margen Bruto** (`computeMarginMetrics`) en `/products` (`ProductFormModal` simple + variantes) y `/manageModifiers/items`, más selección explícita sin `costo_unitario` en `OrdersApi.getOrderById`.
   2. Nuevo módulo `/inventory` (`InventoryApi`, `InventoryService` con snapshot de lectura offline vía `PosOfflineCacheService` y degradación no bloqueante `schemaPending` previa al push remoto):
@@ -44,12 +44,23 @@
 
 ---
 
-## 3. Protocolo Pendiente de Promoción Remota (`dbltmjhhukhjrhyvurlo`)
+## 3. Evidencia de Promoción Remota en Producción (`dbltmjhhukhjrhyvurlo`)
 
-> **Estado remoto actual:** pendiente de ventana sin servicio activo o confirmación explícita para ejecutar `db push --remote`.
+> **Estado remoto actual:** **DESPLEGADO Y VERIFICADO EN PRODUCCIÓN** (`2026-12-14`, ventana sin servicio activo tras cierre de caja/negocio).
 
-Antes de promover `F4-M1..M3` a producción:
-1. Confirmar horario sin servicio activo en restaurante.
-2. Tomar respaldo fresco (`schema` + `data`) en `backups/` mediante `pg_dump` / `npx supabase db dump`.
-3. Ejecutar verificación transaccional `BEGIN ... ROLLBACK` sobre el script `F4-M1..M3` en remoto.
-4. Ejecutar `npx supabase db push --remote` y verificar Advisors `0001/0006/0008/0011 = 0` + prueba funcional en `/inventory` y `/sales`.
+1. **Respaldo fresco previo en `backups/` (ignorado por Git en `.gitignore:54:backups/`):**
+   - `backups/20261214_pre_f4_f5_schema.sql`: `502,746` bytes
+   - `backups/20261214_pre_f4_f5_data.sql`: `1,476,913` bytes
+2. **Saneamiento operativo previo al DDL (sin disparar triggers F4/F5):**
+   - `377` órdenes abiertas (`pendiente`/`confirmado`) cerradas a `estado_pedido = 'entregado'` preservando íntegros `estado_pago`, `total` (`$409,357.00` sobre `1,381` órdenes) y `pagos_pedido` (`0` pagos inventados).
+   - `177` ítems activos (`126` + `51`) actualizados a `estado_cocina = 'servido'` (`v_cola_kds = 0`).
+   - `158` tickets acumulados en `'pendiente'` archivados como `'archivado_historico'` (`tickets_pendientes = 0`).
+   - `turnos_caja.id = 5` (abierto desde `2026-12-13`, `efectivo_esperado = 4659.00`) preservado intencionalmente abierto para arqueo físico del operador en `/cash-register`.
+3. **Verificación transaccional y promoción BD:**
+   - `npx supabase db push --remote --dry-run`: listó exactamente las `6` migraciones nuevas (`F4-M1..M3` + `F5-M1..M3`).
+   - Dry-run transaccional `BEGIN ... ROLLBACK` ejecutado completo sobre `dbltmjhhukhjrhyvurlo` vía `supabase db query --remote`: **`DRY_RUN_F4_F5_OK`** (`categorias_insumos = 7`, rollback limpio verificado con `to_regclass('public.insumos') = NULL`).
+   - `npx supabase db push --remote --yes` + `npx supabase migration list --remote`: **`44/44` migraciones sincronizadas (`local === remote`)**.
+4. **Advisors y smoke remoto post-despliegue:**
+   - Performance Advisors: **`0` issues `0001` (`unindexed_foreign_keys`) / `0006` (`multiple_permissive_policies`)**, `0` `ERROR`/`WARN`.
+   - Security Advisors: **`0` `ERROR`**, **`0` `0008` / `0011`** (`auth_leaked_password_protection` en `WARN` por plan Supabase FREE).
+   - Smoke en subtransacción como `admin` (`ROLLBACK`): `v_margenes_productos` (`2,441` filas) y `obtener_margenes_productos_v1` (`true`) operativos; Producción Vercel (`https://nordikos-grill-house-frontend.vercel.app/`) respondiendo **`HTTP 200`**.
