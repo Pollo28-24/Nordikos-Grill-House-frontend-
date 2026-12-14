@@ -26,6 +26,7 @@ describe('Entregable A5 (UI-5): TicketQueueService', () => {
   let mockTickets: any[];
   let mockPendingCount: number;
   let updatePayloads: any[];
+  let capturedTicketSelectCols: string[];
 
   const samplePrintableOrder: PrintableOrder = {
     id: 101,
@@ -69,6 +70,7 @@ describe('Entregable A5 (UI-5): TicketQueueService', () => {
     mockTickets = [];
     mockPendingCount = 0;
     updatePayloads = [];
+    capturedTicketSelectCols = [];
 
     rpcSpy = jasmine.createSpy('rpc').and.resolveTo({ data: { status: 'success', tickets: [] }, error: null });
 
@@ -105,7 +107,10 @@ describe('Entregable A5 (UI-5): TicketQueueService', () => {
 
       if (table === 'tickets') {
         return {
-          select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
+          select: (cols: string, opts?: { count?: string; head?: boolean }) => {
+            if (!opts?.head) {
+              capturedTicketSelectCols.push(cols);
+            }
             if (opts?.head) {
               return {
                 in: () => Promise.resolve({ count: mockPendingCount, error: null }),
@@ -380,5 +385,26 @@ describe('Entregable A5 (UI-5): TicketQueueService', () => {
     const printedOrder = ticketServiceSpy.printPrintableOrder.calls.mostRecent().args[0];
     expect(printedOrder.items[0].nombreProducto).toBe('Ribeye 400g');
     expect(printedOrder.items[0].modificadores[0].nombre).toBe('Chimichurri');
+  });
+
+  it('loadQueue consulta únicamente columnas reales de public.tickets sin campos inexistentes (42703)', async () => {
+    await service.loadQueue();
+
+    expect(capturedTicketSelectCols.length).toBeGreaterThan(0);
+    const selected = capturedTicketSelectCols[0]
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    expect(selected).toContain('transporte_usado');
+    expect(selected).toContain('reclamado_en');
+    expect(selected).toContain('reclamado_por');
+    expect(selected).toContain('enviado_en');
+    expect(selected).toContain('impreso_en');
+
+    expect(selected).not.toContain('transporte');
+    expect(selected).not.toContain('reclamado_at');
+    expect(selected).not.toContain('impresora_id');
+    expect(selected).not.toContain('impreso_at');
   });
 });

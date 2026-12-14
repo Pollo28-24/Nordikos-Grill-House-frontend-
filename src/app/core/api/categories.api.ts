@@ -2,6 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import { Category } from '@core/models/category.model';
 
+export const CATEGORY_COLS =
+  'id, nombre, descripcion, orden, visible, estacion_cocina_default_id, created_at, updated_at';
+
 @Injectable({ providedIn: 'root' })
 export class CategoriesApi {
   private readonly supabase = inject(SupabaseService).client;
@@ -10,7 +13,7 @@ export class CategoriesApi {
   async getAll() {
     return this.supabase
       .from('categorias')
-      .select('*')
+      .select(CATEGORY_COLS)
       .order('orden', { ascending: true })
       .order('nombre', { ascending: true });
   }
@@ -19,7 +22,7 @@ export class CategoriesApi {
   async getAllAdmin() {
     return this.supabase
       .from('categorias')
-      .select('*, productos(id)')
+      .select(`${CATEGORY_COLS}, productos(id)`)
       .order('orden', { ascending: true })
       .order('nombre', { ascending: true });
   }
@@ -42,7 +45,7 @@ export class CategoriesApi {
         descripcion,
         ...(estacion_cocina_default_id !== null ? { estacion_cocina_default_id } : {}),
       })
-      .select()
+      .select(CATEGORY_COLS)
       .single();
   }
 
@@ -51,7 +54,7 @@ export class CategoriesApi {
       .from('categorias')
       .update({ ...updates, updated_at: new Date().toISOString() })
       .eq('id', this.parsedId(id))
-      .select('*')
+      .select(CATEGORY_COLS)
       .single();
   }
 

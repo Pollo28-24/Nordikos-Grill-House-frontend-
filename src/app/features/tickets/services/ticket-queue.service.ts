@@ -148,7 +148,7 @@ export class TicketQueueService {
       this.supabase
         .from('tickets')
         .select(
-          'id, order_id, tipo, impreso, estacion_cocina_id, ronda, estado_impresion, intentos_impresion, transporte, ultimo_error, reclamado_at, impresora_id, payload_resumen, created_at, impreso_at'
+          'id, order_id, tipo, impreso, estacion_cocina_id, ronda, estado_impresion, intentos_impresion, transporte_usado, ultimo_error, reclamado_en, reclamado_por, enviado_en, payload_resumen, created_at, impreso_en'
         )
         .neq('estado_impresion', 'archivado_historico')
         .order('created_at', { ascending: false })
@@ -396,7 +396,14 @@ export class TicketQueueService {
 
       const claimed = ((data?.tickets as QueuedTicketRow[]) ?? []);
       if (claimed.length === 0) {
-        await this.loadQueue();
+        const hasLocalActive =
+          this.pendingCount() > 0 ||
+          this.tickets().some(
+            (t) => t.estado_impresion === 'pendiente' || t.estado_impresion === 'reclamado'
+          );
+        if (hasLocalActive) {
+          await this.loadQueue();
+        }
         return;
       }
 

@@ -8,6 +8,9 @@ import { mapModifierCategory } from '../products.service';
 import { PUBLIC_MODIFIER_COLS, indexCatalogCosts, type AdminCatalogCostsPayload } from '../../api/products.api';
 import type { Json } from '../../models/database.types';
 
+export const MODIFIER_CATEGORY_COLS =
+  'id, nombre, descripcion, tipo_seleccion, min_selections, max_selections, obligatorio, orden_visual, visible, created_at, updated_at';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -45,7 +48,7 @@ export class ModifiersService {
       
       const { data, error } = await this.supabase
         .from('modificador_categorias')
-        .select('*')
+        .select(MODIFIER_CATEGORY_COLS)
         .order('nombre');
       
       if (error) {
@@ -62,7 +65,7 @@ export class ModifiersService {
       if (!this.isBrowser()) return [];
 
       const isManager = authScopeKey.endsWith(':manager') || this.isManagerUser();
-      const selectCols = `${PUBLIC_MODIFIER_COLS}, modificador_categorias (*)`;
+      const selectCols = `${PUBLIC_MODIFIER_COLS}, modificador_categorias (${MODIFIER_CATEGORY_COLS})`;
 
       const [modsRes, costsRes] = await Promise.all([
         this.supabase
