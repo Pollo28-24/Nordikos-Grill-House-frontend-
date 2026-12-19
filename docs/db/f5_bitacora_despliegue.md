@@ -66,3 +66,38 @@
    - Ramas activas conservadas exclusivamente: `main`, `menu` y `menupdf` (cero ramas de trabajo pendientes por mergear).
    - **Acciones finales en interfaz del propietario:** (1) configurar `latitud_local` / `longitud_local` en `/marketing`, (2) realizar arqueo físico y cerrar `turno_caja id = 5` en `/cash-register`, (3) revisar visualmente las pantallas en Producción Web y, tras aprobar las interfaces, (4) compilar/firmar el APK Android final (`npm run build && npx cap sync android && ./gradlew assembleRelease`).
    - *(Opcional futuro en plan Supabase Pro)* Activar *HaveIBeenPwned (Leaked Password Protection)* en Supabase Dashboard.
+
+---
+
+## 4. Auditoría Integral de Cierre BD (`2026-12-19`)
+
+Se ejecutó una revisión profunda de esquema, RLS, privilegios, triggers, vistas, `pg_cron`, RPCs de frontend vs BD, Edge Functions e integridad de datos sobre `dbltmjhhukhjrhyvurlo` frente al Plan Maestro (`Vol. 0..5`):
+
+### 4.1 Correcciones Aplicadas en Producción (`20261219180000_f5_hardening_auditoria_final.sql`)
+- **Rama / Migración:** `fix/bd-hardening-auditoria-final` — **`45/45` migraciones sincronizadas (`local === remote`)**.
+- **Rollback idempotente:** `supabase/rollbacks/rollback_f5_hardening_auditoria_final.sql`.
+- **Suite pgTAP:** `supabase/tests/database/f5_hardening_auditoria_final.test.sql` (`28` aserciones; ejecución local en Docker pendiente cuando Docker Desktop esté activo — verificado en remoto mediante smoke transaccional `BEGIN ... ROLLBACK`).
+- **4 defectos detectados y corregidos:**
+  1. **Privilegios de escritura en las 4 vistas `v_*` + `pg_default_acl` de `postgres`:** revocados `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE`/`REFERENCES`/`TRIGGER` de `PUBLIC`/`anon`/`authenticated` sobre `v_cola_kds`, `v_margenes_productos`, `v_mi_turno_caja_actual`, `v_resumen_ventas_diarias` (manteniendo solo `SELECT` para `authenticated`/`service_role`), y revocados privilegios por defecto de `postgres` sobre tablas y funciones nuevas en `public` para `PUBLIC`/`anon`/`authenticated`.
+  2. **Integridad de documentos de inventario (`compras_insumos`, `items_compra_insumo`, `conteos_fisicos`, `items_conteo_fisico`):** añadido trigger `privado.proteger_documentos_inventario()` + políticas RLS por estado (`borrador`/`abierto`) + bandera local `app.allow_inventory_doc_transition` en `confirmar_compra_insumos_v1` y `cerrar_conteo_fisico_v1` (reseteada a `'off'` antes de retornar). Impide crear compras ya confirmadas o conteos ya cerrados, y bloquea mutar/borrar documentos cerrados o sus líneas (por RLS -> `0` filas para `authenticated`, y `42501` en trigger incluso omitiendo RLS).
+  3. **`EXECUTE` de `anon`/`PUBLIC` en `privado.cliente_id_actual()`:** revocado explícitamente; solo `authenticated` y `service_role`.
+  4. **Depuración automática de tablas efímeras (`pg_cron`):** creada `privado.limpiar_datos_efimeros_operacion()` (solo `service_role`) y programado job diario **`limpiar-datos-efimeros-diario`** (`15 10 * * *`) para limpiar `privado.qr_lookup_rate_limit` (`> 24 h`) y `public.ubicaciones_repartidores` (`> 30 días`).
+
+### 4.2 Evidencia de Verificación Post-Despliegue (`2026-12-19`)
+- **Dry-run transaccional remoto (`BEGIN ... ROLLBACK`):** `DRY_RUN_HARDENING_OK`.
+- **Promoción y sincronía:** `npx supabase db push --remote --yes` + `migration list --remote` -> **`45/45` (`20260127000000..20261219180000`)**.
+- **Smoke funcional como admin real (`BEGIN ... ROLLBACK`):** `SMOKE_ADMIN_HARDENING_OK` (compra borrador -> confirmar RPC -> `0` filas mutables vía RLS + `42501` en trigger sin RLS; conteo abierto -> cerrar RPC -> `0` filas mutables vía RLS + `42501` en trigger sin RLS).
+- **Advisors y estado SQL:**
+  - `get_issues`: `security`, `performance`, `health` en `complete`; **`0` críticos**, **`0001 = 0`**, **`0006 = 0`**, **`0008 = 0`**, **`0011 = 0`** (`93` `unused_index` en `INFO`).
+  - `cron.job`: `2` jobs activos (`expirar-solicitudes-web`, `limpiar-datos-efimeros-diario`).
+  - `56` tablas en `public` y `4` vistas, todas las tablas con RLS activo (`tables_without_rls = 0`); `74/74` RPCs invocadas desde Angular existen en `public`; `orders_cancelado_pagado = 0`, `orders_descuadradas = 0`, `mesas_sin_qr = 0`.
+  - Validación Angular (ejecutada sobre `redesign/sistema-interno-mobile` @ `58f2b0f`): `ngc --noEmit = 0`, `tsc --noEmit (spec) = 0`, `ng test = 234 SUCCESS`.
+
+### 4.3 Pendientes Operativos y Diferidos (No Son Bugs de BD)
+- **Configuración y datos de negocio (propietario):**
+  - Configurar `latitud_local` / `longitud_local` en `/marketing` (`configuracion_operativa` actualmente en `NULL`).
+  - Cargar costos/insumos/recetas (`75/75` productos sin `costo` ni `estacion_cocina_id` individual — el ruteo KDS ya opera por `categorias.estacion_cocina_default_id`; `0` insumos/proveedores/recetas).
+  - Revisar y cerrar `turnos_caja.id = 6` (`abierto` desde `2026-12-16`), `14` órdenes abiertas (`pendiente`/`confirmado`), `54` ítems en `v_cola_kds`, `26` tickets en `pendiente` y `59` en `enviado` (`impreso = false`), más configurar perfiles en `configuracion_impresion`.
+  - *(Histórico pre-Fase 0)* `17` órdenes antiguas (`2026-02-28..2026-03-13`) conservan `numero_orden IS NULL` y `411` órdenes no canceladas siguen con `estado_pago = 'pendiente'`.
+- **Ramas / código:** mergear PR de `fix/bd-hardening-auditoria-final`, abrir/mergear PR de `redesign/sistema-interno-mobile` (`7` commits locales) y compilar/sincronizar APK Android final.
+- **Diferidos intencionalmente del Plan Maestro:** Etapa 2A multi-sucursal/PBAC (`sucursales`, `miembros_sucursal`, `permisos_rol`, `tiene_permiso()`), RPCs/UI de unión de mesas (`mesas.unida_a_mesa_id`), *Leaked Password Protection* (plan Supabase Pro), y escalamiento `100k–1M+` (`mv_ventas_historicas_diarias`, CFDI 4.0 / pasarelas en `supabase_vault`).
