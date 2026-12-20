@@ -14,7 +14,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path TO public, extensions, pg_catalog;
 
-SELECT plan(28);
+SELECT plan(27);
 
 -- Fixtures sintéticos (gerente autorizado para compras y conteos)
 INSERT INTO auth.users (
@@ -146,29 +146,17 @@ SELECT is(
 );
 
 -- 10..13) Compra confirmada y sus líneas no son mutables por authenticated (RLS filtra a 0 filas)
-SELECT is(
-  (WITH u AS (UPDATE public.compras_insumos SET total = 1 WHERE id = :compra_id RETURNING 1) SELECT count(*)::int FROM u),
-  0,
-  'Fix 2d: UPDATE authenticated sobre compra confirmada afecta 0 filas (RLS)'
-);
+WITH u AS (UPDATE public.compras_insumos SET total = 1 WHERE id = :compra_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2d: UPDATE authenticated sobre compra confirmada afecta 0 filas (RLS)') FROM u;
 
-SELECT is(
-  (WITH d AS (DELETE FROM public.compras_insumos WHERE id = :compra_id RETURNING 1) SELECT count(*)::int FROM d),
-  0,
-  'Fix 2e: DELETE authenticated sobre compra confirmada afecta 0 filas (RLS)'
-);
+WITH d AS (DELETE FROM public.compras_insumos WHERE id = :compra_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2e: DELETE authenticated sobre compra confirmada afecta 0 filas (RLS)') FROM d;
 
-SELECT is(
-  (WITH u AS (UPDATE public.items_compra_insumo SET cantidad = 99 WHERE id = :compra_item_id RETURNING 1) SELECT count(*)::int FROM u),
-  0,
-  'Fix 2f: UPDATE authenticated sobre línea de compra confirmada afecta 0 filas (RLS)'
-);
+WITH u AS (UPDATE public.items_compra_insumo SET cantidad = 99 WHERE id = :compra_item_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2f: UPDATE authenticated sobre línea de compra confirmada afecta 0 filas (RLS)') FROM u;
 
-SELECT is(
-  (WITH d AS (DELETE FROM public.items_compra_insumo WHERE id = :compra_item_id RETURNING 1) SELECT count(*)::int FROM d),
-  0,
-  'Fix 2g: DELETE authenticated sobre línea de compra confirmada afecta 0 filas (RLS)'
-);
+WITH d AS (DELETE FROM public.items_compra_insumo WHERE id = :compra_item_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2g: DELETE authenticated sobre línea de compra confirmada afecta 0 filas (RLS)') FROM d;
 
 -- 14) INSERT directo de conteo en estado 'cerrado' falla con 42501
 SELECT throws_ok(
@@ -203,23 +191,14 @@ SELECT is(
 );
 
 -- 18..20) Conteo cerrado y sus ítems no son mutables por authenticated (RLS filtra a 0 filas)
-SELECT is(
-  (WITH u AS (UPDATE public.conteos_fisicos SET notas = 'Alterado' WHERE id = :conteo_id RETURNING 1) SELECT count(*)::int FROM u),
-  0,
-  'Fix 2k: UPDATE authenticated sobre conteo cerrado afecta 0 filas (RLS)'
-);
+WITH u AS (UPDATE public.conteos_fisicos SET notas = 'Alterado' WHERE id = :conteo_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2k: UPDATE authenticated sobre conteo cerrado afecta 0 filas (RLS)') FROM u;
 
-SELECT is(
-  (WITH d AS (DELETE FROM public.conteos_fisicos WHERE id = :conteo_id RETURNING 1) SELECT count(*)::int FROM d),
-  0,
-  'Fix 2l: DELETE authenticated sobre conteo cerrado afecta 0 filas (RLS)'
-);
+WITH d AS (DELETE FROM public.conteos_fisicos WHERE id = :conteo_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2l: DELETE authenticated sobre conteo cerrado afecta 0 filas (RLS)') FROM d;
 
-SELECT is(
-  (WITH u AS (UPDATE public.items_conteo_fisico SET cantidad_contada = 999 WHERE id = :conteo_item_id RETURNING 1) SELECT count(*)::int FROM u),
-  0,
-  'Fix 2m: UPDATE authenticated sobre ítem de conteo cerrado afecta 0 filas (RLS)'
-);
+WITH u AS (UPDATE public.items_conteo_fisico SET cantidad_contada = 999 WHERE id = :conteo_item_id RETURNING 1)
+SELECT is(count(*)::int, 0, 'Fix 2m: UPDATE authenticated sobre ítem de conteo cerrado afecta 0 filas (RLS)') FROM u;
 
 RESET ROLE;
 
@@ -257,13 +236,17 @@ INSERT INTO privado.qr_lookup_rate_limit (bucket_key, hits, window_start)
 VALUES
   ('test:old', 5, now() - interval '2 days'),
   ('test:new', 1, now() - interval '1 hour')
-ON CONFLICT (bucket_key) DO UPDATE SET window_start = EXCLUDED.window_start;
+ON CONFLICT (bucket_key, window_start) DO NOTHING;
 
 SELECT ok(
-  (privado.limpiar_datos_efimeros_operacion() ->> 'qr_rate_limit_eliminados')::int >= 1
-  AND NOT EXISTS (SELECT 1 FROM privado.qr_lookup_rate_limit WHERE bucket_key = 'test:old')
+  (privado.limpiar_datos_efimeros_operacion() ->> 'qr_rate_limit_eliminados')::int >= 1,
+  'Fix 4a: limpiar_datos_efimeros_operacion() reporta >= 1 bucket expirado eliminado'
+);
+
+SELECT ok(
+  NOT EXISTS (SELECT 1 FROM privado.qr_lookup_rate_limit WHERE bucket_key = 'test:old')
   AND EXISTS (SELECT 1 FROM privado.qr_lookup_rate_limit WHERE bucket_key = 'test:new'),
-  'Fix 4: limpiar_datos_efimeros_operacion() elimina buckets >24h y preserva recientes'
+  'Fix 4b: limpiar_datos_efimeros_operacion() elimina buckets >24h y preserva recientes'
 );
 
 -- 26..28) Invariantes 0006, 0008 y 0011

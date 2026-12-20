@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -1718,6 +1717,9 @@ isOneToOne: false
 "calificar_pedido_v1":
 { Args: { "p_comentario"?: string,"p_order_id": number,"p_puntuacion_comida"?: number,"p_puntuacion_entrega"?: number,"p_puntuacion_general": number,"p_puntuacion_servicio"?: number }; Returns: Json
                            },
+"cambiar_disponibilidad_item_catalogo_v1":
+{ Args: { "p_disponible": boolean,"p_entidad": string,"p_id": number }; Returns: Json
+                           },
 "cambiar_estado_mesa_manual_v1":
 { Args: { "p_estado": string,"p_mesa_id": number }; Returns: Json
                            },
@@ -1869,6 +1871,12 @@ isOneToOne: false
                            },
 "rotar_token_qr_mesa_v1":
 { Args: { "p_mesa_id": number }; Returns: Json
+                           },
+"separar_mesa_v1":
+{ Args: { "p_mesa_id": number }; Returns: Json
+                           },
+"unir_mesas_v1":
+{ Args: { "p_mesa_principal_id": number,"p_mesa_secundaria_id": number }; Returns: Json
                            },
 "validar_cupon_v1":
 { Args: { "p_cliente_id"?: number,"p_codigo": string,"p_costo_envio"?: number,"p_subtotal"?: number,"p_tipo_servicio_id"?: number }; Returns: Json
