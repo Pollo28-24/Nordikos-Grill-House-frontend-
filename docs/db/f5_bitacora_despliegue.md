@@ -101,3 +101,48 @@ Se ejecutó una revisión profunda de esquema, RLS, privilegios, triggers, vista
   - *(Histórico pre-Fase 0)* `17` órdenes antiguas (`2026-02-28..2026-03-13`) conservan `numero_orden IS NULL` y `411` órdenes no canceladas siguen con `estado_pago = 'pendiente'`.
 - **Ramas / código:** mergear PR de `fix/bd-hardening-auditoria-final`, abrir/mergear PR de `redesign/sistema-interno-mobile` (`7` commits locales) y compilar/sincronizar APK Android final.
 - **Diferidos intencionalmente del Plan Maestro:** Etapa 2A multi-sucursal/PBAC (`sucursales`, `miembros_sucursal`, `permisos_rol`, `tiene_permiso()`), RPCs/UI de unión de mesas (`mesas.unida_a_mesa_id`), *Leaked Password Protection* (plan Supabase Pro), y escalamiento `100k–1M+` (`mv_ventas_historicas_diarias`, CFDI 4.0 / pasarelas en `supabase_vault`).
+
+---
+
+## 5. Cierre Oficial de la Mejora de Base de Datos Mono-Sucursal (`2026-12-20`)
+
+Por decisión explícita del propietario, la operación actual se mantiene **mono-sucursal** (`sucursal_id = 1`); con esto queda **oficialmente cerrada la mejora de base de datos de Nórdikos Grill House** sobre `dbltmjhhukhjrhyvurlo`.
+
+### 5.1 Alcance Incorporado en el Cierre (`feat/bd-cierre-final-mesas-y-86`)
+- **PR #35 previo mergeado a `origin/main` (`37e648a`):** `20261219180000_f5_hardening_auditoria_final.sql` (hardening de vistas, documentos de inventario, `cliente_id_actual()` y `pg_cron` diario).
+- **Migración final:** `supabase/migrations/20261220160000_f5_cierre_unir_mesas_y_disponibilidad_86.sql`
+- **Rollback idempotente:** `supabase/rollbacks/rollback_f5_cierre_unir_mesas_y_disponibilidad_86.sql` (verificado `rollback -> rollback -> reapply` en local con `ON_ERROR_STOP=1`).
+- **Suites pgTAP actualizadas / añadidas:**
+  - `supabase/tests/database/f5_cierre_unir_mesas_y_disponibilidad_86.test.sql` (`30` aserciones).
+  - `supabase/tests/database/f5_hardening_auditoria_final.test.sql` (`27` aserciones; CTEs de nivel superior, `ON CONFLICT (bucket_key, window_start) DO NOTHING` y validación explícita `Fix 4a`/`Fix 4b`).
+- **Tipos TypeScript regenerados:** `src/app/core/models/database.types.ts` (UTF-8 sin BOM, `--schema graphql_public,public`; diff aditivo únicamente con las 3 RPCs nuevas).
+
+### 5.2 Nuevas RPCs Listas para Integrar desde el Chat de Diseño
+| Función | ACL / Seguridad | Propósito |
+| :--- | :--- | :--- |
+| `public.unir_mesas_v1(p_mesa_principal_id, p_mesa_secundaria_id)` | `SECURITY DEFINER`, `search_path = ''`, solo `authenticated`/`service_role` | Une mesa secundaria a principal con bloqueo `ORDER BY id ASC FOR UPDATE`, prevención de ciclos, validación de órdenes activas en secundaria y registro en `registros_auditoria`. |
+| `public.separar_mesa_v1(p_mesa_id)` | `SECURITY DEFINER`, `search_path = ''`, solo `authenticated`/`service_role` | Separa mesa secundaria o libera las hijas desde la principal con registro en `registros_auditoria`. |
+| `public.cambiar_disponibilidad_item_catalogo_v1(p_entidad, p_id, p_disponible)` | `SECURITY DEFINER`, `search_path = ''`, solo `authenticated`/`service_role` | Control rápido «86» (disponibilidad operativa) para roles `admin`/`gerente`/`cajero`/`mesero`/`cocinero`. |
+| `public.resolver_mesa_por_token_qr(p_token_qr)` *(extendida)* | `SECURITY DEFINER`, `search_path = ''`, `anon`/`authenticated`/`service_role` | Conserva compatibilidad previa y añade dentro de `mesa`: `unida_a_mesa_id`, `mesa_principal_id` y `mesa_principal_numero`. |
+| `privado.sincronizar_estado_mesa_orden(p_mesa_id)` *(actualizada)* | `SECURITY DEFINER`, `search_path = ''`, solo `postgres` | Propaga `'ocupada'`/`orden_actual_id` a mesas unidas y desacopla automáticamente hijas al volver la principal a `'disponible'`. |
+| `public.cambiar_estado_mesa_manual_v1(p_mesa_id, p_estado)` *(actualizada)* | `SECURITY DEFINER`, `search_path = ''`, `authenticated`/`service_role` | Valida `TABLE_IS_MERGED` y `TABLE_HAS_MERGED_CHILDREN` ante cambios manuales. |
+
+### 5.3 Resultados del Gate y Verificación Remota
+- **Local pgTAP (`npx supabase test db`):** **`19/19` archivos, `680/680` subpruebas PASS** (`f5_hardening_auditoria_final.test.sql`: `27/27`, `f5_cierre_unir_mesas_y_disponibilidad_86.test.sql`: `30/30`).
+- **Typecheck read-only Angular / TS (sin compilación):** `npx ngc --noEmit -p tsconfig.app.json` -> **`0`**, `npx tsc --noEmit -p tsconfig.spec.json` -> **`0`**.
+- **Migraciones remotas (`dbltmjhhukhjrhyvurlo`):** **`46/46` sincronizadas** (`local === remote`, `20260127000000..20261220160000`).
+- **Advisors remotos (`get_issues` + SQL):** **`0` críticos/ERROR**, **`0006 = 0`**, **`0008 = 0`**, **`0011 = 0`** (`anon_security_definer_function_executable = 6`, `authenticated_security_definer_function_executable = 83` [80 previas + 3 nuevas], `auth_leaked_password_protection = 1` [plan Pro], `unused_index = 90` en `INFO`).
+- **Smoke transaccional remoto (`BEGIN ... ROLLBACK` como admin real `ed9c43a2-914a-4bf4-9b01-c009a98d096e`):** **`SMOKE_CIERRE_OK`** (`unir_mesas_v1` -> `resolver_mesa_por_token_qr` en mesa secundaria devolviendo `mesa_principal_id` -> `separar_mesa_v1` -> `cambiar_disponibilidad_item_catalogo_v1('producto', id, false/true)`).
+
+### 5.4 Alcance Diferido, Pendientes Operativos y Nota de Higiene Git
+- **Diferido intencionalmente (no bloquea operación actual):**
+  - **Etapa 2A multi-sucursal / PBAC:** `sucursales`, `miembros_sucursal`, `permisos_rol`, `tiene_permiso()` (se abrirá solo cuando exista una segunda sucursal real).
+  - **Leaked Password Protection:** requiere plan Supabase Pro.
+  - **Escalamiento `100k–1M+`:** `mv_ventas_historicas_diarias`, CFDI 4.0 / pasarelas en `supabase_vault`.
+- **Pendientes operativos en UI (datos del propietario, no bugs de BD):**
+  - Configurar `latitud_local` / `longitud_local` en `/marketing`.
+  - Cargar costos, insumos, proveedores y recetas (`75/75` productos sin `costo` ni `estacion_cocina_id` individual; el ruteo KDS ya opera por categoría).
+  - Realizar arqueo y cierre de `turnos_caja.id = 6`, depurar órdenes/ítems KDS/tickets pendientes de prueba y configurar `configuracion_impresion`.
+- **Nota de compilación y ramas UI:**
+  - **No se ejecutó ningún build** (`ng build`, `npm run build`, `cap sync` ni Gradle), ni se compiló el APK.
+  - El commit local no pusheado `d47fff2` en `main` local (`feat(ui): redesign internal POS and admin system mobile-first (Obsidian Hearth)`) y la rama `redesign/sistema-interno-mobile` se preservaron **intactos** y fuera de este PR para continuarlos en el chat de diseño.
