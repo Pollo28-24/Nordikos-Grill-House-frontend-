@@ -1,35 +1,45 @@
-<div 
+<div
   (click)="navigate.emit()"
-  class="group relative rounded-2xl border border-white/10 bg-[#1A1A1A] p-5 hover:border-[#FFB300]/40 transition-all shadow-md cursor-pointer select-none flex flex-col justify-between"
+  class="group relative rounded-2xl ops-surface p-5 hover:border-amber-500/40 transition-colors cursor-pointer select-none flex flex-col justify-between h-full"
+  [class.ops-section-accent]="category().visible"
 >
   <div>
     <!-- Top Row: Icono + Acciones con Touch Targets de 44px -->
     <div class="flex items-start justify-between gap-3 mb-3.5">
-      <div class="w-11 h-11 rounded-xl bg-[#FFB300]/10 border border-[#FFB300]/20 flex items-center justify-center text-[#FFB300] shrink-0">
-        <lucide-icon name="layers" class="w-5 h-5" />
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-[#FFB300] shrink-0">
+          <lucide-icon name="layers" class="w-5 h-5" />
+        </div>
+        <span class="px-2 py-0.5 rounded-md bg-[#0B0B0D] border border-white/10 text-xs font-semibold text-zinc-400 ops-tabular">
+          Orden #{{ category().orden_visual }}
+        </span>
       </div>
-      
+
       <!-- Botones de Acción Aislados (44x44px con stopPropagation) -->
-      <div class="flex items-center gap-2 opacity-100 sm:opacity-80 sm:group-hover:opacity-100 transition-opacity" (click)="$event.stopPropagation()">
-        <button 
-          (click)="edit.emit()" 
-          class="w-11 h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/10 flex items-center justify-center transition active:scale-95 cursor-pointer" 
+      <div class="flex items-center gap-2" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          (click)="edit.emit()"
+          class="w-11 h-11 rounded-xl bg-[#1B1B20] hover:bg-amber-500/15 text-zinc-200 hover:text-[#FFB300] border border-white/10 flex items-center justify-center transition active:scale-95 cursor-pointer"
           title="Editar categoría"
+          aria-label="Editar categoría"
         >
           <lucide-icon name="edit-3" class="w-4 h-4" />
         </button>
-        <button 
-          (click)="delete.emit()" 
-          class="w-11 h-11 rounded-xl bg-red-500/10 hover:bg-red-500/20 active:bg-red-500/30 text-red-400 border border-red-500/20 flex items-center justify-center transition active:scale-95 cursor-pointer" 
+        <button
+          type="button"
+          (click)="delete.emit()"
+          class="w-11 h-11 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 flex items-center justify-center transition active:scale-95 cursor-pointer"
           title="Eliminar categoría"
+          aria-label="Eliminar categoría"
         >
           <lucide-icon name="trash-2" class="w-4 h-4 text-red-400" />
         </button>
       </div>
     </div>
-    
+
     <!-- Título y Descripción -->
-    <h3 class="text-base sm:text-lg font-black text-white group-hover:text-[#FFB300] transition-colors line-clamp-1 mb-1">
+    <h3 class="text-base sm:text-lg font-bold text-zinc-100 group-hover:text-[#FFB300] transition-colors line-clamp-1 mb-1">
       {{ category().nombre }}
     </h3>
     <p class="text-xs text-zinc-400 line-clamp-2 min-h-8 leading-relaxed mb-3">
@@ -38,38 +48,39 @@
 
     <!-- Badges de Reglas y Visibilidad -->
     <div class="flex flex-wrap items-center gap-1.5 mb-3">
-      <!-- Tipo Selección -->
-      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/10 text-[#FFB300] border border-amber-500/20">
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-500/12 text-[#FFB300] border border-amber-500/25">
         {{ category().tipo_seleccion || 'CHECKBOX' }}
       </span>
 
-      <!-- Obligatoriedad -->
+      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#0B0B0D] text-zinc-300 border border-white/10 ops-tabular">
+        Mín {{ category().min_selections }} · Máx {{ category().max_selections }}
+      </span>
+
       @if (category().obligatorio) {
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-red-500/10 text-red-400 border border-red-500/20">
-          Requerido *
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-red-500/12 text-red-300 border border-red-500/25">
+          Requerido
         </span>
       } @else {
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-white/5">
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#1B1B20] text-zinc-400 border border-white/8">
           Opcional
         </span>
       }
 
-      <!-- Badge de Visibilidad -->
-      <span 
-        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ml-auto"
-        [ngClass]="category().visible ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'"
+      <span
+        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ml-auto"
+        [ngClass]="category().visible ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25' : 'bg-zinc-800 text-zinc-400 border-white/10'"
       >
-        <span class="w-1.5 h-1.5 rounded-full" [ngClass]="category().visible ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-zinc-500'"></span>
+        <span class="w-1.5 h-1.5 rounded-full" [ngClass]="category().visible ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
         {{ category().visible ? 'Activo' : 'Oculto' }}
       </span>
     </div>
   </div>
-  
-  <!-- Footer de Navegación Explícito: "Ver modificadores →" -->
-  <div class="pt-3 border-t border-white/5 flex items-center justify-between text-xs font-bold text-zinc-400 group-hover:text-[#FFB300] transition-colors">
-    <span class="text-[10px] uppercase tracking-wider text-zinc-500">Opciones</span>
+
+  <!-- Footer de Navegación Explícito -->
+  <div class="pt-3 border-t border-white/8 flex items-center justify-between text-xs font-bold text-zinc-400 group-hover:text-[#FFB300] transition-colors">
+    <span class="text-[11px] uppercase tracking-wider text-zinc-400">Opciones</span>
     <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#FFB300] group-hover:translate-x-1 transition-transform">
-      Ver modificadores
+      <span>Ver modificadores</span>
       <lucide-icon name="arrow-right" class="w-3.5 h-3.5" />
     </span>
   </div>

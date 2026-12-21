@@ -1,25 +1,25 @@
-<section class="flex flex-col h-full min-h-0 bg-[#121212] text-[#F5F5F5] overflow-hidden">
+<section class="flex flex-col h-full min-h-0 bg-[#0C0C10] text-[var(--color-ops-text)] overflow-hidden">
 
   <!-- FILTERS BAR -->
-  <div class="bg-[#121212] border-b border-white/10 px-4 py-3 flex flex-col gap-3 shrink-0 z-10">
-    
+  <div class="bg-[#15151B] border-b border-white/12 px-3 sm:px-4 py-2.5 flex flex-col gap-2.5 shrink-0 z-10">
+
     <!-- SEARCH -->
-    <div class="relative w-full shrink-0 group">
-      <lucide-icon
-        name="search"
-        class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 group-focus-within:text-[#FFB300] transition-colors"
-      />
+    <div class="ops-input-shell">
+      <lucide-icon name="search" class="w-4 h-4 text-zinc-400 shrink-0" />
       <input
         type="text"
         placeholder="Buscar producto..."
-        class="w-full h-11 pl-10 pr-10 rounded-xl bg-[#1A1A1A] border border-white/10 text-sm text-white placeholder:text-zinc-500 outline-none transition-all focus:border-[#FFB300] focus:ring-1 focus:ring-[#FFB300]/20"
+        [value]="searchInputValue()"
+        class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
         (input)="onSearchInput($any($event.target).value)"
       />
-      @if (searchTerm()) {
+      @if (searchInputValue()) {
         <button
-          (click)="onSearchInput('')"
-          class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+          type="button"
+          (click)="clearSearch()"
+          class="min-w-[40px] min-h-[40px] -mr-2 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/8 transition-colors cursor-pointer"
           title="Limpiar búsqueda"
+          aria-label="Limpiar búsqueda"
         >
           <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
         </button>
@@ -27,86 +27,89 @@
     </div>
 
     <!-- CATEGORIES SCROLL -->
-    <div class="w-full flex gap-2 overflow-x-auto pb-1 hide-scrollbar items-center select-none">
+    <div class="w-full flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-hide items-center select-none">
       <button
+        type="button"
         (click)="selectCategory(null)"
-        class="px-4 h-10 rounded-xl text-xs font-bold whitespace-nowrap transition-all border uppercase tracking-wider cursor-pointer"
-        [class.bg-[#FFB300]]="selectedCategory() === null"
-        [class.border-[#FFB300]]="selectedCategory() === null"
-        [class.text-[#121212]]="selectedCategory() === null"
-        [class.shadow-md]="selectedCategory() === null"
-        [class.bg-[#1A1A1A]]="selectedCategory() !== null"
-        [class.border-white\/10]="selectedCategory() !== null"
-        [class.text-zinc-400]="selectedCategory() !== null"
-        [class.hover:bg-white\/5]="selectedCategory() !== null"
-        [class.hover:text-white]="selectedCategory() !== null"
+        class="px-3.5 min-h-[40px] rounded-xl text-xs font-bold whitespace-nowrap transition-colors border uppercase tracking-wider cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+        [class]="selectedCategory() === null
+          ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]'
+          : 'bg-[#1E1E26] border-white/12 text-zinc-200 hover:bg-[#272732] hover:text-white'"
       >
-        TODOS
+        <span>Todos</span>
+        <span
+          class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ops-tabular"
+          [class]="selectedCategory() === null ? 'bg-black/15 text-[#09090B]' : 'bg-white/10 text-zinc-300'"
+        >
+          {{ totalVisibleProducts() }}
+        </span>
       </button>
 
       @for (c of categories(); track c.id) {
-        <button
-          (click)="selectCategory(c.id)"
-          class="px-4 h-10 rounded-xl text-xs font-bold whitespace-nowrap transition-all border uppercase tracking-wider cursor-pointer"
-          [class.bg-[#FFB300]]="selectedCategory() === c.id"
-          [class.border-[#FFB300]]="selectedCategory() === c.id"
-          [class.text-[#121212]]="selectedCategory() === c.id"
-          [class.shadow-md]="selectedCategory() === c.id"
-          [class.bg-[#1A1A1A]]="selectedCategory() !== c.id"
-          [class.border-white\/10]="selectedCategory() !== c.id"
-          [class.text-zinc-400]="selectedCategory() !== c.id"
-          [class.hover:bg-white\/5]="selectedCategory() !== c.id"
-          [class.hover:text-white]="selectedCategory() !== c.id"
-        >
-          {{ c.nombre }}
-        </button>
+        @if (categoryCounts()[c.id + '']) {
+          <button
+            type="button"
+            (click)="selectCategory(c.id)"
+            class="px-3.5 min-h-[40px] rounded-xl text-xs font-bold whitespace-nowrap transition-colors border uppercase tracking-wider cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+            [class]="selectedCategory() === c.id
+              ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]'
+              : 'bg-[#1E1E26] border-white/12 text-zinc-200 hover:bg-[#272732] hover:text-white'"
+          >
+            <span>{{ c.nombre }}</span>
+            <span
+              class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ops-tabular"
+              [class]="selectedCategory() === c.id ? 'bg-black/15 text-[#09090B]' : 'bg-white/10 text-zinc-300'"
+            >
+              {{ categoryCounts()[c.id + ''] }}
+            </span>
+          </button>
+        }
       }
     </div>
 
   </div>
 
-  <!-- PRODUCT GRID (COMPACT & RESPONSIVE) -->
-  <div class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 custom-scrollbar overscroll-contain">
+  <!-- PRODUCT GRID -->
+  <div class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3.5 custom-scrollbar overscroll-contain">
 
     @if (loadingProducts()) {
-      <div class="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-        @for (i of [1,2,3,4,5,6,7,8]; track i) {
-          <div class="h-24 sm:h-56 rounded-2xl bg-[#1A1A1A] animate-pulse border border-white/5"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+        @for (i of [1,2,3,4,5,6,7,8,9,10,11,12]; track i) {
+          <div class="h-[76px] rounded-xl bg-[#1B1B23] animate-pulse border border-white/10"></div>
         }
       </div>
-    } 
-    @else {
+    } @else {
 
       @if (groups().length === 0) {
-        <div class="flex flex-col items-center justify-center py-20 text-zinc-600">
-          <lucide-icon name="package-search" class="w-12 h-12 mb-3 text-zinc-700" />
-          <p class="text-xs font-bold uppercase tracking-wider text-zinc-400">Sin productos disponibles</p>
+        <div class="flex flex-col items-center justify-center py-20 text-zinc-500">
+          <lucide-icon name="package-search" class="w-11 h-11 mb-3 text-zinc-600" />
+          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Sin productos disponibles</p>
         </div>
-      } 
-      @else {
+      } @else {
 
-        <div class="flex flex-col gap-6 sm:gap-8 pb-4">
+        <div class="flex flex-col gap-5 pb-6">
           @for (group of groups(); track group.category.id) {
-            <div class="space-y-3">
-              <!-- CATEGORY HEADER (Solo visible en modo TODOS) -->
+            <div class="space-y-2.5">
               @if (selectedCategory() === null) {
-                <div class="flex items-center gap-3 py-1 bg-[#121212]">
-                  <div class="h-px grow bg-white/10"></div>
-                  <h2 class="text-[10px] sm:text-xs font-black text-[#FFB300] uppercase tracking-[0.2em] whitespace-nowrap px-3.5 py-1 rounded-full border border-amber-500/20 bg-amber-500/10">
+                <div class="flex items-center gap-2.5 py-0.5">
+                  <span class="w-1 h-4 rounded-full bg-[#FFB300] shrink-0"></span>
+                  <h2 class="text-xs font-bold text-zinc-200 uppercase tracking-wider whitespace-nowrap">
                     {{ group.category.nombre }}
                   </h2>
-                  <div class="h-px grow bg-white/10"></div>
+                  <span class="px-2 py-0.5 rounded-full bg-[#1B1B23] border border-white/12 text-[11px] font-bold text-zinc-300 ops-tabular">
+                    {{ group.items.length }}
+                  </span>
+                  <div class="h-px grow bg-white/12"></div>
                 </div>
               }
 
-              <!-- DESKTOP GRID / MOBILE LIST -->
-              <div class="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5 sm:gap-3">
-
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5">
                 @for (p of group.items; track p.id) {
                   <app-product-card
                     [product]="p"
                     [cartQuantity]="getQty(p.id)"
                     (select)="quickAdd(p, $event)"
+                    (decrement)="quickDecrement(p, $event)"
                     (customize)="openProduct(p, $event)"
                   />
                 }

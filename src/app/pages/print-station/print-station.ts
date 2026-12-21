@@ -29,31 +29,31 @@ import {
   template: `
     <app-navbar />
 
-    <div class="min-h-screen bg-[#0D0D10] text-[#F5F5F5] pb-16">
-      <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+    <div class="min-h-screen bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] pb-12">
+      <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
         <!-- Header -->
-        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <section class="ops-surface rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
               <lucide-icon name="printer" class="w-6 h-6 text-[#FFB300]" />
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2.5 flex-wrap">
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
                   Estación Impresora
                 </h1>
                 <span
                   data-testid="station-status-pill"
-                  class="px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider border"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border"
                   [class]="isRunning()
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-zinc-800 border-white/10 text-zinc-400'"
+                    : 'bg-[#1B1B20] border-white/12 text-zinc-400'"
                 >
                   {{ isRunning() ? 'Estación Activa' : 'Estación Detenida' }}
                 </span>
               </div>
-              <p class="text-xs sm:text-sm text-zinc-400">
-                Cola de impresión térmica y web en vivo (ADR-009: Bluetooth, RawBT, Web y Desktop).
+              <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+                Cola de impresión térmica y web en vivo (Bluetooth ESC/POS, RawBT, Web y Desktop).
               </p>
             </div>
           </div>
@@ -63,10 +63,10 @@ import {
               type="button"
               (click)="scanBluetooth()"
               data-testid="station-bt-btn"
-              class="h-10 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+              class="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               [class]="isBluetoothConnected()
                 ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
-                : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]'"
+                : 'bg-[#1B1B20] border-white/14 text-zinc-200 hover:bg-[#222228]'"
             >
               <lucide-icon [name]="isBluetoothConnected() ? 'wifi' : 'wifi-off'" class="w-4 h-4" />
               <span>
@@ -79,10 +79,10 @@ import {
               (click)="toggleStation()"
               [disabled]="!selectedProfile() && !isRunning()"
               data-testid="station-toggle-btn"
-              class="h-10 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition disabled:opacity-40"
+              class="px-4 text-xs uppercase tracking-wider"
               [class]="isRunning()
-                ? 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200'
-                : 'bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950'"
+                ? 'min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl font-bold cursor-pointer bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 disabled:opacity-40'
+                : 'ops-btn-primary'"
             >
               <lucide-icon [name]="isRunning() ? 'square' : 'play'" class="w-4 h-4" />
               <span>{{ isRunning() ? 'Detener estación' : 'Iniciar estación' }}</span>
@@ -93,7 +93,7 @@ import {
               (click)="refresh()"
               [disabled]="loading() || processing()"
               data-testid="station-refresh-btn"
-              class="h-10 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+              class="ops-btn-secondary px-3.5 text-xs"
             >
               <lucide-icon
                 name="refresh-cw"
@@ -114,10 +114,10 @@ import {
             <div class="flex items-start gap-3">
               <lucide-icon name="alert-triangle" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
               <div class="space-y-1">
-                <h2 class="text-sm font-extrabold text-amber-200">
+                <h2 class="text-sm font-bold text-amber-200">
                   Archivo histórico requerido antes de auto-impresión
                 </h2>
-                <p class="text-xs text-amber-100/80">
+                <p class="text-xs text-amber-100/85 leading-relaxed">
                   Hay {{ pendingCount() }} tickets pendientes en cola histórica. Debés archivarlos antes de activar auto-impresión para evitar que salgan tickets viejos.
                 </p>
               </div>
@@ -129,13 +129,13 @@ import {
                 (click)="archivePending()"
                 [disabled]="archiving()"
                 data-testid="archive-pending-btn"
-                class="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer transition disabled:opacity-50"
+                class="ops-btn-primary px-4 text-xs uppercase tracking-wider shrink-0"
               >
                 <lucide-icon name="archive" class="w-4 h-4" />
                 <span>{{ archiving() ? 'Archivando...' : 'Archivar pendientes históricos' }}</span>
               </button>
             } @else {
-              <span class="text-[11px] font-semibold text-amber-200/80 shrink-0">
+              <span class="text-xs font-semibold text-amber-200/85 shrink-0">
                 Solicitá a Caja o Gerencia archivar pendientes
               </span>
             }
@@ -143,22 +143,22 @@ import {
         }
 
         @if (error()) {
-          <div class="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          <div class="rounded-2xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200 font-medium">
             {{ error() }}
           </div>
         }
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           <!-- Columna Perfiles -->
           <section class="lg:col-span-5 space-y-4">
-            <div class="bg-[#16161B] border border-white/10 rounded-2xl p-4 space-y-4">
+            <div class="ops-surface rounded-2xl p-4 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <h2 class="text-sm font-black uppercase tracking-wider text-white">
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white">
                     Perfiles de Estación
                   </h2>
-                  <p class="text-xs text-zinc-400">
-                    Configuración de transporte, papel, estación y copias.
+                  <p class="text-xs text-zinc-400 mt-0.5">
+                    Transporte, ancho de papel, estación y copias.
                   </p>
                 </div>
 
@@ -167,7 +167,7 @@ import {
                     type="button"
                     (click)="openNewProfileForm()"
                     data-testid="new-profile-btn"
-                    class="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                    class="ops-btn-secondary px-3 text-xs shrink-0"
                   >
                     <lucide-icon name="plus" class="w-4 h-4 text-[#FFB300]" />
                     <span>Nuevo</span>
@@ -176,8 +176,8 @@ import {
               </div>
 
               @if (profiles().length === 0) {
-                <div class="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-zinc-400">
-                  No hay perfiles cargados en <code class="text-zinc-300">configuracion_impresion</code>.
+                <div class="rounded-xl border border-dashed border-white/12 bg-[#0B0B0D]/60 p-5 text-center text-xs text-zinc-400">
+                  No hay perfiles cargados en <code class="text-zinc-200">configuracion_impresion</code>.
                   @if (canManageProfiles()) {
                     Creá uno para operar esta terminal como estación.
                   }
@@ -186,26 +186,26 @@ import {
                 <div class="space-y-2.5">
                   @for (profile of profiles(); track profile.id) {
                     <div
-                      class="rounded-xl border p-3 transition"
+                      class="rounded-xl border p-3 transition-colors"
                       [class]="selectedProfileId() === profile.id
-                        ? 'bg-amber-500/10 border-amber-500/45'
-                        : 'bg-zinc-900/60 border-white/10 hover:border-white/20'"
+                        ? 'bg-amber-500/10 border-amber-500/50'
+                        : 'bg-[#1B1B20]/70 border-white/10 hover:border-white/20'"
                     >
                       <div class="flex items-start justify-between gap-2">
                         <button
                           type="button"
                           (click)="selectProfile(profile.id)"
-                          class="text-left min-w-0 flex-1 cursor-pointer"
+                          class="text-left min-w-0 flex-1 min-h-[44px] cursor-pointer"
                         >
                           <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm text-white truncate">
                               {{ profile.nombre_dispositivo }}
                             </span>
-                            <span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold uppercase text-zinc-300">
+                            <span class="px-2 py-0.5 rounded-md bg-white/8 text-[10px] font-bold uppercase text-zinc-300 ops-tabular">
                               {{ profile.transporte }} · {{ profile.ancho_papel_mm }}mm
                             </span>
                             @if (profile.auto_imprimir) {
-                              <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-[10px] font-bold text-emerald-300">
+                              <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
                                 Auto ON
                               </span>
                             }
@@ -215,7 +215,7 @@ import {
                               </span>
                             }
                           </div>
-                          <p class="text-[11px] text-zinc-400 mt-1">
+                          <p class="text-[11px] text-zinc-400 mt-1 ops-tabular">
                             Estación: {{ profile.estaciones_cocina?.nombre || 'Todas' }} · Copias: {{ profile.copias }} · Tipos: {{ profile.tipos_ticket.join(', ') }}
                           </p>
                         </button>
@@ -226,17 +226,19 @@ import {
                               type="button"
                               (click)="editProfile(profile)"
                               title="Editar perfil"
-                              class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
+                              aria-label="Editar perfil"
+                              class="w-11 h-11 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                             >
-                              <lucide-icon name="pencil" class="w-3.5 h-3.5" />
+                              <lucide-icon name="pencil" class="w-4 h-4" />
                             </button>
                             <button
                               type="button"
                               (click)="removeProfile(profile.id)"
                               title="Eliminar perfil"
-                              class="p-1.5 rounded-lg hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 cursor-pointer"
+                              aria-label="Eliminar perfil"
+                              class="w-11 h-11 rounded-xl hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
                             >
-                              <lucide-icon name="trash-2" class="w-3.5 h-3.5" />
+                              <lucide-icon name="trash-2" class="w-4 h-4" />
                             </button>
                           </div>
                         }
@@ -251,40 +253,40 @@ import {
                 <form
                   (ngSubmit)="saveProfile()"
                   data-testid="profile-form"
-                  class="pt-3 border-t border-white/10 space-y-3"
+                  class="pt-4 border-t border-white/10 space-y-3"
                 >
                   <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-black uppercase tracking-wider text-[#FFB300]">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-[#FFB300]">
                       {{ formId() ? 'Editar perfil' : 'Nuevo perfil de estación' }}
                     </h3>
                     <button
                       type="button"
                       (click)="formOpen.set(false)"
-                      class="text-xs text-zinc-400 hover:text-white cursor-pointer"
+                      class="min-h-[36px] px-2.5 rounded-lg text-xs text-zinc-400 hover:text-white hover:bg-white/8 cursor-pointer"
                     >
                       Cancelar
                     </button>
                   </div>
 
                   <div>
-                    <label class="block text-[11px] font-bold text-zinc-400 mb-1">Nombre de estación</label>
+                    <label class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">Nombre de estación</label>
                     <input
                       type="text"
                       [(ngModel)]="formNombre"
                       name="nombre_dispositivo"
                       required
                       placeholder="Ej. Impresora Parrilla 80mm"
-                      class="w-full h-9 px-3 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white focus:outline-none focus:border-[#FFB300]"
+                      class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-white focus:outline-none focus:border-[#FFB300]"
                     />
                   </div>
 
-                  <div class="grid grid-cols-2 gap-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label class="block text-[11px] font-bold text-zinc-400 mb-1">Transporte</label>
+                      <label class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">Transporte</label>
                       <select
                         [(ngModel)]="formTransporte"
                         name="transporte"
-                        class="w-full h-9 px-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                        class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-white focus:outline-none focus:border-[#FFB300]"
                       >
                         <option value="web">Web / Navegador</option>
                         <option value="rawbt">RawBT (Android)</option>
@@ -294,11 +296,11 @@ import {
                     </div>
 
                     <div>
-                      <label class="block text-[11px] font-bold text-zinc-400 mb-1">Estación cocina</label>
+                      <label class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">Estación cocina</label>
                       <select
                         [(ngModel)]="formEstacionId"
                         name="estacion_cocina_id"
-                        class="w-full h-9 px-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                        class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-white focus:outline-none focus:border-[#FFB300]"
                       >
                         <option [ngValue]="null">Todas las estaciones</option>
                         @for (st of stations(); track st.id) {
@@ -310,11 +312,11 @@ import {
 
                   <div class="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label class="block text-[11px] font-bold text-zinc-400 mb-1">Ancho papel</label>
+                      <label class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">Ancho papel</label>
                       <select
                         [(ngModel)]="formAnchoPapel"
                         name="ancho_papel_mm"
-                        class="w-full h-9 px-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                        class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-white focus:outline-none focus:border-[#FFB300]"
                       >
                         <option [ngValue]="58">58 mm</option>
                         <option [ngValue]="80">80 mm</option>
@@ -322,25 +324,27 @@ import {
                     </div>
 
                     <div>
-                      <label class="block text-[11px] font-bold text-zinc-400 mb-1">Copias (1-5)</label>
+                      <label class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">Copias (1-5)</label>
                       <input
                         type="number"
+                        inputmode="numeric"
                         min="1"
                         max="5"
                         [(ngModel)]="formCopias"
                         name="copias"
-                        class="w-full h-9 px-3 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                        class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-white ops-tabular focus:outline-none focus:border-[#FFB300]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <span class="block text-[11px] font-bold text-zinc-400 mb-1.5">Tipos de ticket</span>
+                    <span class="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Tipos de ticket</span>
                     <div class="flex flex-wrap gap-2">
                       @for (t of availableTicketTypes; track t.value) {
-                        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/10 text-xs text-zinc-200 cursor-pointer">
+                        <label class="min-h-[44px] flex items-center gap-2 px-3 rounded-xl bg-[#0B0B0D] border border-white/12 text-xs text-zinc-200 cursor-pointer">
                           <input
                             type="checkbox"
+                            class="w-4 h-4 accent-[#FFB300]"
                             [checked]="formTipos.includes(t.value)"
                             (change)="toggleTicketType(t.value)"
                           />
@@ -352,7 +356,7 @@ import {
 
                   <div class="space-y-2 pt-1">
                     <label
-                      class="flex items-start gap-2 text-xs"
+                      class="flex items-start gap-2.5 text-xs p-2.5 rounded-xl bg-[#0B0B0D] border border-white/10"
                       [class]="autoPrintCheckboxDisabled() ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
                     >
                       <input
@@ -361,21 +365,21 @@ import {
                         (change)="formAutoImprimir = $any($event.target).checked"
                         [disabled]="autoPrintCheckboxDisabled()"
                         data-testid="auto-imprimir-checkbox"
-                        class="mt-0.5"
+                        class="mt-0.5 w-4 h-4 accent-[#FFB300]"
                       />
                       <div>
                         <span class="font-bold text-white">Auto-imprimir al llegar tickets nuevos</span>
                         @if (autoPrintCheckboxDisabled()) {
-                          <p class="text-[11px] text-amber-300">
+                          <p class="text-[11px] text-amber-300 mt-0.5">
                             Bloqueado: primero archivá los {{ pendingCount() }} tickets pendientes históricos.
                           </p>
                         }
                       </div>
                     </label>
 
-                    <label class="flex items-center gap-2 text-xs cursor-pointer">
-                      <input type="checkbox" [(ngModel)]="formActivo" name="activo" />
-                      <span class="text-zinc-300">Perfil activo</span>
+                    <label class="flex items-center gap-2.5 text-xs p-2.5 rounded-xl bg-[#0B0B0D] border border-white/10 cursor-pointer">
+                      <input type="checkbox" class="w-4 h-4 accent-[#FFB300]" [(ngModel)]="formActivo" name="activo" />
+                      <span class="text-zinc-200 font-semibold">Perfil activo</span>
                     </label>
                   </div>
 
@@ -383,7 +387,7 @@ import {
                     type="submit"
                     [disabled]="savingProfile()"
                     data-testid="save-profile-btn"
-                    class="w-full h-10 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                    class="ops-btn-primary w-full text-xs uppercase tracking-wider"
                   >
                     {{ savingProfile() ? 'Guardando...' : 'Guardar perfil' }}
                   </button>
@@ -394,13 +398,13 @@ import {
 
           <!-- Columna Cola de Tickets -->
           <section class="lg:col-span-7">
-            <div class="bg-[#16161B] border border-white/10 rounded-2xl p-4 space-y-4">
+            <div class="ops-surface rounded-2xl p-4 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 class="text-sm font-black uppercase tracking-wider text-white">
+                  <h2 class="text-sm font-bold uppercase tracking-wider text-white ops-tabular">
                     Cola de Tickets ({{ tickets().length }})
                   </h2>
-                  <p class="text-xs text-zinc-400">
+                  <p class="text-xs text-zinc-400 ops-tabular mt-0.5">
                     Pendientes activos: {{ pendingCount() }}
                     @if (lastActivityAt(); as last) {
                       · Último lote: {{ last | date:'shortTime' }}
@@ -414,69 +418,140 @@ import {
                     (click)="processNow()"
                     [disabled]="processing()"
                     data-testid="claim-now-btn"
-                    class="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-50"
+                    class="ops-btn-secondary px-3.5 text-xs"
                   >
                     Reclamar e imprimir lote
                   </button>
                 }
               </div>
 
-              @if (tickets().length === 0) {
-                <div class="rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-zinc-400">
-                  No hay tickets recientes fuera de archivo histórico.
+              <!-- Filtro rápido de cola -->
+              <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+                <button
+                  type="button"
+                  (click)="ticketFilter.set('all')"
+                  class="min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ops-tabular"
+                  [class]="ticketFilter() === 'all' ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]' : 'bg-[#1B1B20] border-white/10 text-zinc-300'"
+                >
+                  Todos ({{ tickets().length }})
+                </button>
+                <button
+                  type="button"
+                  (click)="ticketFilter.set('pending')"
+                  class="min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ops-tabular"
+                  [class]="ticketFilter() === 'pending' ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]' : 'bg-[#1B1B20] border-white/10 text-zinc-300'"
+                >
+                  Activos ({{ pendingQueueCount() }})
+                </button>
+                <button
+                  type="button"
+                  (click)="ticketFilter.set('error')"
+                  class="min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ops-tabular"
+                  [class]="ticketFilter() === 'error' ? 'bg-rose-500/20 border-rose-500 text-rose-200' : 'bg-[#1B1B20] border-white/10 text-zinc-200'"
+                >
+                  Con error ({{ errorQueueCount() }})
+                </button>
+                <button
+                  type="button"
+                  (click)="ticketFilter.set('printed')"
+                  class="min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ops-tabular"
+                  [class]="ticketFilter() === 'printed' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-200' : 'bg-[#1B1B20] border-white/10 text-zinc-200'"
+                >
+                  Impresos ({{ printedQueueCount() }})
+                </button>
+              </div>
+
+              @if (filteredTickets().length === 0) {
+                <div class="rounded-xl border border-dashed border-white/12 bg-[#0B0B0D]/60 p-8 text-center text-xs text-zinc-400">
+                  No hay tickets en esta vista.
                 </div>
               } @else {
                 <div class="space-y-2.5">
-                  @for (ticket of tickets(); track ticket.id) {
+                  @for (ticket of filteredTickets(); track ticket.id) {
                     <article
                       [attr.data-testid]="'ticket-row-' + ticket.id"
-                      class="rounded-xl border border-white/10 bg-zinc-900/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      class="rounded-xl border border-white/10 bg-[#1B1B20]/70 p-3.5 flex flex-col gap-3"
                     >
-                      <div class="space-y-1 min-w-0">
+                      <div class="space-y-1.5 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                          <span class="font-black text-sm text-white">
+                          <span class="font-bold text-sm text-white ops-tabular">
                             Orden #{{ ticket.payload_resumen?.numero_orden || ticket.order_id }}
                           </span>
-                          <span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold uppercase text-zinc-300">
+                          <span class="px-2 py-0.5 rounded-md bg-white/8 text-[10px] font-bold uppercase text-zinc-300">
                             {{ formatTicketType(ticket.tipo) }}
                           </span>
                           @if (ticket.estacion_nombre || ticket.payload_resumen?.estacion_nombre) {
-                            <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-[10px] font-bold text-amber-300">
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/25 text-[10px] font-bold text-amber-300">
                               {{ ticket.estacion_nombre || ticket.payload_resumen?.estacion_nombre }}
                             </span>
                           }
-                          <span class="px-2 py-0.5 rounded-md bg-zinc-800 text-[10px] font-bold text-zinc-300">
+                          <span class="px-2 py-0.5 rounded-md bg-[#0B0B0D] border border-white/10 text-[10px] font-bold text-zinc-300 ops-tabular">
                             Ronda {{ ticket.ronda }}
                           </span>
+                          @if (ticket.payload_resumen?.adicional) {
+                            <span class="px-2 py-0.5 rounded-md bg-orange-500/15 border border-orange-500/30 text-[10px] font-bold uppercase text-orange-300">
+                              Adicional
+                            </span>
+                          }
                           <span
-                            class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase"
+                            class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase"
                             [class]="statusBadgeClass(ticket.estado_impresion)"
                           >
                             {{ ticket.estado_impresion }}
                           </span>
                         </div>
 
-                        <p class="text-[11px] text-zinc-400">
+                        @if (ticket.payload_resumen?.tipo_servicio || ticket.payload_resumen?.numero_mesa || ticket.payload_resumen?.mesa_nombre || ticket.payload_resumen?.order_item_ids?.length) {
+                          <p class="text-xs text-zinc-300 font-medium ops-tabular">
+                            @if (ticket.payload_resumen?.tipo_servicio) {
+                              <span>{{ ticket.payload_resumen?.tipo_servicio }}</span>
+                            }
+                            @if (ticket.payload_resumen?.numero_mesa || ticket.payload_resumen?.mesa_nombre) {
+                              <span> · Mesa {{ ticket.payload_resumen?.numero_mesa || ticket.payload_resumen?.mesa_nombre }}</span>
+                            }
+                            @if (ticket.payload_resumen?.zona_nombre) {
+                              <span> ({{ ticket.payload_resumen?.zona_nombre }})</span>
+                            }
+                            @if (ticket.payload_resumen?.order_item_ids?.length) {
+                              <span> · {{ ticket.payload_resumen?.order_item_ids?.length }} ítems</span>
+                            }
+                          </p>
+                        }
+
+                        <p class="text-[11px] text-zinc-400 ops-tabular">
                           Ticket #{{ ticket.id }} · Intentos: {{ ticket.intentos_impresion }} · {{ ticket.created_at | date:'short' }}
                           @if (ticket.transporte_usado) {
                             · Vía {{ ticket.transporte_usado }}
                           }
+                          @if (ticket.impreso_en) {
+                            · Impreso {{ ticket.impreso_en | date:'HH:mm' }}
+                          } @else if (ticket.enviado_en) {
+                            · Enviado {{ ticket.enviado_en | date:'HH:mm' }}
+                          } @else if (ticket.reclamado_en) {
+                            · Reclamado {{ ticket.reclamado_en | date:'HH:mm' }}
+                          }
                         </p>
 
+                        @if (ticket.payload_resumen?.nota_general) {
+                          <p class="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5">
+                            Nota: "{{ ticket.payload_resumen?.nota_general }}"
+                          </p>
+                        }
+
                         @if (ticket.ultimo_error) {
-                          <p class="text-[11px] text-rose-300 font-medium">
+                          <p class="text-xs text-rose-300 font-medium bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5">
                             Error: {{ ticket.ultimo_error }}
                           </p>
                         }
                       </div>
 
-                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-white/8">
                         @if (ticket.estado_impresion === 'error' || ticket.estado_impresion === 'enviado' || ticket.estado_impresion === 'reclamado') {
                           <button
                             type="button"
                             (click)="requeue(ticket.id)"
                             [attr.data-testid]="'requeue-btn-' + ticket.id"
-                            class="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1 cursor-pointer"
+                            class="ops-btn-secondary px-3 text-xs"
                           >
                             <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5" />
                             <span>Reencolar</span>
@@ -488,7 +563,7 @@ import {
                             type="button"
                             (click)="confirmManually(ticket)"
                             [attr.data-testid]="'confirm-btn-' + ticket.id"
-                            class="h-8 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-200 flex items-center gap-1 cursor-pointer"
+                            class="min-h-[44px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-200 flex items-center gap-1.5 cursor-pointer"
                           >
                             <lucide-icon name="check-circle-2" class="w-3.5 h-3.5" />
                             <span>Confirmar impreso</span>
@@ -501,7 +576,7 @@ import {
                             (click)="printNow(ticket)"
                             [disabled]="processing()"
                             [attr.data-testid]="'print-now-btn-' + ticket.id"
-                            class="h-8 px-2.5 rounded-lg bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            class="ops-btn-primary px-3.5 text-xs ml-auto"
                           >
                             <lucide-icon name="printer" class="w-3.5 h-3.5" />
                             <span>Imprimir ahora</span>
@@ -546,6 +621,39 @@ export class PrintStationPage implements OnInit {
   readonly formOpen = signal(false);
   readonly formId = signal<number | undefined>(undefined);
   readonly editingAutoImprimirOrig = signal(false);
+  readonly ticketFilter = signal<'all' | 'pending' | 'error' | 'printed'>('all');
+
+  readonly pendingQueueCount = computed(() =>
+    this.tickets().filter((t) =>
+      t.estado_impresion === 'pendiente' ||
+      t.estado_impresion === 'reclamado' ||
+      t.estado_impresion === 'enviado'
+    ).length
+  );
+  readonly errorQueueCount = computed(() =>
+    this.tickets().filter((t) => t.estado_impresion === 'error').length
+  );
+  readonly printedQueueCount = computed(() =>
+    this.tickets().filter((t) => t.estado_impresion === 'impreso').length
+  );
+  readonly filteredTickets = computed(() => {
+    const mode = this.ticketFilter();
+    const list = this.tickets();
+    if (mode === 'pending') {
+      return list.filter((t) =>
+        t.estado_impresion === 'pendiente' ||
+        t.estado_impresion === 'reclamado' ||
+        t.estado_impresion === 'enviado'
+      );
+    }
+    if (mode === 'error') {
+      return list.filter((t) => t.estado_impresion === 'error');
+    }
+    if (mode === 'printed') {
+      return list.filter((t) => t.estado_impresion === 'impreso');
+    }
+    return list;
+  });
 
   readonly autoPrintCheckboxDisabled = computed(
     () => this.pendingCount() > 0 && !this.editingAutoImprimirOrig()

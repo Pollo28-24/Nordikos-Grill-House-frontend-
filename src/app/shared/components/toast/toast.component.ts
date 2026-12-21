@@ -8,39 +8,28 @@ import { ToastService } from '@core/services/toast.service';
   imports: [NgClass, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed top-6 right-6 z-[9999] flex flex-col gap-3 w-85 max-w-[90vw] no-print">
+    <div class="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-5 sm:right-5 sm:w-96 z-[9999] mt-[env(safe-area-inset-top)] flex flex-col gap-2.5 no-print pointer-events-none">
 
       @for (toast of toastService.toasts(); track toast.id) {
         <div
-          role="alert"
-          aria-live="assertive"
-          class="group relative flex items-start gap-3 px-4 py-3
-                 rounded-2xl bg-[#181818]
-                 border border-white/5
-                 shadow-[0_12px_32px_rgba(0,0,0,0.55)]
-                 backdrop-blur-md
-                 animate-toast-in"
+          [attr.role]="toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'status'"
+          [attr.aria-live]="toast.type === 'error' || toast.type === 'warning' ? 'assertive' : 'polite'"
+          aria-atomic="true"
+          class="pointer-events-auto group flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#1c1612] border shadow-[0_14px_36px_rgba(0,0,0,0.55)] animate-toast-in"
+          [ngClass]="{
+            'border-emerald-500/35': toast.type === 'success',
+            'border-red-500/40': toast.type === 'error',
+            'border-amber-500/40': toast.type === 'warning',
+            'border-white/20': toast.type === 'info'
+          }"
         >
-
-          <!-- Left Accent Glow -->
           <div
-            class="absolute inset-y-0 left-0 w-1 rounded-l-2xl"
+            class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
             [ngClass]="{
-              'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.6)]': toast.type === 'success',
-              'bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.6)]': toast.type === 'error',
-              'bg-yellow-500 shadow-[0_0_12px_rgba(234,179,8,0.6)]': toast.type === 'warning',
-              'bg-[#FFB300] shadow-[0_0_12px_rgba(255,179,0,0.6)]': toast.type === 'info'
-            }"
-          ></div>
-
-          <!-- Icon -->
-          <div
-            class="mt-0.5 shrink-0"
-            [ngClass]="{
-              'text-emerald-400': toast.type === 'success',
-              'text-red-400': toast.type === 'error',
-              'text-yellow-400': toast.type === 'warning',
-              'text-[#FFB300]': toast.type === 'info'
+              'bg-emerald-500/15 text-emerald-300': toast.type === 'success',
+              'bg-red-500/15 text-red-300': toast.type === 'error',
+              'bg-amber-500/15 text-amber-300': toast.type === 'warning',
+              'bg-[#FFB300]/15 text-[#FFB300]': toast.type === 'info'
             }"
           >
             <lucide-icon
@@ -50,27 +39,34 @@ import { ToastService } from '@core/services/toast.service';
                 toast.type === 'warning' ? 'alert-triangle' :
                 'info'
               "
-              class="w-5 h-5"
+              class="w-4 h-4"
             />
           </div>
 
-          <!-- Content -->
-          <div class="flex-1 pr-2">
-            <p class="text-sm font-medium text-[#F5F5F5] leading-snug">
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-[#f7f0e6] leading-snug break-words">
               {{ toast.message }}
             </p>
           </div>
 
-          <!-- Close -->
+          @if (toast.action; as action) {
+            <button
+              type="button"
+              (click)="toastService.runAction(toast)"
+              class="min-h-[36px] px-2.5 rounded-lg bg-[#ffb300]/18 hover:bg-[#ffb300]/28 border border-[#ffb300]/45 text-xs font-bold text-[#ffb300] shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+            >
+              {{ action.label }}
+            </button>
+          }
+
           <button
+            type="button"
             (click)="toastService.remove(toast.id)"
-            class="opacity-0 group-hover:opacity-100 max-sm:opacity-100
-                   transition-opacity duration-200
-                   text-zinc-400 hover:text-white"
+            aria-label="Cerrar notificación"
+            class="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-lg text-[#d1c4b4] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
           >
             <lucide-icon name="x" class="w-4 h-4" />
           </button>
-
         </div>
       }
 
@@ -80,7 +76,7 @@ import { ToastService } from '@core/services/toast.service';
     @keyframes toastIn {
       from {
         opacity: 0;
-        transform: translateY(-10px) scale(0.96);
+        transform: translateY(-8px) scale(0.97);
       }
       to {
         opacity: 1;
@@ -89,7 +85,13 @@ import { ToastService } from '@core/services/toast.service';
     }
 
     .animate-toast-in {
-      animation: toastIn 0.22s cubic-bezier(.2,.8,.2,1) forwards;
+      animation: toastIn 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-toast-in {
+        animation: none;
+      }
     }
   `]
 })

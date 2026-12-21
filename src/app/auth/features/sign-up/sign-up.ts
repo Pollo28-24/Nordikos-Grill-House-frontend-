@@ -33,45 +33,35 @@ interface SignUpForm {
   imports: [ReactiveFormsModule, LucideAngularModule, RouterLink, TurnstileWidgetComponent],
   template: `
     <div
-      class="min-h-screen flex items-center justify-center
-             bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-3 sm:px-4 py-8"
+      class="min-h-[100dvh] flex items-center justify-center bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
     >
       <form
         [formGroup]="form"
         (ngSubmit)="submit()"
-        class="w-full max-w-md
-               bg-[#121212]/80 backdrop-blur-xl
-               border border-white/5
-               p-6 sm:p-8 rounded-3xl
-               shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+        class="w-full max-w-md bg-[var(--color-ops-surface)] border border-white/14 p-6 sm:p-8 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.6)]"
       >
         <div class="text-center mb-6">
           <img
             loading="lazy"
             src="assets/logo/logo 2 nordicos.jpg"
-            class="w-20 h-20 mx-auto mb-3 rounded-full object-cover"
-            alt="Nórdicos Grill House"
+            class="w-16 h-16 mx-auto mb-3 rounded-2xl object-cover border border-white/12"
+            alt="Logo Nórdicos Grill House"
           />
-          <h1 class="text-3xl font-bold tracking-wide">Crear Cuenta</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-100">Crear cuenta</h1>
           <p class="text-sm text-zinc-400 mt-1">Guarda tus datos y sigue tus pedidos en línea</p>
         </div>
 
         <!-- Nombre -->
         <div class="mb-4">
-          <label class="text-sm block mb-1">Nombre completo</label>
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="user" class="w-5 h-5 text-zinc-400" />
+          <label for="signup-name" class="text-xs font-semibold text-zinc-300 block mb-1.5">Nombre completo</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="user" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="signup-name"
+              type="text"
               formControlName="name"
               autocomplete="name"
-              class="w-full bg-transparent outline-none text-sm"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="Tu nombre completo"
             />
           </div>
@@ -85,20 +75,16 @@ interface SignUpForm {
 
         <!-- Teléfono / WhatsApp -->
         <div class="mb-4">
-          <label class="text-sm block mb-1">Teléfono / WhatsApp</label>
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="phone" class="w-5 h-5 text-zinc-400" />
+          <label for="signup-phone" class="text-xs font-semibold text-zinc-300 block mb-1.5">Teléfono / WhatsApp</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="phone" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="signup-phone"
               type="tel"
+              inputmode="tel"
               formControlName="telefono"
               autocomplete="tel"
-              class="w-full bg-transparent outline-none text-sm"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 ops-tabular"
               placeholder="951 123 4567"
             />
           </div>
@@ -109,22 +95,20 @@ interface SignUpForm {
             <p class="text-xs text-red-400 mt-1">Ingresa un número válido (10 dígitos o 7 a 15 dígitos)</p>
           }
         </div>
+
         <!-- Email -->
         <div class="mb-4">
-          <label class="text-sm block mb-1">Correo</label>
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="mail" class="w-5 h-5 text-zinc-400" />
+          <label for="signup-email" class="text-xs font-semibold text-zinc-300 block mb-1.5">Correo</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="mail" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="signup-email"
               type="email"
               formControlName="email"
               autocomplete="email"
-              class="w-full bg-transparent outline-none text-sm"
+              autocapitalize="none"
+              autocorrect="off"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="correo@nordikos.com"
             />
           </div>
@@ -138,44 +122,38 @@ interface SignUpForm {
 
         <!-- Password -->
         <div class="mb-4">
-          <label class="text-sm block mb-1">Contraseña</label>
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="lock" class="w-5 h-5 text-zinc-400" />
+          <label for="signup-password" class="text-xs font-semibold text-zinc-300 block mb-1.5">Contraseña</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="signup-password"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
               autocomplete="new-password"
-              class="w-full bg-transparent outline-none text-sm"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="••••••••"
             />
             <button
               type="button"
               (click)="togglePassword()"
-              class="text-zinc-400 hover:text-amber-400 transition"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
+              class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
             >
               <lucide-icon
                 [name]="showPassword() ? 'eye-off' : 'eye'"
-                class="w-5 h-5"
+                class="w-4 h-4"
               />
             </button>
           </div>
           @if (password?.touched && password?.errors?.['required']) {
-            <p class="text-xs text-red-400 mt-1">
-              La contraseña es obligatoria
-            </p>
+            <p class="text-xs text-red-400 mt-1">La contraseña es obligatoria</p>
           }
           @if (password?.touched && (password?.errors?.['minlength'] || password?.errors?.['pattern'])) {
             <p class="text-xs text-red-400 mt-1">
               Mínimo 8 caracteres con mayúsculas, minúsculas y al menos un número.
             </p>
           }
-          <ul class="text-[11px] space-y-1 bg-zinc-900/70 border border-zinc-800 rounded-xl p-2.5 text-zinc-400 mt-2">
+          <ul class="text-xs space-y-1 bg-[#0B0B0D] border border-white/8 rounded-xl p-2.5 text-zinc-400 mt-2">
             <li [class.text-emerald-400]="policy().hasMinLength">• Al menos 8 caracteres</li>
             <li [class.text-emerald-400]="policy().hasUpperAndLower">• Mayúsculas y minúsculas</li>
             <li [class.text-emerald-400]="policy().hasDigit">• Al menos un número</li>
@@ -184,37 +162,31 @@ interface SignUpForm {
 
         <!-- Confirm Password -->
         <div class="mb-5">
-          <label class="text-sm block mb-1">Confirmar contraseña</label>
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="lock" class="w-5 h-5 text-zinc-400" />
+          <label for="signup-confirm-password" class="text-xs font-semibold text-zinc-300 block mb-1.5">Confirmar contraseña</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="signup-confirm-password"
               [type]="showConfirmPassword() ? 'text' : 'password'"
               formControlName="confirmPassword"
               autocomplete="new-password"
-              class="w-full bg-transparent outline-none text-sm"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="••••••••"
             />
             <button
               type="button"
               (click)="toggleConfirmPassword()"
-              class="text-zinc-400 hover:text-amber-400 transition"
+              [attr.aria-label]="showConfirmPassword() ? 'Ocultar confirmación' : 'Ver confirmación'"
+              class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
             >
               <lucide-icon
                 [name]="showConfirmPassword() ? 'eye-off' : 'eye'"
-                class="w-5 h-5"
+                class="w-4 h-4"
               />
             </button>
           </div>
           @if (form.errors?.['passwordMismatch'] && confirmPassword?.touched) {
-            <p class="text-xs text-red-400 mt-1">
-              Las contraseñas no coinciden
-            </p>
+            <p class="text-xs text-red-400 mt-1">Las contraseñas no coinciden</p>
           }
         </div>
 
@@ -229,10 +201,7 @@ interface SignUpForm {
         <button
           type="submit"
           [disabled]="form.invalid || loading()"
-          class="w-full bg-amber-500 hover:bg-amber-400
-                 disabled:bg-zinc-700 disabled:text-zinc-400
-                 text-zinc-900 font-bold py-3
-                 rounded-2xl transition cursor-pointer"
+          class="ops-btn-primary w-full text-sm"
         >
           {{ loading() ? 'Creando cuenta...' : 'Registrar' }}
         </button>
@@ -242,14 +211,14 @@ interface SignUpForm {
           <a
             routerLink="/auth/log-in"
             queryParamsHandling="preserve"
-            class="text-amber-400 hover:text-amber-300 font-semibold ml-1 inline-block py-1"
+            class="text-[#FFB300] hover:text-[#FFC233] font-semibold ml-1 inline-flex items-center min-h-[36px]"
           >
             Inicia sesión
           </a>
         </p>
 
-        <p class="text-xs text-center text-zinc-500 mt-3">
-          <a routerLink="/menu" class="hover:text-zinc-300 transition">
+        <p class="text-xs text-center text-zinc-500 mt-2">
+          <a routerLink="/menu" class="inline-flex items-center min-h-[36px] hover:text-zinc-300 transition-colors">
             ← Continuar viendo el menú como invitado
           </a>
         </p>

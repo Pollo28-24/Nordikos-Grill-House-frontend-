@@ -1,10 +1,46 @@
 /* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
 html, body {
-  background-color: #121212;
-  color: #f5f5f5;
+  background-color: #0B0B0D;
+  color: #F4F4F5;
   min-height: 100%;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Reserva espacio inferior en móvil para la bottom-nav del sistema interno */
+body:has(app-navbar) {
+  padding-bottom: calc(var(--ops-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  body:has(app-navbar) {
+    padding-bottom: 0;
+  }
+}
+
+@media print {
+  body:has(app-navbar) {
+    padding-bottom: 0;
+  }
 }
 
 /* Scrollbar personalizado para el tema oscuro */
@@ -99,6 +135,9 @@ html, body {
 
 :root {
   --navbar-height: 5rem;
+  --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ops-bottom-nav-h: 4.25rem;
 }
 
 @media (min-width: 768px) {
@@ -144,6 +183,21 @@ html, body {
   --color-nord-brand-hover: #FFC107;
   --color-nord-text: #F5F5F5;
   --color-nord-muted: #B0B0B0;
+
+  /* Internal System Operate Tokens (Obsidian Hearth) */
+  --color-ops-bg: #0B0B0D;
+  --color-ops-surface: #131316;
+  --color-ops-elevated: #1B1B20;
+  --color-ops-hover: #222228;
+  --color-ops-border: rgba(255, 255, 255, 0.08);
+  --color-ops-border-strong: rgba(255, 255, 255, 0.14);
+  --color-ops-text: #F4F4F5;
+  --color-ops-text-muted: #A1A1AA;
+  --color-ops-text-subtle: #71717A;
+  --color-ops-accent: #FFB300;
+  --color-ops-accent-hover: #FFC233;
+  --color-ops-accent-active: #E5A000;
+  --color-ops-accent-fg: #09090B;
 }
 
 /* Micro-interactions & animations */
@@ -225,5 +279,508 @@ html, body {
 
 .animate-status-pop {
   animation: status-pop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* === OPERATE SYSTEM PRIMITIVES (Obsidian Hearth) === */
+@layer components {
+  .ops-surface {
+    background-color: var(--color-ops-surface);
+    border: 1px solid var(--color-ops-border);
+  }
+
+  .ops-elevated {
+    background-color: var(--color-ops-elevated);
+    border: 1px solid var(--color-ops-border-strong);
+  }
+
+  .ops-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ops-btn-primary,
+  .ops-btn-secondary,
+  .ops-btn-ghost,
+  .ops-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: 0.75rem;
+    font-weight: 700;
+    user-select: none;
+    cursor: pointer;
+    transition:
+      background-color 140ms var(--ease-out-ui),
+      border-color 140ms var(--ease-out-ui),
+      color 140ms var(--ease-out-ui),
+      transform 120ms var(--ease-out-ui);
+  }
+
+  .ops-btn-primary {
+    background-color: var(--color-ops-accent);
+    color: var(--color-ops-accent-fg);
+  }
+
+  .ops-btn-secondary {
+    background-color: var(--color-ops-elevated);
+    border: 1px solid var(--color-ops-border-strong);
+    color: var(--color-ops-text);
+    font-weight: 600;
+  }
+
+  .ops-btn-ghost {
+    background-color: transparent;
+    color: var(--color-ops-text-muted);
+    font-weight: 600;
+  }
+
+  .ops-btn-danger {
+    background-color: #DC2626;
+    color: #FFFFFF;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ops-btn-primary:hover:not(:disabled) {
+      background-color: var(--color-ops-accent-hover);
+    }
+    .ops-btn-secondary:hover:not(:disabled) {
+      background-color: var(--color-ops-hover);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .ops-btn-ghost:hover:not(:disabled) {
+      background-color: var(--color-ops-elevated);
+      color: var(--color-ops-text);
+    }
+    .ops-btn-danger:hover:not(:disabled) {
+      background-color: #EF4444;
+    }
+  }
+
+  .ops-btn-primary:active:not(:disabled),
+  .ops-btn-secondary:active:not(:disabled),
+  .ops-btn-ghost:active:not(:disabled),
+  .ops-btn-danger:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .ops-btn-primary:disabled,
+  .ops-btn-secondary:disabled,
+  .ops-btn-ghost:disabled,
+  .ops-btn-danger:disabled {
+    background-color: #27272A;
+    border-color: rgba(255, 255, 255, 0.06);
+    color: #71717A;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .ops-input-shell {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 48px;
+    padding: 0 0.875rem;
+    border-radius: 0.75rem;
+    background-color: var(--color-ops-bg);
+    border: 1px solid var(--color-ops-border-strong);
+    transition:
+      border-color 140ms var(--ease-out-ui),
+      box-shadow 140ms var(--ease-out-ui);
+  }
+
+  .ops-input-shell:focus-within {
+    border-color: var(--color-ops-accent);
+    box-shadow: 0 0 0 3px rgba(255, 179, 0, 0.14);
+  }
+
+  .ops-focus:focus-visible,
+  .ops-btn-primary:focus-visible,
+  .ops-btn-secondary:focus-visible,
+  .ops-btn-ghost:focus-visible,
+  .ops-btn-danger:focus-visible {
+    outline: 2px solid var(--color-ops-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ops-btn-primary,
+    .ops-btn-secondary,
+    .ops-btn-ghost,
+    .ops-btn-danger,
+    .ops-input-shell {
+      transition: none;
+    }
+    .ops-btn-primary:active:not(:disabled),
+    .ops-btn-secondary:active:not(:disabled),
+    .ops-btn-ghost:active:not(:disabled),
+    .ops-btn-danger:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* Accent rims kept outside @layer components so dynamic Amber border/glow wins over border-white/* utilities */
+.ops-section-accent {
+  border-color: rgba(255, 179, 0, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 179, 0, 0.22),
+    0 8px 24px -10px rgba(255, 179, 0, 0.22),
+    0 2px 10px -2px rgba(0, 0, 0, 0.45);
+}
+
+.ops-card-accent {
+  border-color: rgba(255, 179, 0, 0.36);
+  box-shadow:
+    inset 3px 0 0 rgba(255, 179, 0, 0.85),
+    0 4px 18px -4px rgba(255, 179, 0, 0.22),
+    0 0 0 1px rgba(255, 179, 0, 0.08);
+}
+
+/* === PUBLIC MENU TOKENS, BUTTONS & MOTION (Brasa Nocturna) === */
+:root {
+  --menu-sp-1: 4px;
+  --menu-sp-2: 8px;
+  --menu-sp-3: 12px;
+  --menu-sp-4: 16px;
+  --menu-sp-6: 24px;
+  --menu-sp-8: 32px;
+
+  --menu-radius-control: 12px;
+  --menu-radius-card: 16px;
+  --menu-radius-modal: 24px;
+
+  --menu-bg: #14100c;
+  --menu-surface: #1c1612;
+  --menu-surface-elevated: #241c16;
+  --menu-input-bg: #120e0b;
+
+  /* AA verified against #1c1612 and #14100c */
+  --menu-text: #f7f0e6;
+  --menu-text-muted: #d1c4b4;
+  --menu-text-subtle: #a99b8b;
+  --menu-border: rgba(255, 232, 204, 0.16);
+  --menu-border-strong: rgba(255, 232, 204, 0.24);
+  --menu-accent: #ffb300;
+  --menu-accent-strong: #ff7a14;
+  --menu-accent-fg: #14100c;
+}
+
+@layer components {
+  .menu-btn-primary,
+  .menu-btn-secondary,
+  .menu-btn-tertiary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: var(--menu-radius-control);
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition:
+      background-color 150ms var(--ease-out-ui),
+      border-color 150ms var(--ease-out-ui),
+      color 150ms var(--ease-out-ui),
+      transform 120ms var(--ease-out-ui);
+  }
+
+  .menu-btn-primary {
+    background-image: linear-gradient(90deg, #ff7a14 0%, #ffb300 100%);
+    color: var(--menu-accent-fg);
+    border: 1px solid rgba(255, 198, 70, 0.35);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  .menu-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .menu-btn-secondary {
+    background-color: var(--menu-surface-elevated);
+    color: var(--menu-text);
+    border: 1px solid var(--menu-border-strong);
+  }
+
+  .menu-btn-secondary:hover:not(:disabled) {
+    background-color: #2e241c;
+    border-color: rgba(255, 179, 0, 0.55);
+  }
+
+  .menu-btn-tertiary {
+    background-color: transparent;
+    color: var(--menu-text-muted);
+    border: 1px solid transparent;
+    font-weight: 600;
+  }
+
+  .menu-btn-tertiary:hover:not(:disabled) {
+    color: var(--menu-text);
+    background-color: rgba(255, 232, 204, 0.08);
+  }
+
+  .menu-btn-primary:active:not(:disabled),
+  .menu-btn-secondary:active:not(:disabled),
+  .menu-btn-tertiary:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .menu-btn-primary:focus-visible,
+  .menu-btn-secondary:focus-visible,
+  .menu-btn-tertiary:focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 2px;
+  }
+
+  .menu-btn-primary:disabled,
+  .menu-btn-secondary:disabled,
+  .menu-btn-tertiary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
+  }
+
+  .menu-btn-primary:disabled {
+    background-image: none;
+    background-color: #2f2924;
+    color: rgba(247, 240, 230, 0.6);
+    border-color: rgba(255, 232, 204, 0.14);
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .menu-cta-main {
+    min-height: 52px;
+  }
+
+  @media (min-width: 1024px) {
+    .menu-btn-primary,
+    .menu-btn-secondary,
+    .menu-btn-tertiary {
+      min-height: 40px;
+    }
+    .menu-cta-main {
+      min-height: 48px;
+    }
+  }
+
+  .menu-input {
+    width: 100%;
+    min-height: 44px;
+    border-radius: var(--menu-radius-control);
+    background-color: var(--menu-input-bg);
+    border: 1px solid var(--menu-border-strong);
+    color: var(--menu-text);
+    caret-color: var(--menu-accent);
+    transition:
+      border-color 150ms var(--ease-out-ui),
+      box-shadow 150ms var(--ease-out-ui);
+  }
+
+  .menu-input::placeholder {
+    color: var(--menu-text-subtle);
+  }
+
+  .menu-input:focus {
+    outline: none;
+    border-color: var(--menu-accent);
+    box-shadow: 0 0 0 2px rgba(255, 179, 0, 0.25);
+  }
+
+  .menu-input-error {
+    border-color: rgba(248, 113, 113, 0.85) !important;
+  }
+
+  @media (min-width: 1024px) {
+    .menu-input {
+      min-height: 40px;
+    }
+  }
+
+  .menu-card {
+    border-radius: var(--menu-radius-card);
+    background-color: var(--menu-surface);
+    border: 1px solid var(--menu-border);
+  }
+
+  .menu-modal {
+    border-radius: var(--menu-radius-modal) var(--menu-radius-modal) 0 0;
+    background-color: var(--menu-bg);
+    border: 1px solid var(--menu-border-strong);
+  }
+
+  @media (min-width: 640px) {
+    .menu-modal {
+      border-radius: var(--menu-radius-modal);
+    }
+  }
+
+  .menu-chips-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-btn-primary,
+    .menu-btn-secondary,
+    .menu-btn-tertiary,
+    .menu-input {
+      transition: none;
+    }
+    .menu-btn-primary:active:not(:disabled),
+    .menu-btn-secondary:active:not(:disabled),
+    .menu-btn-tertiary:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* Leaflet dark tweaks */
+.leaflet-container {
+  background: #120e0b;
+  font-family: "Inter", sans-serif;
+}
+.leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0.75);
+}
+.leaflet-control-zoom {
+  border: 1px solid rgba(255, 232, 204, 0.24) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+}
+.leaflet-control-zoom a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  background-color: #1c1612 !important;
+  color: #f7f0e6 !important;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  border-color: rgba(255, 232, 204, 0.16) !important;
+}
+.leaflet-control-zoom a:hover {
+  background-color: #2e241c !important;
+  color: #ffb300 !important;
+}
+.leaflet-control-zoom a.leaflet-disabled {
+  color: rgba(247, 240, 230, 0.35) !important;
+  background-color: #14100c !important;
+}
+.leaflet-control-attribution {
+  background: rgba(20, 16, 12, 0.85) !important;
+  color: #d1c4b4 !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: #ffb300 !important;
+}
+
+/* === PUBLIC MENU MOTION & SURFACES (Brasa Nocturna) === */
+@keyframes menuBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes menuSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes menuModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes menuDrawerRight {
+  from {
+    opacity: 0.9;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes menuStepIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.menu-backdrop-enter {
+  animation: menuBackdropIn 200ms var(--ease-out-ui) both;
+}
+
+.menu-sheet-enter {
+  animation: menuSheetUp 300ms var(--ease-drawer) both;
+}
+
+@media (min-width: 640px) {
+  .menu-sheet-enter {
+    animation: menuModalPop 220ms var(--ease-out-ui) both;
+  }
+}
+
+.menu-drawer-enter {
+  animation: menuDrawerRight 280ms var(--ease-drawer) both;
+}
+
+.menu-modal-enter {
+  animation: menuModalPop 220ms var(--ease-out-ui) both;
+}
+
+.menu-step-enter {
+  animation: menuStepIn 180ms var(--ease-out-ui) both;
+}
+
+.menu-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 179, 0, 0.4) transparent;
+}
+.menu-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.menu-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.menu-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 179, 0, 0.4);
+  border-radius: 9999px;
+}
+.menu-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 179, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-backdrop-enter,
+  .menu-sheet-enter,
+  .menu-drawer-enter,
+  .menu-modal-enter,
+  .menu-step-enter {
+    animation: menuBackdropIn 140ms ease both;
+  }
 }
 

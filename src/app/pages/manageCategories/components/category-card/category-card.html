@@ -1,5 +1,6 @@
 <div
-  class="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 sm:p-5 bg-[#1A1A1A] rounded-2xl border border-white/10 hover:border-[#FFB300]/40 shadow-sm transition-all"
+  class="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 sm:p-5 ops-surface rounded-2xl hover:border-amber-500/35 transition-colors"
+  [class.ops-section-accent]="category().visible !== false"
   [class.opacity-60]="category().visible === false"
 >
   <!-- SECCIÓN PRINCIPAL: Drag Handle + Inputs Editables -->
@@ -7,24 +8,22 @@
     <!-- DRAG HANDLE (44x44px Touch Target) -->
     <div
       cdkDragHandle
-      class="w-11 h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-center cursor-grab active:cursor-grabbing text-zinc-400 hover:text-[#FFB300] transition active:scale-95 shrink-0 select-none"
+      class="w-11 h-11 rounded-xl bg-[#0B0B0D] hover:bg-[#1B1B20] border border-white/10 flex items-center justify-center cursor-grab active:cursor-grabbing text-zinc-400 hover:text-[#FFB300] transition active:scale-95 shrink-0 select-none"
       title="Arrastrar para reordenar"
     >
       <lucide-icon name="grip-vertical" class="w-5 h-5"></lucide-icon>
     </div>
 
-    <!-- CONTENT: Nombre, Descripción y Contador -->
-    <div class="flex-1 min-w-0 space-y-1.5">
-      <!-- Input Nombre Editable -->
+    <!-- CONTENT: Nombre, Descripción y Metadatos -->
+    <div class="flex-1 min-w-0 space-y-2">
       <input
         type="text"
         [value]="category().nombre"
         (change)="nameChanged.emit($any($event.target).value)"
         placeholder="Nombre de categoría"
-        class="w-full bg-transparent text-base sm:text-lg font-bold text-white placeholder-zinc-500 border-b border-transparent focus:border-[#FFB300] focus:outline-none transition py-0.5"
+        class="w-full bg-transparent text-base sm:text-lg font-bold text-zinc-100 placeholder-zinc-500 border-b border-transparent focus:border-[#FFB300] focus:outline-none transition py-0.5"
       />
 
-      <!-- Input Descripción Editable -->
       <div class="flex items-center gap-2 w-full">
         <lucide-icon name="file-text" class="w-3.5 h-3.5 text-zinc-500 shrink-0" />
         <input
@@ -32,14 +31,29 @@
           [value]="category().descripcion || ''"
           (change)="descriptionChanged.emit($any($event.target).value)"
           placeholder="Añadir descripción..."
-          class="w-full bg-transparent text-xs sm:text-sm text-zinc-300 placeholder-zinc-500 border-b border-transparent focus:border-[#FFB300] focus:outline-none transition py-0.5"
+          class="w-full bg-transparent text-base sm:text-sm text-zinc-300 placeholder-zinc-500 border-b border-transparent focus:border-[#FFB300] focus:outline-none transition py-0.5"
         />
       </div>
 
       <!-- Metadatos y Estación por Defecto -->
-      <div class="flex flex-wrap items-center gap-2.5 pt-0.5">
-        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-xs font-semibold text-zinc-400 tabular-nums">
+      <div class="flex flex-wrap items-center gap-2 pt-0.5">
+        @if (category().orden !== undefined && category().orden !== null) {
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B0B0D] border border-white/10 text-xs font-semibold text-zinc-400 ops-tabular">
+            #{{ category().orden }}
+          </span>
+        }
+
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#1B1B20] border border-white/10 text-xs font-semibold text-zinc-300 ops-tabular">
           {{ category().products_count || 0 }} productos
+        </span>
+
+        <span
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold"
+          [class]="category().visible === false
+            ? 'bg-zinc-800/80 border-white/10 text-zinc-400'
+            : 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300'"
+        >
+          {{ category().visible === false ? 'Oculta' : 'Visible' }}
         </span>
 
         @if (kitchenStations().length > 0) {
@@ -49,7 +63,8 @@
               [value]="category().estacion_cocina_default_id ?? ''"
               (change)="onStationSelect($any($event.target).value)"
               [attr.data-testid]="'category-station-select-' + category().id"
-              class="h-7 px-2 rounded-md bg-[#121212] border border-white/10 text-[11px] font-bold text-zinc-200 focus:outline-none focus:border-[#FFB300]"
+              aria-label="Estación de cocina predeterminada"
+              class="min-h-[40px] px-2.5 rounded-lg bg-[#0B0B0D] border border-white/14 text-sm sm:text-xs font-semibold text-zinc-100 focus:outline-none focus:border-[#FFB300]"
             >
               <option value="">Estación: Por defecto</option>
               @for (st of kitchenStations(); track st.id) {
@@ -72,24 +87,24 @@
   </div>
 
   <!-- DIVISOR EN MÓVIL (<640px) -->
-  <div class="block sm:hidden border-t border-white/10 my-0.5 w-full"></div>
+  <div class="block sm:hidden border-t border-white/8 my-0.5 w-full"></div>
 
-  <!-- ACTIONS (44px Touch Targets, fila inferior en móvil, inline en desktop) -->
-  <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-1 sm:pt-0 opacity-100 sm:opacity-85 sm:group-hover:opacity-100 transition-opacity">
-    <!-- Botón Agregar Producto -->
+  <!-- ACTIONS (44px Touch Targets) -->
+  <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-1 sm:pt-0 shrink-0">
     <button
+      type="button"
       (click)="addProduct.emit()"
-      class="h-11 px-3.5 rounded-xl bg-[#FFB300]/10 hover:bg-[#FFB300]/20 active:bg-[#FFB300]/30 text-[#FFB300] border border-[#FFB300]/20 text-xs font-bold inline-flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer select-none flex-1 sm:flex-initial"
+      class="min-h-[44px] px-3.5 rounded-xl bg-amber-500/12 hover:bg-amber-500/20 text-[#FFB300] border border-amber-500/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer select-none flex-1 sm:flex-initial"
       title="Agregar producto a esta categoría"
     >
       <lucide-icon name="plus-circle" class="w-4 h-4 text-[#FFB300]" />
       <span>+ Producto</span>
     </button>
 
-    <!-- Botón Mostrar / Ocultar -->
     <button
+      type="button"
       (click)="toggleVisibility.emit()"
-      class="h-11 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/10 text-xs font-bold inline-flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer select-none flex-1 sm:flex-initial"
+      class="ops-btn-secondary min-h-[44px] px-3.5 text-xs flex-1 sm:flex-initial"
       [title]="category().visible === false ? 'Mostrar categoría' : 'Ocultar categoría'"
     >
       <lucide-icon
@@ -99,11 +114,12 @@
       <span>{{ category().visible === false ? 'Mostrar' : 'Ocultar' }}</span>
     </button>
 
-    <!-- Botón Eliminar -->
     <button
+      type="button"
       (click)="delete.emit()"
-      class="w-11 h-11 rounded-xl bg-red-500/10 hover:bg-red-500/20 active:bg-red-500/30 text-red-400 border border-red-500/20 flex items-center justify-center transition active:scale-95 cursor-pointer select-none shrink-0"
+      class="w-11 h-11 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 flex items-center justify-center transition active:scale-95 cursor-pointer select-none shrink-0"
       title="Eliminar categoría"
+      aria-label="Eliminar categoría"
     >
       <lucide-icon name="trash-2" class="w-4 h-4 text-red-400" />
     </button>

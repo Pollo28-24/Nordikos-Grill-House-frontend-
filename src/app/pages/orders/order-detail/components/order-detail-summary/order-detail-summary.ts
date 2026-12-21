@@ -3,6 +3,7 @@ import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderRequestLocation } from '@core/models/order.model';
 import { parseLocationMetadata, getGoogleMapsUrl, getDeliveryWhatsAppShareUrl } from '@core/utils/order-location.utils';
+import { formatServiceDisplayName } from '@core/utils/text-format.utils';
 import { OrderPolicy } from '@core/domain/order/order.policy';
 import { ServiceTypeCode, UserRole } from '@core/domain/order/order.types';
 import { validateServiceTypePrerequisites } from '@core/domain/order/order.state-machine';
@@ -16,6 +17,15 @@ export interface ServiceTypeChangeEvent {
   numeroMesa?: string | null;
   numeroComensales?: number | null;
   direccionEntrega?: string | null;
+  referencias?: string | null;
+}
+
+export interface OrderClientUpdateEvent {
+  clientId: number;
+  nombre: string;
+  telefono?: string | null;
+  email?: string | null;
+  direccion?: string | null;
 }
 
 @Component({
@@ -24,293 +34,502 @@ export interface ServiceTypeChangeEvent {
   imports: [CommonModule, DatePipe, DecimalPipe, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="p-4 sm:p-5 rounded-2xl bg-[#1A1A1A] border border-white/10 shadow-sm mb-6 animate-in fade-in slide-in-from-top-3 duration-300">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-        
-        <!-- Sección Cliente (4 columnas en md) -->
-        <div class="md:col-span-4 flex flex-col">
-          <h3 class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest mb-3">Cliente</h3>
-          <div class="space-y-2">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
-                <lucide-icon name="user" class="w-4 h-4 text-[#FFB300]" />
-              </div>
-              <span class="text-sm sm:text-base font-extrabold text-white truncate">{{ order()?.clientes?.nombre || 'Consumidor Final' }}</span>
-            </div>
-            
-            @if (order()?.clientes?.telefono) {
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
-                  <lucide-icon name="phone" class="w-4 h-4 text-zinc-400" />
-                </div>
-                <span class="text-zinc-300 text-xs sm:text-sm font-semibold">{{ order()?.clientes.telefono }}</span>
-              </div>
-            }
-          </div>
+    <div class="rounded-2xl ops-surface divide-y divide-white/8 overflow-hidden">
+
+      <!-- Banda 1: Cliente (editorial, sin cajas anidadas) -->
+      <section class="p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Cliente</h3>
+          @if (canEditClient() && !isEditingClient()) {
+            <button
+              type="button"
+              (click)="startEditingClient()"
+              class="ops-btn-secondary min-h-[36px] px-3 text-xs"
+              title="Editar datos del cliente"
+            >
+              <lucide-icon name="edit-3" class="w-3.5 h-3.5 text-[#FFB300]" />
+              <span>Editar</span>
+            </button>
+          }
         </div>
 
-        <!-- Divisor vertical opcional para md+ -->
-        <div class="hidden md:block md:col-span-1 self-stretch border-r border-white/10 my-1"></div>
+        @if (!isEditingClient()) {
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-full bg-[#FFB300]/14 border border-[#FFB300]/30 flex items-center justify-center shrink-0">
+              <lucide-icon name="user" class="w-5 h-5 text-[#FFB300]" />
+            </div>
 
-        <!-- Detalles del Servicio en 2 Columnas / Métricas (7 columnas en md) -->
-        <div class="md:col-span-7">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest">Detalles del Servicio</h3>
-            @if (canChangeService() && !isEditingService()) {
-              <button
-                (click)="startEditingService()"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition cursor-pointer select-none"
-                title="Cambiar tipo de servicio (Mesa / Llevar / Domicilio)"
-              >
-                <lucide-icon name="edit-3" class="w-3.5 h-3.5 text-[#FFB300]" />
-                <span>Cambiar</span>
-              </button>
-            }
+            <div class="min-w-0 flex-1 space-y-1">
+              <p class="text-base sm:text-lg font-bold text-zinc-100 leading-tight truncate">
+                {{ order()?.clientes?.nombre || order()?.cliente_nombre || 'Consumidor Final' }}
+              </p>
+
+              @if (order()?.clientes?.telefono || order()?.cliente_telefono) {
+                <a
+                  [href]="'tel:' + (order()?.clientes?.telefono || order()?.cliente_telefono)"
+                  class="inline-flex items-center gap-1.5 text-[#FFB300] hover:underline text-xs sm:text-sm font-semibold ops-tabular"
+                >
+                  <lucide-icon name="phone" class="w-3.5 h-3.5 shrink-0" />
+                  <span>{{ order()?.clientes?.telefono || order()?.cliente_telefono }}</span>
+                </a>
+              } @else if (!order()?.cliente_id) {
+                <p class="text-xs text-zinc-500">Venta directa sin ficha</p>
+              }
+
+              @if (order()?.clientes?.email || order()?.cliente_email) {
+                <p class="text-xs text-zinc-400 break-all">
+                  Correo: <span class="text-zinc-200">{{ order()?.clientes?.email || order()?.cliente_email }}</span>
+                </p>
+              }
+
+              @if (clientRegisteredAddress && clientRegisteredAddress !== deliveryAddress) {
+                <p class="text-xs text-zinc-400 break-words">
+                  Dir. ficha: <span class="text-zinc-200">{{ clientRegisteredAddress }}</span>
+                </p>
+              }
+            </div>
           </div>
-          
-          <!-- Vista Normal de Métricas de Servicio -->
-          @if (!isEditingService()) {
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <!-- Métrica 1: Servicio -->
-              <div class="flex flex-col">
-                <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Servicio</span>
-                <span class="text-xs font-extrabold text-white truncate inline-flex items-center gap-1.5 flex-wrap">
-                  <span class="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/10 text-xs font-bold">
-                    {{ order()?.tipos_servicio?.nombre || order()?.tipo_servicio_nombre || 'N/A' }}
-                  </span>
+        } @else {
+          <div class="rounded-xl bg-[#101016] border border-[#FFB300]/30 p-3.5 sm:p-4 space-y-3.5">
+            <span class="block text-xs font-bold uppercase text-[#FFB300] tracking-wider">Editar datos del cliente</span>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Nombre *</label>
+                <input
+                  type="text"
+                  [value]="clientNameInput()"
+                  (input)="clientNameInput.set($any($event.target).value)"
+                  placeholder="Nombre del cliente"
+                  class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Teléfono</label>
+                  <input
+                    type="tel"
+                    [value]="clientPhoneInput()"
+                    (input)="clientPhoneInput.set($any($event.target).value)"
+                    placeholder="10 dígitos"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 ops-tabular focus:border-[#FFB300] focus:outline-none transition-colors"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Correo electrónico</label>
+                  <input
+                    type="email"
+                    [value]="clientEmailInput()"
+                    (input)="clientEmailInput.set($any($event.target).value)"
+                    placeholder="Opcional"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Dirección de ficha</label>
+                <input
+                  type="text"
+                  [value]="clientAddressInput()"
+                  (input)="clientAddressInput.set($any($event.target).value)"
+                  placeholder="Dirección predeterminada"
+                  class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            @if (clientValidationError()) {
+              <p class="text-xs text-red-400 font-medium">{{ clientValidationError() }}</p>
+            }
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                (click)="isEditingClient.set(false)"
+                class="ops-btn-secondary w-full text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                (click)="saveClientUpdate()"
+                class="ops-btn-primary w-full text-xs uppercase tracking-wider"
+              >
+                Guardar cliente
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Banda 2: Detalles del servicio (grid 2x2 equilibrado, tipografía + color sin cajitas) -->
+      <section class="p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3.5">
+          <h3 class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Detalles del servicio</h3>
+          @if (canChangeService() && !isEditingService()) {
+            <button
+              type="button"
+              (click)="startEditingService()"
+              class="ops-btn-secondary min-h-[36px] px-3 text-xs"
+              title="Cambiar tipo de servicio (Mesa / Llevar / Domicilio)"
+            >
+              <lucide-icon name="edit-3" class="w-3.5 h-3.5 text-[#FFB300]" />
+              <span>Cambiar</span>
+            </button>
+          }
+        </div>
+
+        @if (!isEditingService()) {
+          <div class="grid grid-cols-2 gap-x-5 gap-y-4">
+            <!-- Celda 1: Servicio / Mesa / Comensales -->
+            <div class="min-w-0 space-y-1">
+              <span class="text-[11px] font-medium text-zinc-500 uppercase tracking-wide block">Servicio</span>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <lucide-icon [name]="serviceVisual.icon" class="w-4 h-4 shrink-0" [class]="serviceVisual.colorClass" />
+                <span class="text-sm font-bold truncate" [class]="serviceVisual.colorClass">
+                  {{ formatServiceName(order()?.tipos_servicio?.nombre || order()?.tipo_servicio_nombre) }}
+                </span>
+              </div>
+              @if (order()?.numero_mesa || order()?.numero_comensales) {
+                <p class="text-xs font-medium ops-tabular text-zinc-300">
                   @if (order()?.numero_mesa) {
-                    <span class="px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-[#FFB300] text-xs font-bold">
-                      Mesa {{ order().numero_mesa }}
-                    </span>
+                    <span class="text-[#FFB300] font-semibold">Mesa {{ order().numero_mesa }}</span>
                   }
-                </span>
-              </div>
-
-              <!-- Métrica 2: Pago -->
-              <div class="flex flex-col">
-                <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Pago</span>
-                <span class="text-xs font-extrabold text-white truncate inline-flex items-center">
-                  <span class="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/10 text-xs font-bold">
-                    {{ order()?.metodos_pago?.nombre || order()?.metodo_pago_nombre || 'N/A' }}
-                  </span>
-                </span>
-              </div>
-
-              <!-- Métrica 3: Fecha -->
-              <div class="flex flex-col">
-                <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Fecha Creación</span>
-                <span class="text-xs sm:text-sm font-black text-zinc-200 leading-tight">
-                  {{ order()?.fecha_creacion | date:'dd/MM/yy' }}
-                  <span class="block text-[10px] sm:text-xs font-medium text-zinc-400 mt-0.5">{{ order()?.fecha_creacion | date:'hh:mm a' }}</span>
-                </span>
-              </div>
-
-              <!-- Métrica 4: Tiempo -->
-              <div class="flex flex-col">
-                <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-                  {{ order()?.fecha_cierre ? 'Duración total' : 'Tiempo en curso' }}
-                </span>
-                <span class="text-xs sm:text-sm font-black tracking-tight inline-flex items-center" [class.text-[#FFB300]]="!order()?.fecha_cierre" [class.text-white]="order()?.fecha_cierre">
-                  @if (!order()?.fecha_cierre) {
-                    <span class="inline-block w-2 h-2 rounded-full bg-[#FFB300] animate-pulse mr-1.5 shrink-0 shadow-[0_0_8px_rgba(255,179,0,0.5)]"></span>
+                  @if (order()?.numero_mesa && order()?.numero_comensales) {
+                    <span class="text-zinc-500"> · </span>
                   }
-                  {{ duration }}
+                  @if (order()?.numero_comensales) {
+                    <span>{{ order().numero_comensales }} pers.</span>
+                  }
+                </p>
+              }
+            </div>
+
+            <!-- Celda 2: Método de pago -->
+            <div class="min-w-0 space-y-1">
+              <span class="text-[11px] font-medium text-zinc-500 uppercase tracking-wide block">Método de pago</span>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <lucide-icon name="dollar-sign" class="w-4 h-4 text-emerald-400 shrink-0" />
+                <span class="text-sm font-bold text-emerald-300 truncate">
+                  {{ order()?.metodos_pago?.nombre || order()?.metodo_pago_nombre || 'N/A' }}
                 </span>
               </div>
             </div>
-          } @else {
-            <!-- Selector Interactivo de Cambio de Servicio -->
-            <div class="p-3.5 rounded-xl bg-white/[0.02] border border-amber-500/20 space-y-3 animate-in fade-in duration-200">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase text-amber-400 tracking-wider">Seleccionar Nuevo Servicio:</span>
-                <button (click)="isEditingService.set(false)" class="text-zinc-400 hover:text-white text-xs font-bold cursor-pointer">
-                  Cancelar
-                </button>
-              </div>
 
-              <!-- Chips de selección rápida -->
-              <div class="grid grid-cols-3 gap-2">
+            <!-- Celda 3: Turno y caja -->
+            <div class="min-w-0 space-y-1">
+              <span class="text-[11px] font-medium text-zinc-500 uppercase tracking-wide block">Turno y caja</span>
+              <p class="text-sm font-semibold text-zinc-100 truncate">
+                {{ order()?.turnos?.nombre || order()?.turno_nombre || (order()?.turno_id ? 'Turno #' + order()?.turno_id : 'General') }}
+              </p>
+              @if (order()?.turno_caja_id) {
+                <p class="text-xs text-zinc-400 ops-tabular">Caja #{{ order()?.turno_caja_id }}</p>
+              }
+            </div>
+
+            <!-- Celda 4: Horario y tiempo -->
+            <div class="min-w-0 space-y-1">
+              <span class="text-[11px] font-medium text-zinc-500 uppercase tracking-wide block">Horario y tiempo</span>
+              <p class="text-sm font-semibold text-zinc-200 ops-tabular leading-tight">
+                {{ order()?.fecha_creacion | date:'dd/MM/yy · hh:mm a' }}
+              </p>
+              @if (!order()?.fecha_cierre) {
+                <p class="text-xs font-bold text-[#FFB300] ops-tabular inline-flex items-center gap-1">
+                  <lucide-icon name="clock" class="w-3.5 h-3.5 shrink-0" />
+                  <span>En curso · {{ duration }}</span>
+                </p>
+              } @else {
+                <p class="text-xs text-zinc-400 ops-tabular inline-flex items-center gap-1">
+                  <lucide-icon name="clock" class="w-3.5 h-3.5 shrink-0" />
+                  <span>Cerrado {{ order()?.fecha_cierre | date:'hh:mm a' }} ({{ duration }})</span>
+                </p>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="rounded-xl bg-[#101016] border border-[#FFB300]/30 p-3.5 sm:p-4 space-y-3.5">
+            <div>
+              <span class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tipo de servicio</span>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#181820] border border-white/12">
                 <button
                   type="button"
                   (click)="selectedServiceCode.set('comedor')"
-                  class="h-10 rounded-xl text-xs font-bold border transition duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
-                  [ngClass]="{
-                    'bg-amber-500/20 border-amber-500/40 text-[#FFB300]': selectedServiceCode() === 'comedor',
-                    'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]': selectedServiceCode() !== 'comedor'
-                  }"
+                  class="min-h-[42px] px-2 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  [class]="selectedServiceCode() === 'comedor'
+                    ? 'bg-[#FFB300] text-[#09090B] font-bold'
+                    : 'text-zinc-300 hover:bg-white/6 hover:text-white font-semibold'"
                 >
-                  <lucide-icon name="utensils" class="w-3.5 h-3.5" />
-                  <span>Comedor</span>
+                  <lucide-icon name="utensils" class="w-3.5 h-3.5 shrink-0" />
+                  <span class="truncate">Comedor</span>
                 </button>
 
                 <button
                   type="button"
                   (click)="selectedServiceCode.set('llevar')"
-                  class="h-10 rounded-xl text-xs font-bold border transition duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
-                  [ngClass]="{
-                    'bg-amber-500/20 border-amber-500/40 text-[#FFB300]': selectedServiceCode() === 'llevar',
-                    'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]': selectedServiceCode() !== 'llevar'
-                  }"
+                  class="min-h-[42px] px-2 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  [class]="selectedServiceCode() === 'llevar'
+                    ? 'bg-[#FFB300] text-[#09090B] font-bold'
+                    : 'text-zinc-300 hover:bg-white/6 hover:text-white font-semibold'"
                 >
-                  <lucide-icon name="shopping-bag" class="w-3.5 h-3.5" />
-                  <span>Para Llevar</span>
+                  <lucide-icon name="shopping-bag" class="w-3.5 h-3.5 shrink-0" />
+                  <span class="truncate">Para llevar</span>
                 </button>
 
                 <button
                   type="button"
                   (click)="selectedServiceCode.set('domicilio')"
-                  class="h-10 rounded-xl text-xs font-bold border transition duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
-                  [ngClass]="{
-                    'bg-amber-500/20 border-amber-500/40 text-[#FFB300]': selectedServiceCode() === 'domicilio',
-                    'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]': selectedServiceCode() !== 'domicilio'
-                  }"
+                  class="min-h-[42px] px-2 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  [class]="selectedServiceCode() === 'domicilio'
+                    ? 'bg-[#FFB300] text-[#09090B] font-bold'
+                    : 'text-zinc-300 hover:bg-white/6 hover:text-white font-semibold'"
                 >
-                  <lucide-icon name="bike" class="w-3.5 h-3.5" />
-                  <span>Domicilio</span>
+                  <lucide-icon name="bike" class="w-3.5 h-3.5 shrink-0" />
+                  <span class="truncate">Domicilio</span>
                 </button>
               </div>
+            </div>
 
-              <!-- Inputs específicos según servicio -->
-              @if (selectedServiceCode() === 'comedor') {
-                <div class="space-y-2.5">
-                  @if (selectableTables().length > 0) {
-                    <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <span class="text-xs text-zinc-400 font-bold shrink-0 sm:w-32">Mesa del Salón:</span>
-                      <select
-                        [value]="selectedMesaId() ?? ''"
-                        (change)="onSelectMesa($any($event.target).value)"
-                        data-testid="order-detail-mesa-select"
-                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
-                      >
-                        <option value="">-- Seleccionar o escribir manual --</option>
-                        @for (m of selectableTables(); track m.id) {
-                          <option [value]="m.id">
-                            {{ m.numero }} · {{ m.nombre || 'Mesa ' + m.numero }} ({{ m.zona_nombre || 'Salón' }} · {{ m.estado === 'disponible' ? 'Libre' : m.estado }})
-                          </option>
-                        }
-                      </select>
-                    </div>
-                  }
+            @if (selectedServiceCode() === 'comedor') {
+              <div class="space-y-3">
+                @if (selectableTables().length > 0) {
+                  <div>
+                    <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Mesa del salón</label>
+                    <select
+                      [value]="selectedMesaId() ?? ''"
+                      (change)="onSelectMesa($any($event.target).value)"
+                      data-testid="order-detail-mesa-select"
+                      class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 focus:border-[#FFB300] focus:outline-none transition-colors cursor-pointer"
+                    >
+                      <option value="" class="bg-zinc-900 text-zinc-400">Seleccionar mesa del salón...</option>
+                      @for (m of selectableTables(); track m.id) {
+                        <option [value]="m.id" class="bg-zinc-900 text-zinc-100">
+                          {{ m.numero }} · {{ m.nombre || 'Mesa ' + m.numero }} ({{ m.zona_nombre || 'Salón' }} · {{ m.estado === 'disponible' ? 'Libre' : m.estado }})
+                        </option>
+                      }
+                    </select>
+                  </div>
+                }
 
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div class="sm:col-span-2 flex items-center gap-2">
-                      <span class="text-xs text-zinc-400 font-bold shrink-0">Número de Mesa:</span>
-                      <input
-                        type="text"
-                        [value]="tableInput()"
-                        (input)="onManualTableInput($any($event.target).value)"
-                        placeholder="Ej. M1, 4, Terraza..."
-                        data-testid="order-detail-mesa-input"
-                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
-                      />
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs text-zinc-400 font-bold shrink-0">Personas:</span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="50"
-                        [value]="guestCountInput()"
-                        (input)="guestCountInput.set($any($event.target).value)"
-                        placeholder="Opcional"
-                        class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold tabular-nums focus:border-[#FFB300] focus:outline-none w-full"
-                      />
-                    </div>
+                <div class="grid grid-cols-12 gap-2.5">
+                  <div class="col-span-7">
+                    <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Mesa</label>
+                    <input
+                      type="text"
+                      [value]="tableInput()"
+                      (input)="onManualTableInput($any($event.target).value)"
+                      placeholder="Ej. M1, Terraza"
+                      data-testid="order-detail-mesa-input"
+                      class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
+                    />
+                  </div>
+                  <div class="col-span-5">
+                    <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Personas</label>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min="1"
+                      max="50"
+                      [value]="guestCountInput()"
+                      (input)="guestCountInput.set($any($event.target).value)"
+                      placeholder="Ej. 4"
+                      class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 ops-tabular focus:border-[#FFB300] focus:outline-none transition-colors"
+                    />
                   </div>
                 </div>
-              }
+              </div>
+            }
 
-              @if (selectedServiceCode() === 'domicilio') {
-                <div class="flex items-center gap-2">
-                  <span class="text-xs text-zinc-400 font-bold shrink-0">Dirección:</span>
+            @if (selectedServiceCode() === 'llevar') {
+              <div class="rounded-xl bg-[#181820]/70 border border-white/8 px-3.5 py-2.5 text-xs text-zinc-400 leading-relaxed">
+                El pedido se preparará para recoger en mostrador sin mesa ni envío asignado.
+              </div>
+            }
+
+            @if (selectedServiceCode() === 'domicilio') {
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Dirección de entrega *</label>
                   <input
                     type="text"
                     [value]="addressInput()"
                     (input)="addressInput.set($any($event.target).value)"
                     placeholder="Calle, número, colonia..."
-                    class="h-9 px-3 rounded-lg bg-black/60 border border-white/15 text-white text-xs font-bold focus:border-[#FFB300] focus:outline-none w-full"
+                    class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
                   />
                 </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Referencias del domicilio</label>
+                  <input
+                    type="text"
+                    [value]="referencesInput()"
+                    (input)="referencesInput.set($any($event.target).value)"
+                    placeholder="Ej. Portón negro, entre calles A y B..."
+                    class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+            }
+
+            @if (validationError()) {
+              <p class="text-xs text-red-400 font-medium">{{ validationError() }}</p>
+            }
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                (click)="isEditingService.set(false)"
+                class="ops-btn-secondary w-full text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                (click)="saveServiceTypeChange()"
+                class="ops-btn-primary w-full text-xs uppercase tracking-wider"
+              >
+                Guardar servicio
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Banda 3: Entrega a domicilio (separada con línea, sin card anidada) -->
+      @if (deliveryAddress || location || isDeliveryService) {
+        <section class="p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <lucide-icon name="map-pin" class="w-4 h-4 text-[#FFB300] shrink-0 mt-0.5" />
+              <div class="flex flex-col min-w-0 space-y-1">
+                <span class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Entrega a domicilio</span>
+                <span class="text-sm font-semibold text-zinc-100 break-words leading-snug">
+                  {{ deliveryAddress || (location ? 'Ubicación GPS registrada' : 'Sin dirección registrada') }}
+                </span>
+                @if (deliveryReferences) {
+                  <span class="text-xs text-amber-300 font-medium">
+                    <span class="font-semibold">Ref:</span> {{ deliveryReferences }}
+                  </span>
+                }
+                @if (order()?.instrucciones_entrega) {
+                  <span class="text-xs text-sky-300 font-medium">
+                    <span class="font-semibold">Instrucciones:</span> {{ order().instrucciones_entrega }}
+                  </span>
+                }
+                @if (location; as loc) {
+                  <span class="text-xs text-emerald-400 font-mono ops-tabular">
+                    GPS: {{ loc.latitude | number:'1.4-4' }}, {{ loc.longitude | number:'1.4-4' }}
+                    @if (loc.accuracy) {
+                      <span class="text-zinc-400">(±{{ loc.accuracy | number:'1.0-0' }}m)</span>
+                    }
+                  </span>
+                }
+                @if (order()?.hora_asignacion_reparto || order()?.hora_salida_reparto || order()?.hora_entrega_real) {
+                  <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-400 ops-tabular pt-0.5">
+                    @if (order()?.hora_asignacion_reparto) {
+                      <span>Asignado: {{ order().hora_asignacion_reparto | date:'hh:mm a' }}</span>
+                    }
+                    @if (order()?.hora_salida_reparto) {
+                      <span>En camino: {{ order().hora_salida_reparto | date:'hh:mm a' }}</span>
+                    }
+                    @if (order()?.hora_entrega_real) {
+                      <span class="text-emerald-300">Entregado: {{ order().hora_entrega_real | date:'hh:mm a' }}</span>
+                    }
+                  </div>
+                }
+                @if (order()?.motivo_fallo_entrega) {
+                  <p class="text-xs text-red-300 font-medium pt-0.5">
+                    Fallo de entrega: {{ order().motivo_fallo_entrega }}
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+              @if (mapsUrl) {
+                <a
+                  [href]="mapsUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-h-[44px] px-3.5 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 text-sky-300 border border-sky-500/25 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer select-none"
+                  title="Abrir ubicación en Google Maps"
+                >
+                  <lucide-icon name="map-pin" class="w-4 h-4" />
+                  <span>Ver en Maps</span>
+                </a>
               }
 
-              @if (validationError()) {
-                <p class="text-xs text-red-400 font-medium">{{ validationError() }}</p>
-              }
+              <a
+                [href]="deliveryWhatsAppUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="min-h-[44px] px-3.5 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer select-none"
+                title="Compartir entrega por WhatsApp con repartidor"
+              >
+                <lucide-icon name="share-2" class="w-4 h-4" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      }
 
-              <!-- Botón Confirmar Cambio -->
-              <div class="flex justify-end gap-2 pt-1">
+      <!-- Banda 4: Nota general (ancho completo con línea de acento izquierda, sin card anidada) -->
+      @if (cleanNote || canChangeService()) {
+        <section class="p-4 sm:p-5">
+          @if (!isEditingNote()) {
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-bold text-[#FFB300] uppercase tracking-wider">Nota general</span>
+              @if (canChangeService()) {
                 <button
                   type="button"
-                  (click)="saveServiceTypeChange()"
-                  class="h-9 px-4 rounded-xl bg-[#FFB300] text-black font-extrabold text-xs uppercase tracking-wider hover:bg-[#FFB300]/90 active:scale-95 transition cursor-pointer select-none"
+                  (click)="startEditingNote()"
+                  class="ops-btn-secondary min-h-[36px] px-3 text-xs shrink-0"
                 >
-                  Guardar Servicio
+                  <lucide-icon name="edit-3" class="w-3.5 h-3.5 text-[#FFB300]" />
+                  <span>{{ cleanNote ? 'Editar nota' : 'Agregar nota' }}</span>
+                </button>
+              }
+            </div>
+            @if (cleanNote) {
+              <p class="border-l-2 border-[#FFB300]/65 pl-3 text-sm text-amber-100/95 italic leading-relaxed break-words">
+                "{{ cleanNote }}"
+              </p>
+            } @else {
+              <p class="text-xs text-zinc-500">Sin nota general</p>
+            }
+          } @else {
+            <div class="rounded-xl bg-[#101016] border border-[#FFB300]/30 p-3.5 sm:p-4 space-y-3.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Nota general</label>
+                <textarea
+                  rows="2"
+                  [value]="noteInput()"
+                  (input)="noteInput.set($any($event.target).value)"
+                  placeholder="Ej. Alergia a nueces, servir bebidas al final..."
+                  class="w-full p-3.5 rounded-xl bg-[#181820] border border-white/14 text-base sm:text-sm font-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#FFB300] focus:outline-none transition-colors resize-none"
+                ></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  (click)="isEditingNote.set(false)"
+                  class="ops-btn-secondary w-full text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  (click)="saveNoteUpdate()"
+                  class="ops-btn-primary w-full text-xs uppercase tracking-wider"
+                >
+                  Guardar nota
                 </button>
               </div>
             </div>
           }
-        </div>
-
-      </div>
-
-      <!-- Sección de Entrega a Domicilio y Geolocalización GPS -->
-      @if (deliveryAddress || location || isDeliveryService) {
-        <div class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 bg-white/[0.02] border border-white/5 p-4 rounded-xl">
-          <div class="flex items-start gap-3">
-            <div class="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0 mt-0.5">
-              <lucide-icon name="map-pin" class="w-4.5 h-4.5 text-orange-400" />
-            </div>
-            <div class="flex flex-col">
-              <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider">Dirección de Entrega</span>
-              <span class="text-xs sm:text-sm font-bold text-zinc-100 mt-0.5">{{ deliveryAddress || (location ? 'Ubicación GPS registrada' : 'Sin dirección registrada') }}</span>
-              @if (deliveryReferences) {
-                <span class="text-xs text-amber-300 font-medium mt-1 inline-flex items-center gap-1.5">
-                  <span class="font-bold text-amber-400/90">📝 Ref:</span> {{ deliveryReferences }}
-                </span>
-              }
-              @if (location; as loc) {
-                <span class="text-xs text-emerald-400 font-mono mt-1">
-                  📍 GPS: {{ loc.latitude | number:'1.4-4' }}, {{ loc.longitude | number:'1.4-4' }}
-                </span>
-              }
-            </div>
-          </div>
-
-          <!-- Acciones Google Maps y WhatsApp Repartidor (40px touch targets) -->
-          <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            @if (mapsUrl) {
-              <a 
-                [href]="mapsUrl" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                class="h-10 px-3.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 active:bg-blue-500/30 text-blue-400 border border-blue-500/20 text-xs font-bold inline-flex items-center gap-2 transition active:scale-95 cursor-pointer select-none"
-                title="Abrir ubicación en Google Maps"
-              >
-                <lucide-icon name="map-pin" class="w-4 h-4 text-blue-400" />
-                <span>Ver en Maps</span>
-              </a>
-            }
-
-            <a 
-              [href]="deliveryWhatsAppUrl" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              class="h-10 px-3.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 active:bg-emerald-500/30 text-emerald-400 border border-emerald-500/20 text-xs font-bold inline-flex items-center gap-2 transition active:scale-95 cursor-pointer select-none"
-              title="Compartir entrega por WhatsApp con repartidor"
-            >
-              <lucide-icon name="share-2" class="w-4 h-4 text-emerald-400" />
-              <span>WhatsApp</span>
-            </a>
-          </div>
-        </div>
-      }
-
-      <!-- Nota General Limpia -->
-      @if (cleanNote) {
-        <div class="mt-4 bg-orange-500/5 border border-orange-500/15 rounded-xl p-3.5 flex items-start gap-2.5">
-          <span class="text-[10px] sm:text-xs font-bold text-orange-400 uppercase tracking-wider shrink-0 mt-0.5">Nota General:</span>
-          <span class="text-xs sm:text-sm text-orange-200/90 font-medium italic leading-relaxed">"{{ cleanNote }}"</span>
-        </div>
+        </section>
       }
     </div>
   `,
@@ -323,6 +542,8 @@ export class OrderDetailSummary {
   role = input<UserRole>('mesero');
 
   changeServiceType = output<ServiceTypeChangeEvent>();
+  updateNote = output<string | null>();
+  updateClient = output<OrderClientUpdateEvent>();
 
   isEditingService = signal(false);
   selectedServiceCode = signal<ServiceTypeCode>('comedor');
@@ -330,7 +551,18 @@ export class OrderDetailSummary {
   tableInput = signal('');
   guestCountInput = signal('');
   addressInput = signal('');
+  referencesInput = signal('');
   validationError = signal<string | null>(null);
+
+  isEditingNote = signal(false);
+  noteInput = signal('');
+
+  isEditingClient = signal(false);
+  clientNameInput = signal('');
+  clientPhoneInput = signal('');
+  clientEmailInput = signal('');
+  clientAddressInput = signal('');
+  clientValidationError = signal<string | null>(null);
 
   readonly selectableTables = computed(() => {
     const tables = this.tablesService?.tablesWithOrders?.() ?? [];
@@ -344,6 +576,52 @@ export class OrderDetailSummary {
     const o = this.order();
     if (!o) return false;
     return OrderPolicy.canChangeServiceType(o, this.role());
+  }
+
+  canEditClient(): boolean {
+    const o = this.order();
+    if (!o || !o.cliente_id) return false;
+    return OrderPolicy.canChangeServiceType(o, this.role());
+  }
+
+  startEditingClient(): void {
+    const o = this.order();
+    this.clientNameInput.set(o?.clientes?.nombre || o?.cliente_nombre || '');
+    this.clientPhoneInput.set(o?.clientes?.telefono || o?.cliente_telefono || '');
+    this.clientEmailInput.set(o?.clientes?.email || o?.cliente_email || '');
+    this.clientAddressInput.set(this.clientRegisteredAddress || '');
+    this.clientValidationError.set(null);
+    this.isEditingClient.set(true);
+  }
+
+  saveClientUpdate(): void {
+    const o = this.order();
+    const clientId = o?.cliente_id ? Number(o.cliente_id) : null;
+    const nombre = this.clientNameInput().trim();
+    if (!clientId) return;
+    if (nombre.length < 2) {
+      this.clientValidationError.set('El nombre del cliente debe tener al menos 2 caracteres.');
+      return;
+    }
+    this.updateClient.emit({
+      clientId,
+      nombre,
+      telefono: this.clientPhoneInput().trim() || null,
+      email: this.clientEmailInput().trim() || null,
+      direccion: this.clientAddressInput().trim() || null,
+    });
+    this.isEditingClient.set(false);
+  }
+
+  startEditingNote(): void {
+    this.noteInput.set(this.cleanNote || '');
+    this.isEditingNote.set(true);
+  }
+
+  saveNoteUpdate(): void {
+    const cleaned = this.noteInput().trim();
+    this.updateNote.emit(cleaned || null);
+    this.isEditingNote.set(false);
   }
 
   startEditingService() {
@@ -371,6 +649,7 @@ export class OrderDetailSummary {
         : ''
     );
     this.addressInput.set(this.deliveryAddress || '');
+    this.referencesInput.set(this.deliveryReferences || '');
     this.validationError.set(null);
     this.isEditingService.set(true);
   }
@@ -405,6 +684,7 @@ export class OrderDetailSummary {
     const parsedGuests =
       targetCode === 'comedor' && rawGuests !== '' ? Number(rawGuests) : null;
     const direccion = targetCode === 'domicilio' ? this.addressInput().trim() : null;
+    const referencias = targetCode === 'domicilio' ? (this.referencesInput().trim() || null) : null;
 
     if (parsedGuests !== null && (!Number.isInteger(parsedGuests) || parsedGuests < 1 || parsedGuests > 50)) {
       this.validationError.set('El número de comensales debe estar entre 1 y 50.');
@@ -435,6 +715,7 @@ export class OrderDetailSummary {
       numeroMesa: mesa,
       numeroComensales: parsedGuests,
       direccionEntrega: direccion,
+      referencias,
     });
 
     this.isEditingService.set(false);
@@ -447,7 +728,7 @@ export class OrderDetailSummary {
     const start = new Date(o.fecha_creacion).getTime();
     const end = o.fecha_cierre ? new Date(o.fecha_cierre).getTime() : this.currentTime();
     
-    const diffMs = end - start;
+    const diffMs = Math.max(0, end - start);
     const diffMins = Math.floor(diffMs / 60000);
     
     if (diffMins < 60) {
@@ -481,15 +762,32 @@ export class OrderDetailSummary {
     return this.parsedNote.location;
   }
 
+  get serviceVisual(): { icon: 'utensils' | 'shopping-bag' | 'bike'; colorClass: string } {
+    const o = this.order();
+    const raw = (o?.tipos_servicio?.nombre || o?.tipo_servicio_codigo || o?.tipo_servicio_nombre || '').toLowerCase();
+    if (raw.includes('domicilio') || raw.includes('delivery')) {
+      return { icon: 'bike', colorClass: 'text-sky-300' };
+    }
+    if (raw.includes('llevar') || raw.includes('take')) {
+      return { icon: 'shopping-bag', colorClass: 'text-purple-300' };
+    }
+    return { icon: 'utensils', colorClass: 'text-[#FFB300]' };
+  }
+
   get isDeliveryService(): boolean {
     const o = this.order();
     const rawCode = (o?.tipos_servicio?.nombre || o?.tipo_servicio_codigo || o?.tipo_servicio_nombre || '').toLowerCase();
     return rawCode.includes('domicilio') || rawCode.includes('delivery');
   }
 
+  get clientRegisteredAddress(): string | null {
+    const o = this.order();
+    return o?.clientes?.direccion || o?.cliente_direccion || null;
+  }
+
   get rawAddress(): string | null {
     const o = this.order();
-    return o?.direccion_entrega || o?.clientes?.direccion || null;
+    return o?.direccion_entrega || this.clientRegisteredAddress || null;
   }
 
   get deliveryReferences(): string | null {
@@ -516,12 +814,16 @@ export class OrderDetailSummary {
     return getGoogleMapsUrl(this.location, this.deliveryAddress);
   }
 
+  formatServiceName(name: string | null | undefined): string {
+    return formatServiceDisplayName(name);
+  }
+
   get deliveryWhatsAppUrl(): string {
     const o = this.order();
     return getDeliveryWhatsAppShareUrl({
       orderCode: o?.numero_orden || o?.id || '',
-      clientName: o?.clientes?.nombre,
-      phone: o?.clientes?.telefono,
+      clientName: o?.clientes?.nombre || o?.cliente_nombre,
+      phone: o?.clientes?.telefono || o?.cliente_telefono,
       address: this.deliveryAddress,
       references: this.deliveryReferences,
       location: this.location,

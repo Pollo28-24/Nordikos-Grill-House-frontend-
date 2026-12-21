@@ -1,20 +1,20 @@
 <section
-  class="w-full h-full md:h-auto md:max-h-[90vh] flex flex-col bg-[#161616] text-[#F5F5F5] md:rounded-3xl border border-white/10 shadow-2xl overflow-hidden"
+  class="w-full h-full md:h-auto md:max-h-[90vh] flex flex-col bg-[#131316] text-zinc-100 md:rounded-2xl border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden"
   [formGroup]="productForm">
 
   <!-- ============================= -->
   <!-- HEADER -->
   <!-- ============================= -->
-  <header class="sticky top-0 z-20 px-4 sm:px-6 py-3.5 sm:py-4 bg-[#1A1A1A]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+  <header class="sticky top-0 z-20 px-4 sm:px-6 py-3.5 sm:py-4 bg-[#131316]/98 border-b border-white/8 flex items-center justify-between gap-3 shrink-0">
     <div class="flex items-center gap-3 min-w-0">
-      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFB300]/10 text-[#FFB300] shrink-0 border border-[#FFB300]/20">
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/12 text-[#FFB300] shrink-0 border border-amber-500/25">
         <lucide-icon [name]="isEditMode() ? 'edit-3' : 'plus-circle'" class="w-5 h-5" />
       </div>
       <div class="min-w-0">
-        <h1 class="text-base sm:text-xl font-bold tracking-tight text-white truncate">
+        <h1 class="text-base sm:text-xl font-bold tracking-tight text-zinc-100 truncate">
           {{ isEditMode() ? 'Editar producto' : 'Crear producto' }}
         </h1>
-        <p class="text-xs text-zinc-400 truncate hidden xs:block">
+        <p class="text-xs text-zinc-400 truncate hidden sm:block">
           {{ isEditMode() ? 'Modifica los datos y precios del producto' : 'Completa la información del nuevo producto' }}
         </p>
       </div>
@@ -23,7 +23,7 @@
     <button
       (click)="closeModal()"
       type="button"
-      class="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-[#FFB300]/10 text-zinc-400 hover:text-[#FFB300] transition active:scale-95 shrink-0"
+      class="ops-btn-secondary w-11 px-0 shrink-0"
       title="Cerrar modal"
       aria-label="Cerrar modal">
       <lucide-icon name="x" class="w-5 h-5" />
@@ -33,30 +33,30 @@
   <!-- ============================= -->
   <!-- CUERPO PRINCIPAL CON SCROLL -->
   <!-- ============================= -->
-  <main class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 md:p-8 space-y-6 min-h-0">
+  <main class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5 min-h-0">
 
     <!-- ============================= -->
     <!-- INFORMACIÓN BÁSICA Y MULTIMEDIA -->
     <!-- ============================= -->
-    <section class="rounded-2xl bg-[#1A1A1A] border border-white/5 p-4 sm:p-6 shadow-sm">
-      <div class="flex items-center gap-2.5 pb-4 mb-5 border-b border-white/5">
-        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFB300]/10 text-[#FFB300]">
+    <section class="rounded-2xl bg-[#0B0B0D]/60 border border-white/10 p-4 sm:p-5">
+      <div class="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-white/8">
+        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/12 text-[#FFB300]">
           <lucide-icon name="info" class="h-4 w-4" />
         </div>
         <div>
-          <h2 class="text-base font-bold text-white tracking-tight">Información básica</h2>
-          <p class="text-xs text-zinc-400">Datos generales de visualización en el menú</p>
+          <h2 class="text-sm sm:text-base font-bold text-zinc-100 tracking-tight">Información básica</h2>
+          <p class="text-xs text-zinc-400">Datos generales, disponibilidad y ruteo a cocina</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
         <!-- IMAGE UPLOAD -->
         <div class="md:col-span-4 flex flex-col">
           <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
             Imagen del producto
           </label>
           <div
-            class="relative w-full aspect-4/3 md:aspect-auto md:h-full md:min-h-[220px] rounded-2xl bg-[#141414] border-2 border-dashed border-white/15 hover:border-[#FFB300]/50 transition-colors flex flex-col items-center justify-center overflow-hidden group cursor-pointer">
+            class="relative w-full aspect-4/3 md:aspect-auto md:h-full md:min-h-[220px] rounded-2xl bg-[#0B0B0D] border-2 border-dashed border-white/14 hover:border-[#FFB300]/50 transition-colors flex flex-col items-center justify-center overflow-hidden group cursor-pointer">
             @if (imagePreviewUrl()) {
               <img
                 [src]="imagePreviewUrl()"
@@ -65,18 +65,18 @@
               <button
                 type="button"
                 (click)="removeImage()"
-                class="absolute top-2.5 right-2.5 w-9 h-9 rounded-xl bg-black/70 hover:bg-red-500/90 text-white flex items-center justify-center transition z-10 backdrop-blur-md shadow-md active:scale-95"
+                class="absolute top-2.5 right-2.5 w-11 h-11 rounded-xl bg-black/75 hover:bg-red-500/90 text-white flex items-center justify-center transition z-10 shadow-md active:scale-95 cursor-pointer"
                 title="Quitar imagen"
                 aria-label="Quitar imagen">
                 <lucide-icon name="trash-2" class="w-4 h-4" />
               </button>
             } @else {
               <div class="flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-                <div class="w-12 h-12 rounded-2xl bg-[#FFB300]/10 flex items-center justify-center text-[#FFB300] mb-3 group-hover:scale-110 transition-transform">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/12 flex items-center justify-center text-[#FFB300] mb-3 group-hover:scale-105 transition-transform">
                   <lucide-icon name="upload" class="w-6 h-6" />
                 </div>
                 <span class="text-sm font-semibold text-zinc-200">Subir imagen</span>
-                <span class="text-[11px] text-zinc-500 mt-1">PNG, JPG o WEBP</span>
+                <span class="text-xs text-zinc-500 mt-1">PNG, JPG o WEBP</span>
               </div>
             }
             <input
@@ -92,13 +92,14 @@
         <div class="md:col-span-8 flex flex-col justify-between space-y-4">
           <!-- Nombre -->
           <div>
-            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+            <label for="prod-name-input" class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
               Nombre <span class="text-[#FFB300]">*</span>
             </label>
             <input
+              id="prod-name-input"
               type="text"
               formControlName="nombre"
-              class="w-full h-12 rounded-xl bg-[#141414] px-4 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition"
+              class="w-full min-h-[44px] rounded-xl bg-[#0B0B0D] px-3.5 text-base sm:text-sm text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition"
               [class.border-red-500]="isInvalidAndTouched(productForm.get('nombre'))"
               placeholder="Ej: Hamburguesa Nórdika Doble" />
             @if (isInvalidAndTouched(productForm.get('nombre'))) {
@@ -114,26 +115,26 @@
 
           <!-- Descripción -->
           <div>
-            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+            <label for="prod-desc-input" class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
               Descripción
             </label>
             <textarea
+              id="prod-desc-input"
               rows="3"
               formControlName="descripcion"
-              class="w-full rounded-xl bg-[#141414] p-3 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition resize-y"
+              class="w-full rounded-xl bg-[#0B0B0D] p-3 text-base sm:text-sm text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition resize-y"
               placeholder="Describe los ingredientes, preparación o detalles del producto..."></textarea>
           </div>
 
           <!-- Toggles: Disponible, Visible Web y Visible POS -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <!-- Disponible -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
             <button
               type="button"
               (click)="toggleField('disponible')"
-              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
-              [class.bg-[#FFB300]/10]="productForm.get('disponible')?.value"
+              class="min-h-[52px] px-3.5 rounded-xl border transition-colors flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
+              [class.bg-[#FFB300]/12]="productForm.get('disponible')?.value"
               [class.border-[#FFB300]/40]="productForm.get('disponible')?.value"
-              [class.bg-[#141414]]="!productForm.get('disponible')?.value"
+              [class.bg-[#0B0B0D]]="!productForm.get('disponible')?.value"
               [class.border-white/10]="!productForm.get('disponible')?.value">
               <div class="flex items-center gap-2 min-w-0">
                 <span
@@ -141,8 +142,8 @@
                   [class.bg-[#FFB300]]="productForm.get('disponible')?.value"
                   [class.bg-zinc-600]="!productForm.get('disponible')?.value"></span>
                 <div class="min-w-0">
-                  <p class="text-xs font-bold text-[#F5F5F5] truncate">Disponible</p>
-                  <p class="text-[10px] text-zinc-400 truncate">Stock activo</p>
+                  <p class="text-xs font-bold text-zinc-100 truncate">Disponible</p>
+                  <p class="text-[11px] text-zinc-400 truncate">Stock activo</p>
                 </div>
               </div>
 
@@ -153,37 +154,36 @@
                 [class.border-zinc-700]="!productForm.get('disponible')?.value"
                 [class.bg-transparent]="!productForm.get('disponible')?.value">
                 @if (productForm.get('disponible')?.value) {
-                  <lucide-icon name="check" class="h-3.5 w-3.5 text-[#121212] stroke-[3]" />
+                  <lucide-icon name="check" class="h-3.5 w-3.5 text-[#09090B] stroke-[3]" />
                 }
               </div>
             </button>
 
-            <!-- Visible Menú Web -->
             <button
               type="button"
               (click)="toggleField('visible_menu_web')"
               data-testid="product-toggle-visible-web"
-              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
-              [class.bg-blue-500/10]="productForm.get('visible_menu_web')?.value"
-              [class.border-blue-500/40]="productForm.get('visible_menu_web')?.value"
-              [class.bg-[#141414]]="!productForm.get('visible_menu_web')?.value"
+              class="min-h-[52px] px-3.5 rounded-xl border transition-colors flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
+              [class.bg-sky-500/12]="productForm.get('visible_menu_web')?.value"
+              [class.border-sky-500/40]="productForm.get('visible_menu_web')?.value"
+              [class.bg-[#0B0B0D]]="!productForm.get('visible_menu_web')?.value"
               [class.border-white/10]="!productForm.get('visible_menu_web')?.value">
               <div class="flex items-center gap-2 min-w-0">
                 <lucide-icon
                   [name]="productForm.get('visible_menu_web')?.value ? 'eye' : 'eye-off'"
                   class="h-4 w-4 shrink-0"
-                  [class.text-blue-400]="productForm.get('visible_menu_web')?.value"
+                  [class.text-sky-400]="productForm.get('visible_menu_web')?.value"
                   [class.text-zinc-500]="!productForm.get('visible_menu_web')?.value" />
                 <div class="min-w-0">
-                  <p class="text-xs font-bold text-[#F5F5F5] truncate">Menú Web</p>
-                  <p class="text-[10px] text-zinc-400 truncate">Público / QR</p>
+                  <p class="text-xs font-bold text-zinc-100 truncate">Menú Web</p>
+                  <p class="text-[11px] text-zinc-400 truncate">Público / QR</p>
                 </div>
               </div>
 
               <div
                 class="flex h-6 w-6 items-center justify-center rounded-full border transition-colors shrink-0"
-                [class.border-blue-500]="productForm.get('visible_menu_web')?.value"
-                [class.bg-blue-500]="productForm.get('visible_menu_web')?.value"
+                [class.border-sky-500]="productForm.get('visible_menu_web')?.value"
+                [class.bg-sky-500]="productForm.get('visible_menu_web')?.value"
                 [class.border-zinc-700]="!productForm.get('visible_menu_web')?.value"
                 [class.bg-transparent]="!productForm.get('visible_menu_web')?.value">
                 @if (productForm.get('visible_menu_web')?.value) {
@@ -192,15 +192,14 @@
               </div>
             </button>
 
-            <!-- Visible POS Interno -->
             <button
               type="button"
               (click)="toggleField('visible_pos')"
               data-testid="product-toggle-visible-pos"
-              class="h-13 px-3.5 rounded-xl border transition-all duration-200 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
-              [class.bg-emerald-500/10]="productForm.get('visible_pos')?.value"
+              class="min-h-[52px] px-3.5 rounded-xl border transition-colors flex items-center justify-between gap-2.5 text-left active:scale-[0.99] cursor-pointer"
+              [class.bg-emerald-500/12]="productForm.get('visible_pos')?.value"
               [class.border-emerald-500/40]="productForm.get('visible_pos')?.value"
-              [class.bg-[#141414]]="!productForm.get('visible_pos')?.value"
+              [class.bg-[#0B0B0D]]="!productForm.get('visible_pos')?.value"
               [class.border-white/10]="!productForm.get('visible_pos')?.value">
               <div class="flex items-center gap-2 min-w-0">
                 <lucide-icon
@@ -209,8 +208,8 @@
                   [class.text-emerald-400]="productForm.get('visible_pos')?.value"
                   [class.text-zinc-500]="!productForm.get('visible_pos')?.value" />
                 <div class="min-w-0">
-                  <p class="text-xs font-bold text-[#F5F5F5] truncate">POS Interno</p>
-                  <p class="text-[10px] text-zinc-400 truncate">Meseros / Caja</p>
+                  <p class="text-xs font-bold text-zinc-100 truncate">POS Interno</p>
+                  <p class="text-[11px] text-zinc-400 truncate">Meseros / Caja</p>
                 </div>
               </div>
 
@@ -230,13 +229,14 @@
           <!-- Estación de Cocina y SLA -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
+              <label for="prod-station-select" class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
                 Estación de preparación
               </label>
               <select
+                id="prod-station-select"
                 formControlName="estacion_cocina_id"
                 data-testid="product-station-select"
-                class="w-full h-11 rounded-xl bg-[#141414] px-3 text-xs sm:text-sm text-[#F5F5F5] border border-white/10 focus:outline-none focus:border-[#FFB300]"
+                class="w-full min-h-[44px] rounded-xl bg-[#0B0B0D] px-3 text-base sm:text-sm text-zinc-100 border border-white/14 focus:outline-none focus:border-[#FFB300]"
               >
                 <option [ngValue]="null">Heredar de categoría ({{ inheritedStationName() }})</option>
                 @for (st of kitchenStations(); track st.id) {
@@ -246,16 +246,18 @@
             </div>
 
             <div>
-              <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
+              <label for="prod-sla-input" class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
                 Tiempo prep. estimado / SLA (min)
               </label>
               <input
+                id="prod-sla-input"
                 type="number"
+                inputmode="numeric"
                 min="1"
                 max="240"
                 formControlName="tiempo_preparacion_min"
                 data-testid="product-sla-input"
-                class="w-full h-11 rounded-xl bg-[#141414] px-3 text-xs sm:text-sm text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300]"
+                class="w-full min-h-[44px] rounded-xl bg-[#0B0B0D] px-3 text-base sm:text-sm text-zinc-100 ops-tabular placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300]"
                 placeholder="Ej: 12 (opcional)"
               />
             </div>
@@ -267,28 +269,27 @@
     <!-- ============================= -->
     <!-- PRECIOS Y VARIANTES -->
     <!-- ============================= -->
-    <section class="rounded-2xl bg-[#1A1A1A] border border-white/5 p-4 sm:p-6 shadow-sm space-y-6">
+    <section class="rounded-2xl bg-[#0B0B0D]/60 border border-white/10 p-4 sm:p-5 space-y-5">
       <!-- HEADER CON SELECTOR DE MODO -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3.5 border-b border-white/8">
         <div class="flex items-center gap-2.5">
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFB300]/10 text-[#FFB300]">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/12 text-[#FFB300]">
             <lucide-icon name="tag" class="h-4 w-4" />
           </div>
           <div>
-            <h2 class="text-base font-bold text-white tracking-tight">Precios y variantes</h2>
+            <h2 class="text-sm sm:text-base font-bold text-zinc-100 tracking-tight">Precios y variantes</h2>
             <p class="text-xs text-zinc-400">Selecciona el esquema de comercialización</p>
           </div>
         </div>
 
         <!-- Segmented Control -->
-        <div class="flex items-center p-1 rounded-xl bg-[#141414] border border-white/10 w-full sm:w-auto">
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-[#0B0B0D] border border-white/10 w-full sm:w-auto gap-1">
           <button
             type="button"
             (click)="setPriceMode('simple')"
-            class="flex-1 sm:flex-initial h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            class="min-h-[44px] px-4 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             [class.bg-[#FFB300]]="priceMode() === 'simple'"
-            [class.text-[#121212]]="priceMode() === 'simple'"
-            [class.shadow-md]="priceMode() === 'simple'"
+            [class.text-[#09090B]]="priceMode() === 'simple'"
             [class.text-zinc-400]="priceMode() !== 'simple'"
             [class.hover:text-white]="priceMode() !== 'simple'"
             [class.opacity-60]="isEditMode() && priceMode() === 'variant' && !canConvertToSimple()">
@@ -300,18 +301,17 @@
           <button
             type="button"
             (click)="setPriceMode('variant')"
-            class="flex-1 sm:flex-initial h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            class="min-h-[44px] px-4 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             [class.bg-[#FFB300]]="priceMode() === 'variant'"
-            [class.text-[#121212]]="priceMode() === 'variant'"
-            [class.shadow-md]="priceMode() === 'variant'"
+            [class.text-[#09090B]]="priceMode() === 'variant'"
             [class.text-zinc-400]="priceMode() !== 'variant'"
             [class.hover:text-white]="priceMode() !== 'variant'">
             <span>Variantes</span>
             @if (variants.length > 0) {
               <span
-                class="px-1.5 py-0.5 rounded-full text-[11px] font-bold transition-colors"
+                class="px-1.5 py-0.5 rounded-full text-[11px] font-bold ops-tabular"
                 [class.bg-black/25]="priceMode() === 'variant'"
-                [class.text-[#121212]]="priceMode() === 'variant'"
+                [class.text-[#09090B]]="priceMode() === 'variant'"
                 [class.bg-white/10]="priceMode() !== 'variant'"
                 [class.text-zinc-300]="priceMode() !== 'variant'">
                 {{ variants.length }}
@@ -323,30 +323,30 @@
 
       <!-- BANNER DE ESQUEMA PROTEGIDO POR HISTORIAL -->
       @if (isEditMode() && priceMode() === 'variant' && !canConvertToSimple()) {
-        <div class="flex items-center gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300/90 text-xs font-medium animate-in fade-in duration-200">
+        <div class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-medium">
           <lucide-icon name="lock" class="w-4 h-4 shrink-0 text-[#FFB300]"></lucide-icon>
-          <span>🔒 No se puede cambiar porque existen variantes utilizadas en pedidos históricos.</span>
+          <span>No se puede cambiar a simple porque existen variantes utilizadas en pedidos históricos.</span>
         </div>
       }
 
-      <!-- MODO SIMPLE: GRILLA EQUILIBRADA (2 COLS DESKTOP / 1 COL MOBILE) -->
+      <!-- MODO SIMPLE -->
       @if (priceMode() === 'simple') {
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-1 duration-200">
-          <!-- Precio (Fila 1, Col 1) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
               Precio <span class="text-[#FFB300]">*</span>
             </label>
             <div
-              class="relative flex items-center h-12 rounded-xl bg-[#141414] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden"
+              class="relative flex items-center min-h-[44px] rounded-xl bg-[#0B0B0D] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden"
               [class.border-red-500]="isInvalidAndTouched(productForm.get('precio'))">
-              <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+              <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                 MX$
               </span>
               <input
                 type="number"
+                inputmode="decimal"
                 formControlName="precio"
-                class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                 placeholder="0.00" />
             </div>
             @if (isInvalidAndTouched(productForm.get('precio'))) {
@@ -354,67 +354,67 @@
                 @if (productForm.get('precio')?.hasError('required')) {
                   <p>El precio es obligatorio.</p>
                 } @else if (productForm.get('precio')?.hasError('min')) {
-                  <p>El precio debe ser mayor a 0.</p>
+                  <p>El precio debe ser mayor o igual a 0.</p>
                 }
               </div>
             }
           </div>
 
-          <!-- Descuento (Fila 1, Col 2) -->
           <div>
-            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               <span>Descuento</span>
               <div class="relative group flex">
                 <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
+                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#1B1B20] text-xs text-zinc-100 rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/14 font-normal normal-case leading-relaxed">
                   Monto fijo que se restará al precio final (Ej: Si cuesta $100 y pones $10, el cliente pagará $90).
                 </div>
               </div>
             </label>
-            <div class="relative flex items-center h-12 rounded-xl bg-[#141414] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden">
-              <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+            <div class="relative flex items-center min-h-[44px] rounded-xl bg-[#0B0B0D] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden">
+              <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                 MX$
               </span>
               <input
                 type="number"
+                inputmode="decimal"
                 formControlName="descuento"
-                class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                 placeholder="0.00" />
             </div>
           </div>
 
-          <!-- Costo (Fila 2, Col 1) -->
           <div>
-            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               <span>Costo</span>
               <div class="relative group flex">
                 <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
+                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#1B1B20] text-xs text-zinc-100 rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/14 font-normal normal-case leading-relaxed">
                   Costo interno del producto (lo que te cuesta producirlo o comprarlo). Útil para calcular ganancias.
                 </div>
               </div>
             </label>
-            <div class="relative flex items-center h-12 rounded-xl bg-[#141414] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden">
-              <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+            <div class="relative flex items-center min-h-[44px] rounded-xl bg-[#0B0B0D] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden">
+              <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                 MX$
               </span>
               <input
                 type="number"
+                inputmode="decimal"
                 formControlName="costo"
-                class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                 placeholder="0.00" />
             </div>
             @if (simpleMarginMetrics(); as sm) {
               <div
                 data-testid="simple-margin-badge"
-                class="mt-1.5 flex items-center justify-between text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+                class="mt-1.5 flex items-center justify-between text-[11px] font-semibold ops-tabular px-2.5 py-1 rounded-lg border"
                 [class]="sm.status === 'healthy'
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                   : sm.status === 'warn'
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                     : sm.status === 'low'
                       ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                      : 'bg-white/[0.03] border-white/10 text-zinc-400'"
+                      : 'bg-[#131316] border-white/10 text-zinc-400'"
               >
                 <span>Utilidad: MX$ {{ sm.utilidad | number:'1.2-2' }}</span>
                 <span>
@@ -424,13 +424,12 @@
             }
           </div>
 
-          <!-- Embalaje (Fila 2, Col 2) -->
           <div>
-            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+            <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               <span>Embalaje</span>
               <div class="relative group flex">
                 <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
+                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#1B1B20] text-xs text-zinc-100 rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/14 font-normal normal-case leading-relaxed">
                   Tipo de empaque o presentación del producto (Ej: "caja", "bolsa", "bandeja", "vaso").
                 </div>
               </div>
@@ -438,19 +437,19 @@
             <input
               type="text"
               formControlName="embalaje"
-              class="w-full h-12 rounded-xl bg-[#141414] px-4 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition"
+              class="w-full min-h-[44px] rounded-xl bg-[#0B0B0D] px-3.5 text-base sm:text-sm text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition"
               placeholder="Ej: caja, bolsa..." />
           </div>
 
-          <!-- SKU (Fila 3, Ocupa ancho completo) -->
           <div class="sm:col-span-2">
-            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+            <label for="prod-sku-input" class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
               SKU
             </label>
             <input
+              id="prod-sku-input"
               type="text"
               formControlName="sku"
-              class="w-full h-12 rounded-xl bg-[#141414] px-4 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition"
+              class="w-full min-h-[44px] rounded-xl bg-[#0B0B0D] px-3.5 text-base sm:text-sm font-mono text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition"
               placeholder="Ej: NORD-HAMB-001" />
           </div>
         </div>
@@ -462,39 +461,35 @@
           @for (variantGroup of variants.controls; track variantGroup.get('id')?.value; let i = $index) {
             <div
               [formGroup]="variantGroup"
-              class="rounded-2xl border border-white/10 bg-[#141414] overflow-hidden transition-all shadow-sm">
+              class="rounded-2xl border border-white/10 bg-[#0B0B0D] overflow-hidden shadow-sm">
               
               <!-- HEADER DE LA VARIANTE -->
-              <div class="flex items-center gap-2 sm:gap-3 p-3 sm:p-4 bg-[#1C1C1C] border-b border-white/5">
-                <!-- Drag Handle Seguro: DIV con área táctil cómoda de 40px -->
+              <div class="flex items-center gap-2 sm:gap-3 p-3 bg-[#131316] border-b border-white/8">
                 <div
                   class="flex items-center justify-center w-10 h-10 rounded-lg text-zinc-500 hover:text-zinc-300 cursor-grab active:cursor-grabbing touch-none shrink-0"
                   title="Arrastrar variante">
                   <lucide-icon name="grip-vertical" class="w-4 h-4" />
                 </div>
 
-                <!-- Nombre de la variante (Dominante visual) -->
                 <div class="flex-1 min-w-0">
                   <input
                     formControlName="nombre"
-                    class="w-full bg-transparent text-sm sm:text-base font-semibold text-white placeholder-zinc-500 focus:outline-none focus:border-b focus:border-[#FFB300] py-1 transition"
+                    class="w-full bg-transparent text-base sm:text-sm font-semibold text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-b focus:border-[#FFB300] py-1 transition"
                     placeholder="Nombre de variante (ej. Chico, Grande)" />
                 </div>
 
-                <!-- Resumen de Precio -->
-                <div class="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg bg-black/40 border border-white/5">
+                <div class="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg bg-[#0B0B0D] border border-white/8">
                   <span class="text-[11px] font-semibold text-zinc-400">MX$</span>
-                  <span class="text-xs sm:text-sm font-bold text-[#FFB300] tabular-nums">
+                  <span class="text-xs sm:text-sm font-bold text-[#FFB300] ops-tabular">
                     {{ (variantGroup.get('precio')?.value || 0) | number:'1.2-2' }}
                   </span>
                 </div>
 
-                <!-- Acciones secundarias alineadas -->
                 <div class="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     (click)="removeVariant(i)"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition active:scale-95 cursor-pointer"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition active:scale-95 cursor-pointer"
                     title="Eliminar variante"
                     aria-label="Eliminar variante">
                     <lucide-icon name="trash-2" class="w-4 h-4" />
@@ -503,91 +498,79 @@
                   <button
                     type="button"
                     (click)="toggleVariant(variantGroup.get('id')?.value)"
-                    class="w-9 h-9 flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 transition active:scale-95 cursor-pointer"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition active:scale-95 cursor-pointer"
                     [title]="isVariantExpanded(variantGroup.get('id')?.value) ? 'Contraer' : 'Expandir'"
                     aria-label="Expandir o contraer detalles de variante">
                     <lucide-icon
                       [name]="isVariantExpanded(variantGroup.get('id')?.value) ? 'chevron-up' : 'chevron-down'"
-                      class="w-4 h-4 text-[#FFB300] transition-transform duration-200" />
+                      class="w-4 h-4 text-[#FFB300]" />
                   </button>
                 </div>
               </div>
 
-              <!-- BODY DE LA VARIANTE (EXPANDIDO: GRILLA 2 COLS / 1 COL) -->
+              <!-- BODY DE LA VARIANTE -->
               @if (isVariantExpanded(variantGroup.get('id')?.value)) {
-                <div class="p-4 sm:p-5 bg-[#141414] grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-1 duration-200">
-                  <!-- Precio -->
+                <div class="p-4 sm:p-5 bg-[#0B0B0D] grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
                       Precio <span class="text-[#FFB300]">*</span>
                     </label>
-                    <div class="relative flex items-center h-12 rounded-xl bg-[#181818] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden">
-                      <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+                    <div class="relative flex items-center min-h-[44px] rounded-xl bg-[#131316] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden">
+                      <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                         MX$
                       </span>
                       <input
                         type="number"
+                        inputmode="decimal"
                         formControlName="precio"
-                        class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                        class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                         placeholder="0.00" />
                     </div>
                   </div>
 
-                  <!-- Descuento -->
                   <div>
-                    <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
                       <span>Descuento</span>
-                      <div class="relative group flex">
-                        <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                        <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
-                          Monto fijo que se restará al precio final de esta variante.
-                        </div>
-                      </div>
                     </label>
-                    <div class="relative flex items-center h-12 rounded-xl bg-[#181818] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden">
-                      <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+                    <div class="relative flex items-center min-h-[44px] rounded-xl bg-[#131316] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden">
+                      <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                         MX$
                       </span>
                       <input
                         type="number"
+                        inputmode="decimal"
                         formControlName="descuento"
-                        class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                        class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                         placeholder="0.00" />
                     </div>
                   </div>
 
-                  <!-- Costo -->
                   <div>
-                    <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
                       <span>Costo</span>
-                      <div class="relative group flex">
-                        <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                        <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
-                          Costo interno de producción de esta variante específica.
-                        </div>
-                      </div>
                     </label>
-                    <div class="relative flex items-center h-12 rounded-xl bg-[#181818] border border-white/10 focus-within:border-[#FFB300] focus-within:ring-2 focus-within:ring-[#FFB300]/20 transition overflow-hidden">
-                      <span class="inline-flex items-center px-3.5 h-full bg-white/[0.04] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
+                    <div class="relative flex items-center min-h-[44px] rounded-xl bg-[#131316] border border-white/14 focus-within:border-[#FFB300] transition overflow-hidden">
+                      <span class="inline-flex items-center px-3.5 min-h-[44px] bg-[#1B1B20] border-r border-white/10 text-xs font-semibold text-zinc-400 select-none shrink-0">
                         MX$
                       </span>
                       <input
                         type="number"
+                        inputmode="decimal"
                         formControlName="costo"
-                        class="w-full h-full bg-transparent px-3 text-sm sm:text-base font-semibold text-white placeholder-zinc-600 focus:outline-none"
+                        class="w-full min-h-[44px] bg-transparent px-3 text-base sm:text-sm font-semibold ops-tabular text-zinc-100 placeholder-zinc-600 focus:outline-none"
                         placeholder="0.00" />
                     </div>
                     @if (getVariantMarginMetrics(variantGroup); as vm) {
                       <div
                         data-testid="variant-margin-badge"
-                        class="mt-1.5 flex items-center justify-between text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+                        class="mt-1.5 flex items-center justify-between text-[11px] font-semibold ops-tabular px-2.5 py-1 rounded-lg border"
                         [class]="vm.status === 'healthy'
                           ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                           : vm.status === 'warn'
                             ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                             : vm.status === 'low'
                               ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                              : 'bg-white/[0.03] border-white/10 text-zinc-400'"
+                              : 'bg-[#131316] border-white/10 text-zinc-400'"
                       >
                         <span>Utilidad: MX$ {{ vm.utilidad | number:'1.2-2' }}</span>
                         <span>
@@ -597,34 +580,45 @@
                     }
                   </div>
 
-                  <!-- Embalaje -->
                   <div>
-                    <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                      <span>Embalaje</span>
-                      <div class="relative group flex">
-                        <lucide-icon name="help-circle" class="w-3.5 h-3.5 hover:text-[#FFB300] cursor-help transition-colors" />
-                        <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-[#262626] text-xs text-[#F5F5F5] rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case leading-relaxed">
-                          Tipo de empaque para esta variante (Ej: "caja grande").
-                        </div>
-                      </div>
+                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
+                      Embalaje
                     </label>
                     <input
                       type="text"
                       formControlName="embalaje"
-                      class="w-full h-12 rounded-xl bg-[#181818] px-4 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition"
+                      class="w-full min-h-[44px] rounded-xl bg-[#131316] px-3.5 text-base sm:text-sm text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition"
                       placeholder="Ej: caja grande" />
                   </div>
 
-                  <!-- SKU (Ancho completo) -->
-                  <div class="sm:col-span-2">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 block">
+                  <div>
+                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 block">
                       SKU
                     </label>
                     <input
                       type="text"
                       formControlName="sku"
-                      class="w-full h-12 rounded-xl bg-[#181818] px-4 text-sm sm:text-base text-[#F5F5F5] placeholder-zinc-600 border border-white/10 focus:outline-none focus:border-[#FFB300] focus:ring-2 focus:ring-[#FFB300]/20 transition"
+                      class="w-full min-h-[44px] rounded-xl bg-[#131316] px-3.5 text-base sm:text-sm font-mono text-zinc-100 placeholder-zinc-600 border border-white/14 focus:outline-none focus:border-[#FFB300] transition"
                       placeholder="SKU de la variante" />
+                  </div>
+
+                  <div class="flex items-end">
+                    <button
+                      type="button"
+                      (click)="toggleVariantDisponible(variantGroup)"
+                      class="w-full min-h-[44px] px-3.5 rounded-xl border transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                      [class.bg-[#FFB300]/12]="variantGroup.get('disponible')?.value !== false"
+                      [class.border-[#FFB300]/40]="variantGroup.get('disponible')?.value !== false"
+                      [class.bg-[#131316]]="variantGroup.get('disponible')?.value === false"
+                      [class.border-white/10]="variantGroup.get('disponible')?.value === false">
+                      <span class="text-xs font-bold text-zinc-100">
+                        {{ variantGroup.get('disponible')?.value !== false ? 'Variante disponible' : 'Variante agotada' }}
+                      </span>
+                      <span
+                        class="w-2.5 h-2.5 rounded-full shrink-0"
+                        [class.bg-[#FFB300]]="variantGroup.get('disponible')?.value !== false"
+                        [class.bg-zinc-600]="variantGroup.get('disponible')?.value === false"></span>
+                    </button>
                   </div>
                 </div>
               }
@@ -635,7 +629,7 @@
           <button
             type="button"
             (click)="addVariant()"
-            class="w-full h-12 rounded-xl border-2 border-dashed border-white/15 hover:border-[#FFB300]/60 bg-white/[0.02] hover:bg-[#FFB300]/5 text-[#FFB300] font-semibold text-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer">
+            class="w-full min-h-[48px] rounded-xl border-2 border-dashed border-white/14 hover:border-[#FFB300]/60 bg-[#0B0B0D]/60 hover:bg-[#FFB300]/8 text-[#FFB300] font-semibold text-sm transition-colors flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer">
             <lucide-icon name="plus" class="w-4 h-4 text-[#FFB300]" />
             <span>Agregar variante</span>
           </button>
@@ -648,11 +642,11 @@
   <!-- FOOTER STICKY CON ANDROID SAFE AREA -->
   <!-- ============================= -->
   <footer
-    class="sticky bottom-0 z-20 bg-[#1A1A1A]/95 backdrop-blur-md border-t border-white/10 px-4 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 shrink-0">
+    class="sticky bottom-0 z-20 bg-[#131316]/98 border-t border-white/10 px-4 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 shrink-0">
     <button
       (click)="closeModal()"
       type="button"
-      class="w-full sm:w-auto h-12 px-6 rounded-xl text-sm font-semibold text-zinc-300 bg-[#242424] border border-white/10 hover:bg-[#2A2A2A] hover:text-white transition active:scale-[0.98] flex items-center justify-center cursor-pointer">
+      class="ops-btn-secondary px-6 text-xs sm:text-sm">
       Cancelar
     </button>
 
@@ -660,7 +654,7 @@
       (click)="submitForm()"
       type="button"
       [disabled]="isSaving()"
-      class="w-full sm:w-auto h-12 px-7 rounded-xl text-sm font-bold bg-[#FFB300] text-[#121212] hover:brightness-105 active:scale-[0.98] transition shadow-lg shadow-[#FFB300]/15 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer">
+      class="ops-btn-primary px-7 text-xs sm:text-sm">
       @if (isSaving()) {
         <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
         <span>Guardando...</span>

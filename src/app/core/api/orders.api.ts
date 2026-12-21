@@ -167,6 +167,34 @@ export class OrdersApi {
     return unwrapOrderRpcResult(res as any, 'No se pudo actualizar el tipo de servicio o mesa.');
   }
 
+  /** Actualiza únicamente la nota general de la comanda (columna autorizada en ACL). */
+  async updateOrderNote(orderId: number, notaGeneral: string | null) {
+    return this.supabase
+      .from('orders')
+      .update({ nota_general: notaGeneral })
+      .eq('id', orderId)
+      .select('id, nota_general')
+      .maybeSingle();
+  }
+
+  /** Actualiza datos de contacto del cliente vinculado a la comanda. */
+  async updateClientInfo(
+    clientId: number,
+    payload: { nombre: string; telefono?: string | null; email?: string | null; direccion?: string | null }
+  ) {
+    return this.supabase
+      .from('clientes')
+      .update({
+        nombre: payload.nombre.trim(),
+        telefono: payload.telefono?.trim() || null,
+        email: payload.email?.trim() || null,
+        direccion: payload.direccion?.trim() || null,
+      })
+      .eq('id', clientId)
+      .select('id, nombre, telefono, email, direccion')
+      .maybeSingle();
+  }
+
   getPaymentMethods() {
     return this.supabase.from('metodos_pago').select('id,nombre,tipo').order('id');
   }

@@ -1,6 +1,19 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@shared/data-access/supabase.service';
 import type { Json } from '@core/models/database.types';
+import { unwrapOrderRpcResult } from '@core/utils/order-error.utils';
+
+export type CatalogItem86Entity = 'producto' | 'variante' | 'modificador';
+
+export interface CatalogItemAvailabilityResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  entidad?: CatalogItem86Entity;
+  id?: number;
+  nombre?: string;
+  disponible?: boolean;
+}
 
 export const PUBLIC_PRODUCT_COLS =
   'id, categoria_id, nombre, descripcion, precio, price_type, descuento, embalaje, disponible, visible, visible_menu_web, tiempo_preparacion_min, orden, created_at, updated_at';
@@ -294,6 +307,22 @@ export class ProductsApi {
     if (orderItemsError) throw orderItemsError;
     if (requestItemsError) throw requestItemsError;
     return ((orderItemsCount ?? 0) + (requestItemsCount ?? 0)) > 0;
+  }
+
+  async setCatalogItemAvailability(
+    entidad: CatalogItem86Entity,
+    id: number,
+    disponible: boolean
+  ) {
+    const res = await this.supabase.rpc('cambiar_disponibilidad_item_catalogo_v1', {
+      p_entidad: entidad,
+      p_id: id,
+      p_disponible: disponible,
+    });
+    return unwrapOrderRpcResult<CatalogItemAvailabilityResponse & Record<string, any>>(
+      res as any,
+      'No se pudo actualizar la disponibilidad del producto.'
+    );
   }
 
   private parsedId(id: string | number) {

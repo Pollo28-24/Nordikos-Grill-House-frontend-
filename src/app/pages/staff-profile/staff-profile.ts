@@ -55,114 +55,112 @@ interface RoleCapability {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-zinc-950 text-zinc-100">
+    <div class="min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)]">
       <app-navbar />
 
       <main class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        <!-- Barra superior fija y compacta: siempre arriba, nunca debajo del perfil -->
+        <!-- Top Bar -->
         <div class="flex items-center justify-between gap-3">
           <a
             routerLink="/home"
-            class="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs sm:text-sm font-semibold transition inline-flex items-center gap-2 shrink-0"
+            class="ops-btn-secondary px-3.5 text-xs sm:text-sm shrink-0"
           >
-            <lucide-icon name="arrow-left" class="w-4 h-4 text-amber-400"></lucide-icon>
+            <lucide-icon name="arrow-left" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
             <span>Volver al inicio</span>
           </a>
 
-          <span class="px-3 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-800 text-[11px] font-medium text-zinc-400 truncate">
-            Cuenta Interna · POS
+          <span class="px-3 py-1.5 rounded-full bg-[var(--color-ops-surface)] border border-white/10 text-xs font-medium text-zinc-400 truncate">
+            Cuenta interna
           </span>
         </div>
 
-        <!-- Hero de identidad moderno -->
-        <section class="bg-linear-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div class="flex items-center gap-4 min-w-0">
-              <div class="relative shrink-0">
-                <div class="w-16 h-16 rounded-2xl bg-amber-500 text-zinc-950 font-black text-xl flex items-center justify-center shadow-lg shadow-amber-500/15">
-                  {{ initials() }}
-                </div>
-                <span
-                  class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-zinc-900"
-                  title="Cuenta activa"
-                ></span>
+        <!-- Identity Header -->
+        <section class="ops-surface rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="relative shrink-0">
+              <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#FFB300] text-[#09090B] font-black text-lg sm:text-xl flex items-center justify-center">
+                {{ initials() }}
               </div>
+              <span
+                class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-[#131316]"
+                title="Cuenta activa"
+              ></span>
+            </div>
 
-              <div class="min-w-0 space-y-1">
-                <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
-                  {{ displayName() }}
-                </h1>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-                    {{ roleLabel() }}
-                  </span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
-                    Acceso activo
-                  </span>
-                </div>
+            <div class="min-w-0 space-y-1">
+              <h1 class="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight truncate">
+                {{ displayName() }}
+              </h1>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+                  {{ roleLabel() }}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-xs font-medium">
+                  Acceso activo
+                </span>
               </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-800/80">
-            <div class="rounded-xl bg-zinc-950/60 border border-zinc-800/80 px-3.5 py-2.5 min-w-0">
-              <p class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold flex items-center gap-1.5">
-                <lucide-icon name="mail" class="w-3 h-3 text-zinc-400"></lucide-icon>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-white/8">
+            <div class="min-w-0">
+              <p class="text-xs text-zinc-400 font-medium flex items-center gap-1.5">
+                <lucide-icon name="mail" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></lucide-icon>
                 <span>Correo de acceso</span>
               </p>
-              <p class="text-xs sm:text-sm text-zinc-200 font-medium truncate mt-0.5">
+              <p class="text-sm text-zinc-100 font-medium truncate mt-1">
                 {{ displayEmail() || 'No disponible' }}
               </p>
             </div>
 
-            <div class="rounded-xl bg-zinc-950/60 border border-zinc-800/80 px-3.5 py-2.5 min-w-0">
-              <p class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold flex items-center gap-1.5">
-                <lucide-icon name="phone" class="w-3 h-3 text-zinc-400"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-xs text-zinc-400 font-medium flex items-center gap-1.5">
+                <lucide-icon name="phone" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></lucide-icon>
                 <span>Teléfono</span>
               </p>
               @if (hasPhone()) {
-                <p class="text-xs sm:text-sm text-zinc-200 font-medium truncate mt-0.5">
+                <p class="text-sm text-zinc-100 font-medium truncate mt-1 ops-tabular">
                   {{ rawPhone() }}
                 </p>
               } @else {
                 <button
                   type="button"
                   (click)="activeTab.set('profile')"
-                  class="text-xs text-amber-400 hover:text-amber-300 font-semibold mt-0.5 underline cursor-pointer text-left"
+                  class="min-h-[32px] text-xs text-[#FFB300] hover:text-[#FFC233] font-semibold mt-0.5 underline cursor-pointer text-left"
                 >
                   Agregar teléfono ahora
                 </button>
               }
             </div>
 
-            <div class="rounded-xl bg-zinc-950/60 border border-zinc-800/80 px-3.5 py-2.5 min-w-0">
-              <p class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold flex items-center gap-1.5">
-                <lucide-icon name="shield-check" class="w-3 h-3 text-zinc-400"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-xs text-zinc-400 font-medium flex items-center gap-1.5">
+                <lucide-icon name="shield-check" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></lucide-icon>
                 <span>Alcance del puesto</span>
               </p>
-              <p class="text-xs sm:text-sm text-zinc-200 font-medium truncate mt-0.5">
+              <p class="text-sm text-zinc-100 font-medium truncate mt-1">
                 {{ roleSummary() }}
               </p>
             </div>
           </div>
         </section>
 
-        <!-- Navegación por pestañas moderna (Datos personales | Seguridad) -->
+        <!-- Segmented Tablist -->
         <div
           role="tablist"
           aria-label="Secciones de configuración de perfil"
-          class="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 rounded-2xl bg-zinc-900 border border-zinc-800 gap-1"
+          class="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 rounded-xl ops-surface gap-1"
         >
           <button
             type="button"
             role="tab"
             [attr.aria-selected]="activeTab() === 'profile'"
             (click)="activeTab.set('profile')"
-            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+            class="min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ops-focus"
             [class]="
               activeTab() === 'profile'
-                ? 'bg-amber-500 text-zinc-950 shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+                ? 'bg-[#FFB300] text-[#09090B]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#1B1B20]'
             "
           >
             <lucide-icon name="user" class="w-4 h-4 shrink-0"></lucide-icon>
@@ -174,11 +172,11 @@ interface RoleCapability {
             role="tab"
             [attr.aria-selected]="activeTab() === 'security'"
             (click)="activeTab.set('security')"
-            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+            class="min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ops-focus"
             [class]="
               activeTab() === 'security'
-                ? 'bg-amber-500 text-zinc-950 shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+                ? 'bg-[#FFB300] text-[#09090B]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-[#1B1B20]'
             "
           >
             <lucide-icon name="key-round" class="w-4 h-4 shrink-0"></lucide-icon>
@@ -189,34 +187,34 @@ interface RoleCapability {
         <!-- TAB 1: DATOS PERSONALES Y PERMISOS -->
         @if (activeTab() === 'profile') {
           <div class="space-y-6">
-            <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 sm:p-7 space-y-6">
-              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-zinc-800/80">
+            <section class="ops-surface rounded-2xl p-5 sm:p-6 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-white/8">
                 <div>
-                  <h2 class="text-base sm:text-lg font-bold text-white">Información personal</h2>
+                  <h2 class="text-base sm:text-lg font-bold text-zinc-100">Información personal</h2>
                   <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
                     Actualiza tu nombre visible en el sistema y tu teléfono de contacto operativo.
                   </p>
                 </div>
                 @if (!hasPhone()) {
-                  <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold self-start sm:self-auto">
+                  <span class="px-2.5 py-1 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-300 text-xs font-semibold self-start sm:self-auto">
                     Teléfono pendiente
                   </span>
                 }
               </div>
 
               @if (profileError()) {
-                <div class="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-300">
+                <div class="rounded-xl bg-red-500/12 border border-red-500/30 px-4 py-3 text-xs text-red-300">
                   {{ profileError() }}
                 </div>
               }
 
               <form [formGroup]="profileForm" (ngSubmit)="submitProfileUpdate()" class="space-y-5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label for="staff-prof-name" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                       Nombre completo
                     </label>
-                    <div class="flex items-center gap-2.5 bg-zinc-950/80 border border-zinc-700/80 focus-within:border-amber-500 px-3.5 py-3 rounded-xl transition">
+                    <div class="ops-input-shell">
                       <lucide-icon name="user" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                       <input
                         id="staff-prof-name"
@@ -224,7 +222,7 @@ interface RoleCapability {
                         formControlName="nombre_completo"
                         autocomplete="name"
                         placeholder="Tu nombre completo"
-                        class="w-full bg-transparent outline-none text-sm text-zinc-100"
+                        class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
                       />
                     </div>
                     @if (profileForm.controls.nombre_completo.touched && profileForm.controls.nombre_completo.invalid) {
@@ -238,7 +236,7 @@ interface RoleCapability {
                     <label for="staff-prof-phone" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                       Teléfono / WhatsApp
                     </label>
-                    <div class="flex items-center gap-2.5 bg-zinc-950/80 border border-zinc-700/80 focus-within:border-amber-500 px-3.5 py-3 rounded-xl transition">
+                    <div class="ops-input-shell">
                       <lucide-icon name="phone" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                       <input
                         id="staff-prof-phone"
@@ -246,7 +244,7 @@ interface RoleCapability {
                         formControlName="telefono"
                         autocomplete="tel"
                         placeholder="Ej. 951 123 4567"
-                        class="w-full bg-transparent outline-none text-sm text-zinc-100"
+                        class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 ops-tabular"
                       />
                     </div>
                     @if (profileForm.controls.telefono.touched && profileForm.controls.telefono.invalid) {
@@ -254,46 +252,42 @@ interface RoleCapability {
                         Ingresa un teléfono válido (7 a 15 dígitos) o déjalo vacío.
                       </p>
                     } @else {
-                      <p class="text-[11px] text-zinc-500 mt-1">
+                      <p class="text-xs text-zinc-500 mt-1">
                         Opcional · Visible para coordinación del equipo en turno.
                       </p>
                     }
                   </div>
                 </div>
 
-                <!-- Campos protegidos (solo lectura con explicación clara) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div class="rounded-xl bg-zinc-950/50 border border-zinc-800/80 px-3.5 py-3 space-y-1">
+                <!-- Read-only protected metadata -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/8">
+                  <div class="space-y-1">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Correo de acceso
-                      </span>
+                      <span class="text-xs font-medium text-zinc-400">Correo de acceso</span>
                       <lucide-icon name="lock" class="w-3.5 h-3.5 text-zinc-500"></lucide-icon>
                     </div>
-                    <p class="text-sm text-zinc-300 break-all">{{ displayEmail() || 'No disponible' }}</p>
-                    <p class="text-[11px] text-zinc-500">Vinculado a tu cuenta de autenticación.</p>
+                    <p class="text-sm text-zinc-200 break-all">{{ displayEmail() || 'No disponible' }}</p>
+                    <p class="text-xs text-zinc-500">Vinculado a tu cuenta de autenticación.</p>
                   </div>
 
-                  <div class="rounded-xl bg-zinc-950/50 border border-zinc-800/80 px-3.5 py-3 space-y-1">
+                  <div class="space-y-1">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Rol asignado
-                      </span>
-                      <lucide-icon name="shield" class="w-3.5 h-3.5 text-amber-400/70"></lucide-icon>
+                      <span class="text-xs font-medium text-zinc-400">Rol asignado</span>
+                      <lucide-icon name="shield" class="w-3.5 h-3.5 text-[#FFB300]"></lucide-icon>
                     </div>
-                    <p class="text-sm text-amber-300 font-semibold">{{ roleLabel() }}</p>
-                    <p class="text-[11px] text-zinc-500">Solo un administrador puede modificar roles.</p>
+                    <p class="text-sm text-[#FFB300] font-semibold">{{ roleLabel() }}</p>
+                    <p class="text-xs text-zinc-500">Solo un administrador puede modificar roles.</p>
                   </div>
                 </div>
 
-                <div class="pt-3 border-t border-zinc-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="pt-4 border-t border-white/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <p class="text-xs text-zinc-500">
                     Los cambios se reflejan al instante en tu sesión actual.
                   </p>
                   <button
                     type="submit"
                     [disabled]="profileForm.invalid || profileBusy()"
-                    class="w-full sm:w-auto sm:min-w-[230px] px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-sm font-bold transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                    class="ops-btn-primary w-full sm:w-auto sm:min-w-[220px] px-6 text-sm"
                   >
                     @if (profileBusy()) {
                       <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -307,12 +301,12 @@ interface RoleCapability {
               </form>
             </section>
 
-            <!-- Mapa claro de permisos por rol -->
-            <section class="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-4">
+            <!-- Role capabilities list -->
+            <section class="ops-surface rounded-2xl p-5 sm:p-6 space-y-4">
               <div class="flex items-center gap-2.5">
-                <lucide-icon name="shield-check" class="w-5 h-5 text-amber-400 shrink-0"></lucide-icon>
+                <lucide-icon name="shield-check" class="w-5 h-5 text-[#FFB300] shrink-0"></lucide-icon>
                 <div>
-                  <h3 class="text-sm sm:text-base font-bold text-white">Permisos de tu puesto ({{ roleLabel() }})</h3>
+                  <h3 class="text-sm sm:text-base font-bold text-zinc-100">Permisos de tu puesto ({{ roleLabel() }})</h3>
                   <p class="text-xs text-zinc-400">Resumen de módulos habilitados para esta cuenta.</p>
                 </div>
               </div>
@@ -323,8 +317,8 @@ interface RoleCapability {
                     class="rounded-xl border px-3.5 py-3 flex items-start gap-3"
                     [class]="
                       cap.granted
-                        ? 'bg-emerald-500/5 border-emerald-500/20'
-                        : 'bg-zinc-950/40 border-zinc-800/70 opacity-60'
+                        ? 'bg-emerald-500/8 border-emerald-500/25'
+                        : 'bg-[#0B0B0D] border-white/8 opacity-65'
                     "
                   >
                     <lucide-icon
@@ -334,7 +328,7 @@ interface RoleCapability {
                     ></lucide-icon>
                     <div class="min-w-0">
                       <p class="text-xs sm:text-sm font-semibold text-zinc-200">{{ cap.label }}</p>
-                      <p class="text-[11px] text-zinc-400 mt-0.5">{{ cap.description }}</p>
+                      <p class="text-xs text-zinc-400 mt-0.5">{{ cap.description }}</p>
                     </div>
                   </div>
                 }
@@ -345,13 +339,13 @@ interface RoleCapability {
 
         <!-- TAB 2: SEGURIDAD Y CAMBIO DE CONTRASEÑA -->
         @if (activeTab() === 'security') {
-          <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 sm:p-7 space-y-6">
-            <div class="flex items-start gap-3 pb-4 border-b border-zinc-800/80">
-              <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+          <section class="ops-surface rounded-2xl p-4 sm:p-6 space-y-6">
+            <div class="flex items-start gap-3 pb-4 border-b border-white/8">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/25 text-[#FFB300] flex items-center justify-center shrink-0">
                 <lucide-icon name="key-round" class="w-5 h-5"></lucide-icon>
               </div>
               <div>
-                <h2 class="text-base sm:text-lg font-bold text-white">Cambiar mi contraseña</h2>
+                <h2 class="text-base sm:text-lg font-bold text-zinc-100">Cambiar mi contraseña</h2>
                 <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
                   Confirma tu contraseña actual y define una nueva clave segura para proteger tu acceso al POS.
                 </p>
@@ -359,7 +353,7 @@ interface RoleCapability {
             </div>
 
             @if (errorMessage()) {
-              <div class="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-300">
+              <div class="rounded-xl bg-red-500/12 border border-red-500/30 px-4 py-3 text-xs text-red-300">
                 {{ errorMessage() }}
               </div>
             }
@@ -369,7 +363,7 @@ interface RoleCapability {
                 <label for="staff-current-pass" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                   Contraseña actual
                 </label>
-                <div class="flex items-center gap-2.5 bg-zinc-950/80 border border-zinc-700/80 focus-within:border-amber-500 px-3.5 py-3 rounded-xl transition">
+                <div class="ops-input-shell">
                   <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                   <input
                     id="staff-current-pass"
@@ -378,12 +372,13 @@ interface RoleCapability {
                     autocomplete="current-password"
                     placeholder="Ingresa tu contraseña actual"
                     [readonly]="needsReauthOtp()"
-                    class="w-full bg-transparent outline-none text-sm text-zinc-100 read-only:opacity-60"
+                    class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 read-only:opacity-60"
                   />
                   <button
                     type="button"
                     (click)="showCurrent.set(!showCurrent())"
-                    class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                    [attr.aria-label]="showCurrent() ? 'Ocultar contraseña actual' : 'Ver contraseña actual'"
+                    class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer rounded-lg"
                   >
                     <lucide-icon [name]="showCurrent() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
                   </button>
@@ -393,12 +388,12 @@ interface RoleCapability {
                 }
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="staff-new-pass" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                     Nueva contraseña
                   </label>
-                  <div class="flex items-center gap-2.5 bg-zinc-950/80 border border-zinc-700/80 focus-within:border-amber-500 px-3.5 py-3 rounded-xl transition">
+                  <div class="ops-input-shell">
                     <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                     <input
                       id="staff-new-pass"
@@ -407,12 +402,13 @@ interface RoleCapability {
                       autocomplete="new-password"
                       placeholder="Mínimo 8 caracteres"
                       [readonly]="needsReauthOtp()"
-                      class="w-full bg-transparent outline-none text-sm text-zinc-100 read-only:opacity-60"
+                      class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 read-only:opacity-60"
                     />
                     <button
                       type="button"
                       (click)="showNew.set(!showNew())"
-                      class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                      [attr.aria-label]="showNew() ? 'Ocultar nueva contraseña' : 'Ver nueva contraseña'"
+                      class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer rounded-lg"
                     >
                       <lucide-icon [name]="showNew() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
                     </button>
@@ -423,7 +419,7 @@ interface RoleCapability {
                   <label for="staff-confirm-pass" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                     Confirmar nueva contraseña
                   </label>
-                  <div class="flex items-center gap-2.5 bg-zinc-950/80 border border-zinc-700/80 focus-within:border-amber-500 px-3.5 py-3 rounded-xl transition">
+                  <div class="ops-input-shell">
                     <lucide-icon name="shield" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                     <input
                       id="staff-confirm-pass"
@@ -432,12 +428,13 @@ interface RoleCapability {
                       autocomplete="new-password"
                       placeholder="Repite la nueva contraseña"
                       [readonly]="needsReauthOtp()"
-                      class="w-full bg-transparent outline-none text-sm text-zinc-100 read-only:opacity-60"
+                      class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 read-only:opacity-60"
                     />
                     <button
                       type="button"
                       (click)="showConfirm.set(!showConfirm())"
-                      class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                      [attr.aria-label]="showConfirm() ? 'Ocultar confirmación' : 'Ver confirmación'"
+                      class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer rounded-lg"
                     >
                       <lucide-icon [name]="showConfirm() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
                     </button>
@@ -450,20 +447,20 @@ interface RoleCapability {
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div
-                  class="px-3 py-2 rounded-xl border bg-zinc-950/60 transition"
-                  [class]="policy().hasMinLength ? 'border-emerald-500/30 text-emerald-300' : 'border-zinc-800 text-zinc-400'"
+                  class="px-3 py-2 rounded-xl border bg-[#0B0B0D] transition-colors"
+                  [class]="policy().hasMinLength ? 'border-emerald-500/30 text-emerald-300' : 'border-white/8 text-zinc-400'"
                 >
                   • Mínimo 8 caracteres
                 </div>
                 <div
-                  class="px-3 py-2 rounded-xl border bg-zinc-950/60 transition"
-                  [class]="policy().hasUpperAndLower ? 'border-emerald-500/30 text-emerald-300' : 'border-zinc-800 text-zinc-400'"
+                  class="px-3 py-2 rounded-xl border bg-[#0B0B0D] transition-colors"
+                  [class]="policy().hasUpperAndLower ? 'border-emerald-500/30 text-emerald-300' : 'border-white/8 text-zinc-400'"
                 >
                   • Mayúsculas y minúsculas
                 </div>
                 <div
-                  class="px-3 py-2 rounded-xl border bg-zinc-950/60 transition"
-                  [class]="policy().hasDigit ? 'border-emerald-500/30 text-emerald-300' : 'border-zinc-800 text-zinc-400'"
+                  class="px-3 py-2 rounded-xl border bg-[#0B0B0D] transition-colors"
+                  [class]="policy().hasDigit ? 'border-emerald-500/30 text-emerald-300' : 'border-white/8 text-zinc-400'"
                 >
                   • Al menos un número
                 </div>
@@ -478,7 +475,7 @@ interface RoleCapability {
               } @else {
                 <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-3">
                   <div class="flex items-start gap-2.5">
-                    <lucide-icon name="shield-check" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></lucide-icon>
+                    <lucide-icon name="shield-check" class="w-4 h-4 text-[#FFB300] shrink-0 mt-0.5"></lucide-icon>
                     <p class="text-xs text-amber-200 leading-relaxed">
                       Para confirmar el cambio, ingresa el código de 6 dígitos enviado a <strong>{{ displayEmail() }}</strong>.
                     </p>
@@ -494,14 +491,14 @@ interface RoleCapability {
                       [value]="otpNonce()"
                       (input)="onOtpInput($event)"
                       placeholder="000000"
-                      class="w-full sm:w-44 px-4 py-2.5 rounded-xl bg-zinc-950 border border-amber-500/40 text-center font-mono text-base tracking-[0.35em] text-white outline-none focus:border-amber-400"
+                      class="w-full sm:w-44 min-h-[48px] px-4 py-2.5 rounded-xl bg-[#0B0B0D] border border-amber-500/40 text-center font-mono ops-tabular text-base tracking-[0.35em] text-zinc-100 outline-none focus:border-[#FFB300]"
                     />
 
                     <button
                       type="button"
                       (click)="resendReauthCode()"
                       [disabled]="busy() || cooldownSeconds() > 0"
-                      class="px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-200 disabled:opacity-50 cursor-pointer"
+                      class="ops-btn-secondary px-4 text-xs ops-tabular"
                     >
                       {{ cooldownSeconds() > 0 ? 'Reenviar en ' + cooldownSeconds() + 's' : 'Reenviar código' }}
                     </button>
@@ -510,7 +507,7 @@ interface RoleCapability {
                       type="button"
                       (click)="cancelReauthOtp()"
                       [disabled]="busy()"
-                      class="px-3 py-2 text-xs text-zinc-400 hover:text-white underline cursor-pointer"
+                      class="ops-btn-ghost px-3 text-xs"
                     >
                       Cancelar
                     </button>
@@ -518,7 +515,7 @@ interface RoleCapability {
                 </div>
               }
 
-              <div class="pt-3 border-t border-zinc-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div class="pt-4 border-t border-white/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <p class="text-xs text-zinc-500">
                   Si olvidaste tu contraseña al entrar, usa recuperación por código OTP en el login.
                 </p>
@@ -526,7 +523,7 @@ interface RoleCapability {
                 <button
                   type="submit"
                   [disabled]="passwordForm.invalid || busy() || (needsReauthOtp() && otpNonce().length !== 6)"
-                  class="w-full sm:w-auto sm:min-w-[260px] px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-sm font-bold transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                  class="ops-btn-primary w-full sm:w-auto sm:min-w-[240px] px-6 text-sm"
                 >
                   @if (busy()) {
                     <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -541,12 +538,12 @@ interface RoleCapability {
           </section>
 
           @if (isAdminOrManager()) {
-            <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-5">
+            <section class="ops-surface rounded-2xl p-5 sm:p-6 space-y-5">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 class="text-base font-bold text-white flex items-center gap-2">
-                    <lucide-icon name="key-round" class="w-4 h-4 text-amber-400"></lucide-icon>
-                    PIN de Autorización POS
+                  <h2 class="text-base font-bold text-zinc-100 flex items-center gap-2">
+                    <lucide-icon name="key-round" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+                    <span>PIN de autorización POS</span>
                   </h2>
                   <p class="text-xs text-zinc-400 mt-1 leading-relaxed">
                     Código numérico personal (4 a 6 dígitos) para aprobar descuentos, cortesías, retiros o cancelaciones cuando un cajero o mesero los solicita en su terminal. (Cuando tú operas desde tu cuenta de Gerente/Admin, apruebas directo indicando el motivo).
@@ -557,16 +554,16 @@ interface RoleCapability {
                   <span
                     class="px-3 py-1 rounded-full text-xs font-bold border"
                     [class]="status.tiene_pin
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-amber-500/10 border-amber-500/30 text-amber-300'"
+                      ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-300'
+                      : 'bg-amber-500/12 border-amber-500/30 text-amber-300'"
                   >
-                    {{ status.tiene_pin ? 'PIN Activo' : 'Sin Configurar' }}
+                    {{ status.tiene_pin ? 'PIN activo' : 'Sin configurar' }}
                   </span>
                 }
               </div>
 
               @if (pinStatus()?.bloqueado_hasta) {
-                <div class="rounded-xl px-4 py-3 bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center gap-2">
+                <div class="rounded-xl px-4 py-3 bg-red-500/12 border border-red-500/30 text-xs text-red-200 flex items-center gap-2">
                   <lucide-icon name="shield-alert" class="w-4 h-4 text-red-400 shrink-0"></lucide-icon>
                   <span>
                     Tu PIN está bloqueado temporalmente por intentos fallidos hasta
@@ -577,37 +574,43 @@ interface RoleCapability {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  <label for="staff-pin-draft" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                     Nuevo PIN POS (4 a 6 dígitos)
                   </label>
-                  <input
-                    [type]="showPin() ? 'text' : 'password'"
-                    inputmode="numeric"
-                    maxlength="6"
-                    [value]="pinDraft()"
-                    (input)="onPinDraftInput($event)"
-                    placeholder="Ej. 4829"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-300 mb-1.5">
-                    Confirmar PIN POS
-                  </label>
-                  <div class="flex gap-2">
+                  <div class="ops-input-shell">
                     <input
+                      id="staff-pin-draft"
                       [type]="showPin() ? 'text' : 'password'"
                       inputmode="numeric"
                       maxlength="6"
-                      [value]="pinConfirm()"
-                      (input)="onPinConfirmInput($event)"
-                      placeholder="Repite el PIN"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-amber-400"
+                      [value]="pinDraft()"
+                      (input)="onPinDraftInput($event)"
+                      placeholder="Ej. 4829"
+                      class="w-full bg-transparent outline-none text-base sm:text-sm font-mono ops-tabular tracking-widest text-zinc-100 placeholder:text-zinc-500"
                     />
+                  </div>
+                </div>
+                <div>
+                  <label for="staff-pin-confirm" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Confirmar PIN POS
+                  </label>
+                  <div class="flex gap-2">
+                    <div class="ops-input-shell flex-1 min-w-0">
+                      <input
+                        id="staff-pin-confirm"
+                        [type]="showPin() ? 'text' : 'password'"
+                        inputmode="numeric"
+                        maxlength="6"
+                        [value]="pinConfirm()"
+                        (input)="onPinConfirmInput($event)"
+                        placeholder="Repite el PIN"
+                        class="w-full bg-transparent outline-none text-base sm:text-sm font-mono ops-tabular tracking-widest text-zinc-100 placeholder:text-zinc-500"
+                      />
+                    </div>
                     <button
                       type="button"
                       (click)="showPin.set(!showPin())"
-                      class="px-3 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+                      class="ops-btn-secondary min-w-[48px] px-3"
                       aria-label="Mostrar u ocultar PIN"
                     >
                       <lucide-icon [name]="showPin() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
@@ -625,7 +628,7 @@ interface RoleCapability {
                   type="button"
                   (click)="saveSupervisorPin()"
                   [disabled]="pinBusy() || pinDraft().length < 4 || pinDraft() !== pinConfirm()"
-                  class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 text-xs font-bold uppercase tracking-wider transition flex items-center gap-2 cursor-pointer"
+                  class="ops-btn-primary w-full sm:w-auto px-5 text-xs uppercase tracking-wider"
                 >
                   @if (pinBusy()) {
                     <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>

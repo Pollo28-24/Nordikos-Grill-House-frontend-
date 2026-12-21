@@ -1,40 +1,79 @@
 @if (isOpen()) {
-<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain">
+<div
+  class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain"
+  [style.padding-bottom.px]="keyboardInsetPx()"
+>
   <!-- Backdrop -->
-  <div class="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity touch-none select-none" (click)="onClose()"></div>
+  <div
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm menu-backdrop-enter touch-none select-none"
+    (click)="onClose()"
+  ></div>
 
   <!-- Modal Container -->
-  <div class="relative w-full max-w-lg bg-[#F8F5EE] border border-[#E2D7B7] text-gray-900 rounded-3xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200 z-10 flex flex-col max-h-[92vh] overscroll-contain">
-    
-    <!-- 1. Cabecera con Navegación de Pasos -->
-    <app-checkout-header
-      [step]="step()"
-      (back)="onHeaderBack()"
-      (close)="onClose()"
-    ></app-checkout-header>
-
-    <!-- 2. Acordeón Resumen del Pedido (Excepto en Pantalla de Éxito) -->
+  <div
+    #modalContainer
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="checkout-modal-title"
+    tabindex="-1"
+    (keydown)="onModalKeydown($event)"
+    (focusin)="onFocusIn($event)"
+    class="relative w-full sm:max-w-[580px] menu-modal text-[#f7f0e6] shadow-[0_24px_64px_rgba(0,0,0,0.78)] overflow-hidden sm:my-auto menu-sheet-enter z-10 flex flex-col max-h-[92dvh] sm:max-h-[90dvh] overscroll-contain outline-none"
+  >
+    <!-- 1. Cabecera fija solo en pasos 1–3 y error (en éxito viaja dentro del scroll para no cortar el check) -->
     @if (step() !== 'success') {
-      <app-checkout-summary-accordion
-        [items]="items()"
-        [total]="total()"
-        [isExpanded]="showOrderSummary()"
-        (toggle)="toggleSummary()"
-      ></app-checkout-summary-accordion>
+      <app-checkout-header
+        [step]="step()"
+        [serviceCode]="serviceCode()"
+        [isQrLocked]="isQrLocked()"
+        (back)="onHeaderBack()"
+        (close)="onClose()"
+        (navigateStep)="goToStep($event)"
+      ></app-checkout-header>
     }
 
-    <!-- 3. Cuerpo Scrolleable por Pasos -->
-    <div class="p-5 overflow-y-auto flex-1 space-y-5 custom-scrollbar">
+    <!-- 2. Cuerpo Scrolleable por Pasos (el acordeón va DENTRO del scroll y se oculta en Paso 3) -->
+    <div #stepBody class="overflow-y-auto flex-1 menu-scrollbar min-h-0">
+      @if (step() === 'success') {
+        <app-checkout-header
+          [step]="step()"
+          [serviceCode]="serviceCode()"
+          [isQrLocked]="isQrLocked()"
+          (back)="onHeaderBack()"
+          (close)="onClose()"
+          (navigateStep)="goToStep($event)"
+        ></app-checkout-header>
+      }
+
+      @if (step() === 'service' || step() === 'data') {
+        <app-checkout-summary-accordion
+          [items]="items()"
+          [subtotal]="total()"
+          [shippingFee]="shippingFee()"
+          [shippingPending]="deliveryPendingQuote()"
+          [discount]="checkoutPricing().productDiscount + checkoutPricing().shippingDiscount"
+          [total]="checkoutPricing().total"
+          [isExpanded]="showOrderSummary()"
+          (toggle)="toggleSummary()"
+        ></app-checkout-summary-accordion>
+      }
+
+      <div class="p-4 sm:p-6">
       @switch (step()) {
         @case ('service') {
           <app-checkout-service-step
             [serviceTypes]="serviceTypes()"
             [selectedServiceId]="selectedServiceId()"
             [qrTable]="activeQrTable()"
+            [orderingBlockedReason]="orderingBlockedReason()"
+            [deliveryMeta]="deliveryMetaLabel()"
+            [deliveryEtaLabel]="storeConfig.deliveryEtaLabel()"
+            [pickupEtaMinutes]="storeConfig.pickupEtaMinutes()"
             (selectService)="selectService($event)"
             (exitQrMode)="exitQrMode()"
           ></app-checkout-service-step>
         }
+
         @case ('data') {
           <app-checkout-data-step
             [form]="checkoutForm"
@@ -43,102 +82,250 @@
             [capturedLocation]="capturedLocation()"
             [manualAddressMode]="manualAddressMode()"
             [isCustomerSession]="isCustomer()"
+            [isStaffSession]="isStaff()"
+            [staffRole]="staffRole()"
             [qrTable]="activeQrTable()"
             [savedAddresses]="growth.customerAddresses()"
             [deliveryQuote]="deliveryQuote()"
+            [zones]="storeConfig.zones()"
+            [localLat]="localLat()"
+            [localLng]="localLng()"
+            [lowAccuracyAcknowledged]="lowAccuracyAcknowledged()"
+            [storeAddress]="storeConfig.storeAddress()"
+            [pickupEtaMinutes]="storeConfig.pickupEtaMinutes()"
+            [isFixedFeeMode]="storeConfig.isFixedFeeMode()"
+            [shippingFeeAmount]="shippingFee()"
+            [fixedFeeMessage]="storeConfig.deliveryMessage()"
+            [autoFilledAddress]="autoFilledAddress()"
             (requestLocation)="requestCurrentLocation()"
             (enableManualAddress)="enableManualDeliveryMode()"
+            (selectMode)="onSelectDeliveryMode($event)"
             (openGoogleMaps)="openGoogleMaps()"
             (exitQrMode)="exitQrMode()"
             (selectSavedAddress)="onSelectSavedAddress($event)"
+            (pinChanged)="onMapPinChanged($event)"
+            (addressResolved)="onAddressResolved($event)"
+            (switchToPickup)="switchToPickupFromDelivery()"
+            (ackLowAccuracy)="lowAccuracyAcknowledged.set(true)"
+            (addMoreProducts)="editCart.emit()"
+            (phoneInput)="onPhoneInput($event)"
           ></app-checkout-data-step>
         }
+
         @case ('payment') {
           <app-checkout-payment-step
             [form]="checkoutForm"
+            [serviceCode]="serviceCode()"
+            [subtotal]="total()"
             [total]="checkoutPricing().total"
             [shippingFee]="shippingFee()"
+            [shippingPending]="deliveryPendingQuote()"
+            [isDelivery]="serviceCode() === 'delivery'"
+            [deliveryMessage]="storeConfig.deliveryMessage()"
+            [serviceSummary]="serviceSummary()"
+            [contactSummary]="contactSummary()"
+            [etaMessage]="etaMessage()"
             [couponResult]="appliedCoupon()"
             [couponBusy]="couponBusy()"
+            [paymentConfig]="storeConfig.paymentConfig()"
+            [cashPayAmount]="cashPayAmount()"
             (applyCoupon)="onApplyCoupon($event)"
             (clearCoupon)="onClearCoupon()"
+            (cashPayAmountChange)="cashPayAmount.set($event)"
+            (copyText)="copyToClipboard($event)"
           ></app-checkout-payment-step>
         }
+
         @case ('success') {
           <app-checkout-success-step
             [requestCode]="successRequestCode()"
             [serviceCode]="serviceCode()"
             [order]="currentSubmittedOrder()"
             [total]="submittedTotal() > 0 ? submittedTotal() : total()"
+            [shippingPending]="submittedShippingPending()"
+            [deliveryMessage]="storeConfig.deliveryMessage()"
+            [etaLabel]="etaMessage()"
             [whatsappUrl]="getWhatsAppShareUrl()"
+            [transferReceiptWhatsappUrl]="getTransferReceiptWhatsAppUrl()"
+            [paymentConfig]="storeConfig.paymentConfig()"
             [ordersCount]="displayedOrdersCount()"
             (viewHistory)="openOrdersHistory.emit()"
             (newOrder)="startNewOrder()"
             (close)="onClose()"
+            (copyText)="copyToClipboard($event)"
           ></app-checkout-success-step>
         }
+
+        @case ('error') {
+          <div class="py-6 text-center space-y-4 menu-step-enter" role="alert">
+            <div class="w-14 h-14 rounded-full bg-red-500/15 border border-red-400/40 text-red-300 flex items-center justify-center mx-auto">
+              <lucide-icon name="x-circle" class="w-7 h-7" [strokeWidth]="2"></lucide-icon>
+            </div>
+            <div class="space-y-1.5">
+              <h3 class="font-serif text-xl font-bold text-[#f7f0e6]">No pudimos enviar tu pedido</h3>
+              <p class="text-sm text-[#d1c4b4] max-w-sm mx-auto leading-relaxed">
+                {{ lastErrorMessage() }}
+              </p>
+            </div>
+            <div class="space-y-2.5 max-w-xs mx-auto pt-2">
+              <button
+                type="button"
+                (click)="retrySubmit()"
+                [disabled]="isSubmitting()"
+                class="w-full menu-btn-primary menu-cta-main text-sm"
+              >
+                @if (isSubmitting()) {
+                  <lucide-icon name="loader" class="w-5 h-5 animate-spin"></lucide-icon>
+                  <span>Reintentando</span>
+                } @else {
+                  <lucide-icon name="rotate-ccw" class="w-4 h-4"></lucide-icon>
+                  <span>Reintentar</span>
+                }
+              </button>
+              <a
+                [href]="getWhatsAppShareUrl()"
+                target="_blank"
+                rel="noopener"
+                class="w-full menu-btn-secondary text-sm"
+              >
+                <lucide-icon name="share-2" class="w-4 h-4 text-emerald-300"></lucide-icon>
+                <span>Contactar por WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                (click)="goToStep('payment')"
+                class="w-full menu-btn-tertiary text-xs"
+              >
+                Volver al paso de pago
+              </button>
+            </div>
+          </div>
+        }
       }
+      </div>
     </div>
 
-    <!-- 4. Barra Inferior de Navegación entre Pasos -->
-    @if (step() !== 'success') {
-      <div class="p-5 border-t border-[#E2D7B7]/60 bg-[#F4EEDC]/40 flex items-center gap-3 shrink-0">
+    <!-- 4. Footer único por paso (sin botón "Atrás" redundante; vive solo en el header) -->
+    @if (step() !== 'success' && step() !== 'error') {
+      <div class="p-4 sm:px-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-[#ffe8cc]/16 bg-[#1c1612] space-y-2 shrink-0">
         @if (step() === 'service') {
-          <button 
-            type="button" 
-            (click)="onClose()" 
-            class="flex-1 h-12 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-white active:scale-95 transition cursor-pointer"
+          <button
+            type="button"
+            (click)="continueFromService()"
+            [disabled]="!selectedServiceId() || (!isQrLocked() && !!orderingBlockedReason())"
+            class="w-full menu-btn-primary menu-cta-main text-sm"
           >
-            Seguir Comprando
+            <span>Continuar</span>
+            <lucide-icon name="chevron-right" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+          </button>
+          <button
+            type="button"
+            (click)="onClose()"
+            class="w-full menu-btn-tertiary text-xs"
+          >
+            Seguir comprando
           </button>
         }
 
         @if (step() === 'data') {
-          @if (!isQrLocked()) {
-            <button 
-              type="button" 
-              (click)="goToStep('service')" 
-              class="h-12 px-4 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-white active:scale-95 transition cursor-pointer"
-            >
-              Atrás
-            </button>
+          <p class="sr-only" role="status" aria-live="assertive">{{ validationAnnouncement() }}</p>
+          @if (dataStepBlockReason(); as blockReason) {
+            <div id="data-step-block-reason" role="alert" class="rounded-xl bg-amber-500/12 border border-amber-400/35 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[13px] sm:text-sm text-amber-100">
+              <span class="flex items-start gap-2 font-medium leading-snug">
+                <lucide-icon name="alert-triangle" class="w-4 h-4 text-[#ffb300] shrink-0 mt-0.5" [strokeWidth]="2"></lucide-icon>
+                <span>{{ blockReason }}</span>
+              </span>
+              <button
+                type="button"
+                (click)="editCart.emit()"
+                class="menu-btn-secondary !min-h-[38px] px-3 text-xs shrink-0 self-start sm:self-center"
+              >
+                Agregar más productos
+              </button>
+            </div>
+          } @else if (dataStepSummaryLine(); as summaryLine) {
+            <p class="text-sm text-[#f7f0e6] text-center font-semibold tabular-nums">
+              {{ summaryLine }}
+            </p>
           }
-          <button 
-            type="button" 
-            (click)="goToPaymentStep()" 
-            class="flex-1 h-12 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition shadow-md cursor-pointer"
+
+          <button
+            type="button"
+            (click)="goToPaymentStep()"
+            [disabled]="!!dataStepBlockReason() || (!isQrLocked() && !!orderingBlockedReason())"
+            [attr.aria-describedby]="dataStepBlockReason() ? 'data-step-block-reason' : null"
+            class="w-full menu-btn-primary menu-cta-main text-sm"
           >
-            <span>Continuar al Pago</span>
-            <lucide-icon name="chevron-right" class="h-4 w-4"></lucide-icon>
+            <span>Continuar al pago</span>
+            <lucide-icon name="chevron-right" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
           </button>
         }
 
         @if (step() === 'payment') {
-          <button 
-            type="button" 
-            (click)="goToStep('data')" 
-            class="h-12 px-4 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-white active:scale-95 transition cursor-pointer"
+          <button
+            type="button"
+            (click)="prepareConfirmOrder()"
+            [disabled]="isSubmitting() || revalidatingCart()"
+            class="w-full menu-btn-primary menu-cta-main text-sm tabular-nums"
           >
-            Atrás
-          </button>
-          <button 
-            type="button" 
-            (click)="submitOrder()"
-            [disabled]="isSubmitting()"
-            class="flex-1 h-12 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 active:scale-95 transition cursor-pointer"
-          >
-            @if (isSubmitting()) {
-              <lucide-icon name="loader" class="h-4 w-4 animate-spin"></lucide-icon>
-              <span>Enviando Comanda...</span>
+            @if (isSubmitting() || revalidatingCart()) {
+              <lucide-icon name="loader" class="h-5 w-5 animate-spin"></lucide-icon>
+              <span>{{ revalidatingCart() ? 'Verificando productos' : 'Enviando pedido' }}</span>
             } @else {
-              <lucide-icon name="send" class="h-4 w-4"></lucide-icon>
-              <span>Confirmar y Enviar Pedido ({{ checkoutPricing().total | currencyMxn }})</span>
+              <span>Revisar y enviar ({{ checkoutPricing().total | currencyMxn }})</span>
+              <lucide-icon name="send" class="h-4 w-4 shrink-0"></lucide-icon>
             }
           </button>
         }
       </div>
     }
 
+    <!-- Diálogo de Confirmación Final -->
+    @if (showFinalConfirm()) {
+      <div class="absolute inset-0 z-20 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="final-confirm-title"
+          class="w-full max-w-sm rounded-3xl bg-[#1c1612] border border-[#ffe8cc]/24 shadow-2xl p-5 sm:p-6 space-y-4 menu-modal-enter"
+        >
+          <h4 id="final-confirm-title" class="font-serif text-xl font-bold text-[#f7f0e6]">
+            Confirmar y enviar pedido
+          </h4>
+          <div class="space-y-2 text-xs text-[#d1c4b4] bg-[#14100c] border border-[#ffe8cc]/14 rounded-2xl p-3.5">
+            <p><strong class="text-[#f7f0e6]">Entrega:</strong> {{ serviceSummary() }}</p>
+            @if (contactSummary()) {
+              <p><strong class="text-[#f7f0e6]">Contacto:</strong> {{ contactSummary() }}</p>
+            }
+            <p><strong class="text-[#f7f0e6]">Pago:</strong> {{ paymentMethodLabel() }}</p>
+            <div class="pt-2 mt-2 border-t border-[#ffe8cc]/12 flex items-baseline justify-between tabular-nums">
+              <span class="font-semibold text-[#f7f0e6]">Total</span>
+              <span class="text-lg font-extrabold text-[#ffb300]">{{ checkoutPricing().total | currencyMxn }}</span>
+            </div>
+            @if (deliveryPendingQuote()) {
+              <p class="text-amber-300 font-semibold">+ envío por confirmar por WhatsApp</p>
+            }
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              (click)="showFinalConfirm.set(false)"
+              class="menu-btn-secondary text-xs"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              (click)="submitOrder()"
+              [disabled]="isSubmitting()"
+              class="menu-btn-primary text-xs"
+            >
+              Confirmar y enviar
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   </div>
 </div>
 }

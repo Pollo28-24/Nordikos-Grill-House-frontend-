@@ -8,51 +8,49 @@ import type { OrderFinancialResumen } from '@core/models/cash-register.model';
   imports: [CommonModule, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="p-5 sm:p-6 rounded-2xl bg-[#1A1A1A] border border-white/10 space-y-3.5 shadow-lg animate-in fade-in slide-in-from-top-3 duration-300">
-      
-      <!-- Subtotal Consumo -->
+    <div class="p-4 sm:p-6 rounded-2xl ops-surface ops-section-accent space-y-3">
       <div class="flex items-center justify-between">
-        <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider">Consumo</span>
-        <span class="text-sm sm:text-base font-bold text-zinc-200 tabular-nums">\${{ subtotalDisplay() | number:'1.2-2' }}</span>
+        <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Consumo</span>
+        <span class="text-sm sm:text-base font-bold text-zinc-100 ops-tabular">\${{ subtotalDisplay() | number:'1.2-2' }}</span>
       </div>
 
-      <!-- Descuentos aplicados -->
       @if (descuentosDisplay() > 0) {
         <div class="flex items-center justify-between">
-          <span class="text-[10px] sm:text-xs font-bold text-amber-300 uppercase tracking-wider">Descuentos / Cortesías</span>
-          <span class="text-sm sm:text-base font-bold text-amber-300 tabular-nums">-\${{ descuentosDisplay() | number:'1.2-2' }}</span>
+          <span class="text-xs font-semibold text-amber-300 uppercase tracking-wider">Descuentos / Cortesías</span>
+          <span class="text-sm sm:text-base font-bold text-amber-300 ops-tabular">-\${{ descuentosDisplay() | number:'1.2-2' }}</span>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Neto consumo</span>
+          <span class="text-sm sm:text-base font-bold text-zinc-100 ops-tabular">\${{ netoConsumoDisplay() | number:'1.2-2' }}</span>
         </div>
       }
 
-      <!-- Propina -->
       <div class="flex items-center justify-between">
-        <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-wider">Propina</span>
-        <span class="text-sm sm:text-base font-bold text-zinc-200 tabular-nums">\${{ propinaDisplay() | number:'1.2-2' }}</span>
-      </div>
-      
-      <!-- Divisor -->
-      <div class="border-t border-white/10 pt-2"></div>
-      
-      <!-- Total Económico (Punto Focal) -->
-      <div class="flex items-center justify-between">
-        <div class="flex flex-col">
-          <span class="text-xs sm:text-sm font-black uppercase tracking-wider text-zinc-200">Total Orden</span>
-          <span class="text-[10px] sm:text-xs font-semibold text-zinc-500 mt-0.5">IVA Incluido</span>
-        </div>
-        <span class="text-3xl sm:text-4xl font-black text-[#FFB300] tabular-nums tracking-tight drop-shadow-sm">\${{ totalDisplay() | number:'1.2-2' }}</span>
+        <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Propina</span>
+        <span class="text-sm sm:text-base font-bold text-zinc-100 ops-tabular">\${{ propinaDisplay() | number:'1.2-2' }}</span>
       </div>
 
-      <!-- Abonos Parciales / Saldo Pendiente -->
+      <div class="border-t border-white/8 pt-2"></div>
+
+      <div class="flex items-center justify-between">
+        <div class="flex flex-col">
+          <span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-100">Total orden</span>
+          <span class="text-xs text-zinc-400 mt-0.5">IVA incluido</span>
+        </div>
+        <span class="text-2xl sm:text-3xl font-bold text-[#FFB300] ops-tabular tracking-tight">\${{ totalDisplay() | number:'1.2-2' }}</span>
+      </div>
+
       @if (pagadoDisplay() > 0 || order()?.estado_pago === 'parcial') {
-        <div class="border-t border-white/10 pt-3 space-y-2 text-xs">
+        <div class="border-t border-white/8 pt-3 space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-emerald-400 uppercase tracking-wider">Total Cobrado</span>
-            <span class="text-sm font-black text-emerald-400 tabular-nums">\${{ pagadoDisplay() | number:'1.2-2' }}</span>
+            <span class="font-bold text-emerald-400 uppercase tracking-wider">Total cobrado</span>
+            <span class="text-sm font-bold text-emerald-400 ops-tabular">\${{ pagadoDisplay() | number:'1.2-2' }}</span>
           </div>
           @if (saldoPendienteDisplay() > 0) {
-            <div class="flex items-center justify-between bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
-              <span class="font-black text-amber-300 uppercase tracking-wider">Saldo Pendiente</span>
-              <span class="text-base font-black text-amber-300 tabular-nums">\${{ saldoPendienteDisplay() | number:'1.2-2' }}</span>
+            <div class="flex items-center justify-between bg-amber-500/12 border border-amber-500/25 rounded-xl px-3 py-2">
+              <span class="font-bold text-amber-300 uppercase tracking-wider">Saldo pendiente</span>
+              <span class="text-base font-bold text-amber-300 ops-tabular">\${{ saldoPendienteDisplay() | number:'1.2-2' }}</span>
             </div>
           }
         </div>
@@ -76,6 +74,12 @@ export class OrderDetailTotals {
     const r = this.financialResumen();
     if (r) return Number(r.total_descuentos || 0);
     return Number(this.order()?.total_descuentos || 0);
+  });
+
+  readonly netoConsumoDisplay = computed(() => {
+    const r = this.financialResumen();
+    if (r && r.neto_consumo !== undefined) return Number(r.neto_consumo || 0);
+    return Math.max(0, this.subtotalDisplay() - this.descuentosDisplay());
   });
 
   readonly propinaDisplay = computed(() => {

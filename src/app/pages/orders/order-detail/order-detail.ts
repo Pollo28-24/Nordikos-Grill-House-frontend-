@@ -30,7 +30,11 @@ import type {
 } from '@core/models/cash-register.model';
 
 import { OrderDetailHeader } from './components/order-detail-header/order-detail-header';
-import { OrderDetailSummary, ServiceTypeChangeEvent } from './components/order-detail-summary/order-detail-summary';
+import {
+  OrderClientUpdateEvent,
+  OrderDetailSummary,
+  ServiceTypeChangeEvent,
+} from './components/order-detail-summary/order-detail-summary';
 import { OrderDetailItems } from './components/order-detail-items/order-detail-items';
 import { OrderDetailTotals } from './components/order-detail-totals/order-detail-totals';
 
@@ -129,6 +133,12 @@ export class OrderDetail implements OnInit {
     if (r) return Number(r.saldo_pendiente || 0);
     const neto = Math.max(0, this.subtotalResumen() - this.descuentosResumen());
     return Math.max(0, neto - this.pagadoResumen());
+  });
+
+  readonly assignedCourierName = computed(() => {
+    const courierId = this.order()?.repartidor_id;
+    if (!courierId) return null;
+    return this.growthService.couriers().find((c) => c.usuario_id === courierId)?.nombre_completo ?? null;
   });
 
   // Reactividad pura hacia el Aggregate Root del dominio
@@ -315,17 +325,56 @@ export class OrderDetail implements OnInit {
           numero_mesa: event.numeroMesa,
           numero_comensales: event.numeroComensales ?? null,
           direccion_entrega: event.direccionEntrega,
+          referencias: event.referencias,
           newServiceName: event.serviceName,
         }
       );
 
       if (res.success) {
         this.feedback.showSuccess(`Servicio actualizado a "${event.serviceName}"`);
+        await this.loadOrder(String(orderId));
       } else {
         this.feedback.showError(res.error || 'No se pudo actualizar el servicio');
       }
     } catch (err: any) {
       this.feedback.showError(err?.message || 'Error al cambiar servicio');
+    }
+  }
+
+  async onUpdateOrderNote(cleanText: string | null) {
+    const orderId = this.orderIdNumber();
+    const current = this.order();
+    if (!orderId || !current) return;
+
+    const rawNote: string = current.nota_general || '';
+    const locMatch = rawNote.match(/\[LOC:\s*([^\]]+)\]/);
+    let finalNote = cleanText?.trim() || null;
+    if (locMatch && current.latitude == null) {
+      finalNote = finalNote ? `${finalNote} [LOC:${locMatch[1]}]` : `[LOC:${locMatch[1]}]`;
+    }
+
+    const res = await this.ordersService.updateOrderNote(orderId, finalNote);
+    if (res.success) {
+      this.feedback.showSuccess('Nota general actualizada');
+    } else {
+      this.feedback.showError(res.error || 'No se pudo guardar la nota');
+    }
+  }
+
+  async onUpdateOrderClient(event: OrderClientUpdateEvent) {
+    const orderId = this.orderIdNumber();
+    if (!orderId || !event.clientId) return;
+
+    const res = await this.ordersService.updateOrderClient(orderId, event.clientId, {
+      nombre: event.nombre,
+      telefono: event.telefono ?? null,
+      email: event.email ?? null,
+      direccion: event.direccion ?? null,
+    });
+    if (res.success) {
+      this.feedback.showSuccess('Datos del cliente actualizados');
+    } else {
+      this.feedback.showError(res.error || 'No se pudo actualizar el cliente');
     }
   }
 

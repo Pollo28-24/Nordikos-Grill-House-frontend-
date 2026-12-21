@@ -1,99 +1,120 @@
-<div class="h-screen bg-[#121212] text-[#F5F5F5] flex flex-col overflow-hidden">
+<div class="h-full bg-[#0C0C10] text-[var(--color-ops-text)] flex flex-col overflow-hidden">
 
-  <!-- TOP BAR (Ergonómica 56px con touch target 40-44px) -->
-  <header class="h-14 shrink-0 bg-[#1A1A1A] border-b border-white/10 px-4 sm:px-5 flex items-center justify-between z-40">
-    <div class="flex items-center gap-3 min-w-0">
+  <!-- TOP BAR SIMPLIFICADA (SIN BOTÓN NI TABS DUPLICADOS EN MÓVIL) -->
+  <header class="min-h-14 pt-[env(safe-area-inset-top)] shrink-0 bg-[#15151B] border-b border-white/12 px-3 sm:px-5 flex items-center justify-between gap-2 z-40">
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
       <button
+        type="button"
         (click)="goBack()"
-        class="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/10 flex items-center justify-center transition active:scale-95 shrink-0 cursor-pointer select-none"
+        class="ops-btn-secondary w-11 px-0 shrink-0"
         title="Volver"
+        aria-label="Volver"
       >
-        <lucide-icon name="arrow-left" class="w-4.5 h-4.5" />
+        <lucide-icon name="arrow-left" class="w-4 h-4" />
       </button>
-      
-      <div class="h-5 w-px bg-white/10 mx-0.5 shrink-0"></div>
-      
+
+      <div class="h-5 w-px bg-white/10 shrink-0"></div>
+
       <div class="flex items-center gap-2 min-w-0">
-        <h1 class="text-xs sm:text-sm font-black tracking-wider text-white uppercase truncate">
-          {{ editingOrderId() ? 'Editando #' + editingOrderId() : 'Nueva Orden' }}
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-zinc-100 truncate">
+          {{ editingOrderId() ? 'Editando #' + editingOrderId() : 'Nueva orden' }}
         </h1>
         @if (editingOrderId()) {
-          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[#FFB300] text-[10px] font-black uppercase tracking-wider shrink-0">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-[#FFB300] text-[11px] font-bold uppercase tracking-wider shrink-0">
             Edición
           </span>
         }
       </div>
     </div>
 
-    <div class="flex items-center gap-2.5 shrink-0">
-      <div class="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_rgba(52,211,153,0.6)]"></span>
-        <span class="text-[10px] sm:text-xs text-emerald-400 font-bold uppercase tracking-wider">POS Activo</span>
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span class="text-xs text-emerald-300 font-semibold">POS activo</span>
       </div>
 
-      <!-- MOBILE CART BUTTON (44px Touch Target) -->
-      <a 
-        routerLink="/orders/new/cart"
-        queryParamsHandling="preserve"
-        class="lg:hidden relative flex items-center gap-2 h-11 px-3.5 rounded-xl bg-[#FFB300] hover:brightness-110 active:scale-95 text-[#121212] font-black shadow-md shadow-[#FFB300]/10 transition select-none cursor-pointer"
-        title="Ver Carrito"
-      >
-        <span class="text-xs sm:text-sm font-black tracking-tight tabular-nums">${{ cartTotal() | number:'1.2-2' }}</span>
-        <div class="h-4 w-px bg-black/20"></div>
-        <lucide-icon name="shopping-cart" class="w-4 h-4 text-[#121212]" />
-        @if (cartCount() > 0) {
-          <span class="min-w-5 h-5 px-1 flex items-center justify-center text-[10px] font-black rounded-full bg-[#121212] text-[#FFB300] border border-[#FFB300] shadow-sm tabular-nums">
-            {{ cartCount() }}
-          </span>
-        }
-      </a>
-    </div>
-  </header>
-
-  <div class="flex-1 flex overflow-hidden">
-    
-    <!-- LEFT PANEL (PRODUCTS) -->
-    <main class="flex-1 flex flex-col relative overflow-hidden">
-      
-      <!-- MOBILE STEP TABS (40px) -->
-      <div class="lg:hidden flex bg-[#1A1A1A] border border-white/10 p-1 mx-3 sm:mx-4 mt-2.5 mb-1 rounded-xl gap-1 shadow-sm shrink-0">
+      @if (isCartView()) {
         <a
           routerLink="/orders/new/browse"
           queryParamsHandling="preserve"
-          routerLinkActive="!bg-[#FFB300] !text-zinc-950 font-black shadow-md"
-          class="flex-1 h-10 flex items-center justify-center gap-2 rounded-lg text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-all select-none"
+          class="lg:hidden min-h-[42px] px-3.5 rounded-xl bg-[#FFB300]/16 hover:bg-[#FFB300]/25 border border-[#FFB300]/45 text-[#FFB300] text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+          title="Volver al menú para seguir agregando productos"
         >
-          <lucide-icon name="layout-grid" class="w-4 h-4 shrink-0" />
-          <span class="tracking-wide">Menú</span>
+          <lucide-icon name="plus" class="w-4 h-4 shrink-0" />
+          <span>Agregar más</span>
         </a>
-        <a
-          routerLink="/orders/new/cart"
-          queryParamsHandling="preserve"
-          #cartLink="routerLinkActive"
-          routerLinkActive="!bg-[#FFB300] !text-zinc-950 font-black shadow-md"
-          class="flex-1 h-10 flex items-center justify-center gap-2 rounded-lg text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-all select-none"
-        >
-          <lucide-icon name="shopping-bag" class="w-4 h-4 shrink-0" />
-          <span class="tracking-wide">Carrito</span>
-          @if (cartCount() > 0) {
-            <span 
-              class="px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums border"
-              [class]="cartLink.isActive ? 'bg-zinc-950 text-[#FFB300] border-black/40' : 'bg-[#FFB300] text-zinc-950 border-black/20'"
-            >
-              {{ cartCount() }}
-            </span>
-          }
-        </a>
-      </div>
+      }
+    </div>
+  </header>
+
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT PANEL (CATALOGO / CHECKOUT MÓVIL) -->
+    <main class="flex-1 flex flex-col relative min-h-0 overflow-hidden">
 
       <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
         <router-outlet />
       </div>
 
+      <!-- STICKY THUMB-ZONE CHECKOUT DOCK (MÓVIL EN BROWSE) -->
+      @if (!isCartView()) {
+        <div class="lg:hidden shrink-0 bg-[#15151B] border-t border-white/14 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] z-30 shadow-[0_-12px_32px_rgba(0,0,0,0.55)]">
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              @if (cartCount() > 0) {
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-[#FFB300]/15 border border-[#FFB300]/30 text-[#FFB300] text-xs font-bold ops-tabular">
+                    {{ cartCount() }} {{ cartCount() === 1 ? 'ítem' : 'ítems' }}
+                  </span>
+                  <span class="text-[11px] font-medium text-zinc-400 truncate">Total estimado</span>
+                </div>
+                <p class="text-xl font-bold text-white tracking-tight ops-tabular leading-tight mt-0.5">
+                  ${{ cartTotal() | number:'1.2-2' }}
+                </p>
+              } @else {
+                <p class="text-xs font-semibold text-zinc-200">Orden vacía</p>
+                <p class="text-[11px] text-zinc-400">Toca un producto para agregar</p>
+              }
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              @if (cartCount() > 0) {
+                <button
+                  type="button"
+                  (click)="clearCart()"
+                  class="w-11 h-12 rounded-xl bg-[#1B1B20] border border-white/12 text-zinc-400 hover:text-red-300 hover:border-red-500/35 flex items-center justify-center transition-colors cursor-pointer"
+                  title="Vaciar carrito"
+                  aria-label="Vaciar carrito"
+                >
+                  <lucide-icon name="trash-2" class="w-4 h-4" />
+                </button>
+                <a
+                  routerLink="/orders/new/cart"
+                  queryParamsHandling="preserve"
+                  class="ops-btn-primary min-h-[48px] px-4 text-xs sm:text-sm uppercase tracking-wider"
+                >
+                  <span>Revisar orden</span>
+                  <lucide-icon name="arrow-right" class="w-4 h-4" />
+                </a>
+              } @else {
+                <a
+                  routerLink="/orders/new/cart"
+                  queryParamsHandling="preserve"
+                  class="ops-btn-secondary min-h-[48px] px-3.5 text-xs"
+                >
+                  <lucide-icon name="shopping-bag" class="w-4 h-4 text-[#FFB300]" />
+                  <span>Ver carrito</span>
+                </a>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
     </main>
 
     <!-- RIGHT PANEL (CART - DESKTOP ONLY) -->
-    <aside class="hidden lg:flex w-96 xl:w-104 shrink-0 border-l border-white/10 bg-[#1A1A1A] flex-col overflow-hidden">
+    <aside class="hidden lg:flex w-[390px] xl:w-[420px] h-full shrink-0 border-l border-white/12 bg-[#15151B] flex-col overflow-hidden">
       <app-new-order-cart class="h-full" />
     </aside>
 

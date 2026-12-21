@@ -85,22 +85,24 @@ function loadTurnstileScript(): Promise<TurnstileApi | null> {
   template: `
     <div class="w-full space-y-1.5">
       <div
-        #container
         [class]="
-          status() === 'loading'
-            ? theme() === 'light'
-              ? 'w-full min-h-[65px] flex items-center justify-center rounded-xl bg-white border border-[#D5C7A0] px-3 overflow-hidden'
-              : 'w-full min-h-[65px] flex items-center justify-center rounded-xl bg-zinc-800/60 border border-zinc-700/60 px-3 overflow-hidden'
-            : 'w-full min-h-[65px] flex items-center justify-center rounded-xl overflow-hidden [&>div]:w-full'
+          theme() === 'light'
+            ? 'w-full rounded-xl bg-white border border-[#D5C7A0] px-2 py-2.5 overflow-x-auto'
+            : 'w-full rounded-xl bg-[#0B0B0D] border border-white/10 px-2 py-2.5 overflow-x-auto'
         "
       >
-        @if (status() === 'loading') {
-          <span
-            [class]="theme() === 'light' ? 'text-xs text-gray-500' : 'text-xs text-zinc-400'"
-          >
-            Cargando verificación de seguridad...
-          </span>
-        }
+        <div
+          #container
+          class="w-full min-h-[66px] flex items-center justify-center"
+        >
+          @if (status() === 'loading') {
+            <span
+              [class]="theme() === 'light' ? 'text-xs text-gray-500' : 'text-xs text-zinc-400'"
+            >
+              Cargando verificación de seguridad...
+            </span>
+          }
+        </div>
       </div>
 
       @if (status() === 'expired') {

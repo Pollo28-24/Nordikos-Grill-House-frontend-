@@ -189,6 +189,30 @@ export class SalesDashboard {
 
   paymentMethodsBreakdown = computed(() => this.serverSummary()?.desglose_metodos_pago ?? []);
   arqueosAuditSummary = computed(() => this.serverSummary()?.resumen_arqueos ?? null);
+
+  netRevenueWithoutTips = computed(() => {
+    const srv = this.serverSummary();
+    if (srv?.kpis?.ingreso_neto_sin_propina !== undefined) {
+      return Number(srv.kpis.ingreso_neto_sin_propina || 0);
+    }
+    return Math.max(0, this.totalRevenue() - this.totalTips());
+  });
+
+  cancelledOrdersCount = computed(() => {
+    const srv = this.serverSummary();
+    if (srv?.kpis?.ordenes_canceladas !== undefined) {
+      return Number(srv.kpis.ordenes_canceladas || 0);
+    }
+    return this.allOrders().filter(o => o.estado_pedido === 'cancelado').length;
+  });
+
+  refundedOrdersCount = computed(() => {
+    const srv = this.serverSummary();
+    if (srv?.kpis?.ordenes_reembolsadas !== undefined) {
+      return Number(srv.kpis.ordenes_reembolsadas || 0);
+    }
+    return this.allOrders().filter(o => o.estado_pago === 'reembolsado').length;
+  });
   
   // Breakdown - Solo órdenes cobradas reales
   serviceBreakdown = computed(() => {

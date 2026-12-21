@@ -1,76 +1,128 @@
 <app-navbar />
 
-<section class="w-full min-h-screen bg-[#121212] px-4 sm:px-6 pb-[max(6rem,env(safe-area-inset-bottom))] pt-6">
-  <div class="max-w-5xl mx-auto">
+<section class="w-full min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 sm:px-6 pb-[max(6rem,env(safe-area-inset-bottom))] pt-5 sm:pt-6 overflow-x-hidden">
+  <div class="max-w-5xl mx-auto space-y-5">
     <!-- HEADER -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-black text-[#F5F5F5] tracking-tight">
-          Categorías
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-bold text-zinc-100 tracking-tight">
+          Categorías del menú
         </h1>
-        <p class="text-zinc-400 text-xs sm:text-sm mt-1">Gestiona y reordena las secciones de tu menú</p>
+        <p class="text-zinc-400 text-xs sm:text-sm mt-1">
+          Organiza secciones, orden visual y estación de cocina predeterminada.
+        </p>
       </div>
 
       <button
+        type="button"
         (click)="toggleCreateForm()"
-        class="bg-[#FFB300] text-[#121212] px-5 h-11 rounded-xl font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-2 shadow-lg shadow-[#FFB300]/10 cursor-pointer select-none w-full sm:w-auto shrink-0"
+        class="ops-btn-primary px-5 text-xs uppercase tracking-wider w-full sm:w-auto shrink-0"
       >
-        <lucide-icon name="plus" class="w-4.5 h-4.5"></lucide-icon>
+        <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
         <span>Agregar categoría</span>
       </button>
     </div>
 
+    <!-- KPI STRIP -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Categorías</span>
+        <span class="text-xl font-bold text-zinc-100 ops-tabular mt-0.5 block">{{ kpiSummary().total }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Visibles</span>
+        <span class="text-xl font-bold text-emerald-400 ops-tabular mt-0.5 block">{{ kpiSummary().visibles }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Ocultas</span>
+        <span class="text-xl font-bold text-zinc-300 ops-tabular mt-0.5 block">{{ kpiSummary().ocultas }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Productos</span>
+        <span class="text-xl font-bold text-[#FFB300] ops-tabular mt-0.5 block">{{ kpiSummary().totalProducts }}</span>
+      </div>
+    </div>
+
+    <!-- SEARCH BAR -->
+    <div class="flex items-center gap-3 min-h-[44px] bg-[#131316] border border-white/12 px-3.5 rounded-xl focus-within:border-[#FFB300] transition-colors">
+      <lucide-icon name="search" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
+      <input
+        type="text"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Buscar categoría por nombre o descripción..."
+        class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder-zinc-500"
+      />
+      @if (searchQuery()) {
+        <button
+          type="button"
+          (click)="searchQuery.set('')"
+          class="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
+          aria-label="Limpiar búsqueda"
+        >
+          <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
+        </button>
+      }
+    </div>
+
     <!-- CREATE FORM -->
     @if (showCreateForm()) {
-      <div
-        class="mb-6 sm:mb-8 p-5 sm:p-6 bg-[#1A1A1A] rounded-2xl border border-white/10 shadow-lg animate-in fade-in slide-in-from-top-2 duration-200"
-      >
-        <div class="flex flex-col gap-3.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-              <lucide-icon name="plus-circle" class="w-4 h-4 text-[#FFB300]" />
-              Nueva Categoría de Menú
-            </h3>
-            <button 
-              (click)="toggleCreateForm()" 
-              class="text-zinc-500 hover:text-zinc-300 p-1 rounded-lg transition"
-              title="Cerrar"
-            >
-              <lucide-icon name="x" class="w-4 h-4" />
-            </button>
+      <div class="p-4 sm:p-5 ops-surface rounded-2xl border-amber-500/30 space-y-4">
+        <div class="flex items-center justify-between border-b border-white/8 pb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-2">
+            <lucide-icon name="plus-circle" class="w-4 h-4 text-[#FFB300]" />
+            <span>Nueva categoría de menú</span>
+          </h3>
+          <button
+            type="button"
+            (click)="toggleCreateForm()"
+            class="ops-btn-ghost w-10 px-0"
+            title="Cerrar"
+            aria-label="Cerrar formulario"
+          >
+            <lucide-icon name="x" class="w-4 h-4" />
+          </button>
+        </div>
+
+        <div class="space-y-3.5">
+          <div>
+            <label for="new-cat-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Nombre <span class="text-[#FFB300]">*</span>
+            </label>
+            <input
+              id="new-cat-name"
+              type="text"
+              [(ngModel)]="newCategoryName"
+              (keydown.enter)="createCategory()"
+              placeholder="Ej: Hamburguesas, Cortes, Bebidas..."
+              class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-zinc-100 text-base sm:text-sm placeholder-zinc-500 focus:outline-none focus:border-[#FFB300]"
+              autofocus
+            />
           </div>
 
-          <input
-            type="text"
-            [(ngModel)]="newCategoryName"
-            (keydown.enter)="createCategory()"
-            placeholder="Nombre de la nueva categoría (Ej: Hamburguesas, Bebidas)..."
-            class="w-full bg-[#121212] border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-zinc-500 focus:outline-none focus:border-[#FFB300] transition"
-            autofocus
-          />
-
-          <div class="relative w-full">
-            <lucide-icon
-              name="file-text"
-              class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500"
-            />
+          <div>
+            <label for="new-cat-desc" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Descripción (opcional)
+            </label>
             <input
+              id="new-cat-desc"
               type="text"
               [(ngModel)]="newCategoryDescription"
               (keydown.enter)="createCategory()"
-              placeholder="Descripción (opcional)..."
-              class="w-full bg-[#121212] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white text-sm placeholder-zinc-500 focus:outline-none focus:border-[#FFB300] transition"
+              placeholder="Breve detalle de la sección..."
+              class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-zinc-100 text-base sm:text-sm placeholder-zinc-500 focus:outline-none focus:border-[#FFB300]"
             />
           </div>
 
-          <div class="w-full">
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          <div>
+            <label for="new-cat-station" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               Estación de cocina por defecto
             </label>
             <select
+              id="new-cat-station"
               [ngModel]="newCategoryStationId()"
               (ngModelChange)="newCategoryStationId.set($event === 'null' || $event === null ? null : +$event)"
-              class="w-full bg-[#121212] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FFB300] transition"
+              class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-zinc-100 text-base sm:text-sm focus:outline-none focus:border-[#FFB300]"
             >
               <option [ngValue]="null">Sin asignar (usa Cocina por defecto)</option>
               @for (st of kitchenStations(); track st.id) {
@@ -79,25 +131,26 @@
             </select>
           </div>
 
-          <!-- BOTONES DE ACCIÓN (44px) -->
-          <div class="flex items-center justify-end gap-2.5 pt-1">
+          <div class="grid grid-cols-2 sm:flex items-center justify-end gap-2.5 pt-1">
             <button
+              type="button"
               (click)="toggleCreateForm()"
-              class="h-11 px-5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/10 font-bold text-xs uppercase tracking-wider flex items-center justify-center transition active:scale-95 cursor-pointer select-none flex-1 sm:flex-initial"
+              class="ops-btn-secondary px-5 text-xs uppercase tracking-wider"
             >
               Cancelar
             </button>
 
             <button
+              type="button"
               (click)="createCategory()"
               [disabled]="!newCategoryName().trim() || creating()"
-              class="h-11 px-6 rounded-xl bg-[#FFB300] hover:brightness-110 active:bg-amber-400 text-[#121212] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md shadow-[#FFB300]/10 disabled:opacity-50 disabled:cursor-not-allowed transition active:scale-95 cursor-pointer select-none flex-1 sm:flex-initial"
+              class="ops-btn-primary px-6 text-xs uppercase tracking-wider"
             >
               @if (creating()) {
                 <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
                 <span>Creando...</span>
               } @else {
-                <span>Crear Categoría</span>
+                <span>Crear categoría</span>
               }
             </button>
           </div>
@@ -114,8 +167,13 @@
     }
 
     <!-- LIST MODE WITH DRAG & DROP -->
-    <div cdkDropList (cdkDropListDropped)="onDrop($event)" class="space-y-3 sm:space-y-4">
-      @for (category of localCategories(); track category.id) {
+    <div
+      cdkDropList
+      (cdkDropListDropped)="onDrop($event)"
+      [cdkDropListDisabled]="!!searchQuery().trim()"
+      class="space-y-3"
+    >
+      @for (category of filteredCategories(); track category.id) {
         <div cdkDrag>
           <app-category-card
             [category]="category"
@@ -128,16 +186,19 @@
             (delete)="deleteCategory(category)"
             (addProduct)="addProduct(category.id)"
           />
-          
-          <!-- Drag Preview Personalizado (CDK placeholder) -->
-          <div *cdkDragPlaceholder class="bg-[#FFB300]/5 border-2 border-dashed border-[#FFB300]/30 rounded-2xl h-[100px] mb-3 sm:mb-4"></div>
+
+          <div *cdkDragPlaceholder class="bg-amber-500/5 border-2 border-dashed border-amber-500/30 rounded-2xl h-[108px]"></div>
         </div>
-      } @empty { 
+      } @empty {
         @if (!loading()) {
-          <div class="text-center py-16 sm:py-20 px-4 bg-[#1A1A1A] rounded-2xl border border-white/5 border-dashed">
-            <lucide-icon name="folder-open" class="w-12 h-12 mx-auto mb-3 text-zinc-600" />
-            <p class="text-base font-bold text-zinc-300">No hay categorías registradas</p>
-            <p class="text-xs text-zinc-500 mt-1">Crea la primera para empezar a organizar tu menú</p>
+          <div class="text-center py-16 px-4 ops-surface rounded-2xl border-dashed">
+            <lucide-icon name="folder-open" class="w-12 h-12 mx-auto mb-3 text-zinc-500" />
+            <p class="text-base font-bold text-zinc-200">
+              {{ searchQuery().trim() ? 'No hay categorías con esa búsqueda' : 'No hay categorías registradas' }}
+            </p>
+            <p class="text-xs text-zinc-400 mt-1">
+              {{ searchQuery().trim() ? 'Limpia el buscador para ver todo el listado.' : 'Crea la primera para empezar a organizar tu menú.' }}
+            </p>
           </div>
         }
       }

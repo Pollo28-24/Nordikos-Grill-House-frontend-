@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, effect } 
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrdersService } from '../../../../core/services/orders.service';
 import { ProductsService } from '../../../../core/services/products.service';
@@ -15,7 +15,7 @@ import { translateOrderCreateError } from '../../../../core/utils/order-error.ut
 @Component({
   selector: 'app-new-order-cart',
   standalone: true,
-  imports: [DecimalPipe, ReactiveFormsModule, LucideAngularModule],
+  imports: [DecimalPipe, ReactiveFormsModule, RouterLink, LucideAngularModule],
   templateUrl: './cart.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -58,6 +58,8 @@ export class NewOrderCart {
   isEditingOrder = computed(() => this.ordersService.editingOrderId() !== null);
 
   propina = signal(0);
+  activePanel = signal<'client' | 'note' | 'payment' | 'tip' | null>(null);
+  expandedNoteTempId = signal<string | null>(null);
   submitFeedback = signal<{ type: 'error' | 'warning'; message: string } | null>(null);
 
   cartTotalUnits = computed(() =>
@@ -103,6 +105,67 @@ export class NewOrderCart {
   selectedMesaId = toSignal(this.form.controls.mesa_id.valueChanges, {
     initialValue: this.form.controls.mesa_id.value,
   });
+
+  selectedPaymentId = toSignal(this.form.controls.metodo_pago_id.valueChanges, {
+    initialValue: this.form.controls.metodo_pago_id.value,
+  });
+
+  selectedClientId = toSignal(this.form.controls.cliente_id.valueChanges, {
+    initialValue: this.form.controls.cliente_id.value,
+  });
+
+  notaGeneralValue = toSignal(this.form.controls.nota_general.valueChanges, {
+    initialValue: this.form.controls.nota_general.value,
+  });
+
+  selectedPaymentName = computed(() => {
+    const id = this.selectedPaymentId();
+    return this.paymentMethods().find((m) => Number(m.id) === Number(id))?.nombre || 'Efectivo';
+  });
+
+  selectedClientName = computed(() => {
+    const id = this.selectedClientId();
+    if (!id) return null;
+    return this.clients().find((c) => Number(c.id) === Number(id))?.nombre || null;
+  });
+
+  selectServiceType(id: number): void {
+    this.form.patchValue({ tipo_servicio_id: id });
+  }
+
+  togglePanel(panel: 'client' | 'note' | 'payment' | 'tip'): void {
+    this.activePanel.update((curr) => (curr === panel ? null : panel));
+  }
+
+  toggleItemNote(tempId: string): void {
+    this.expandedNoteTempId.update((curr) => (curr === tempId ? null : tempId));
+  }
+
+  selectPaymentMethod(id: number): void {
+    this.form.patchValue({ metodo_pago_id: id });
+  }
+
+  serviceTypeIcon(name: string): string {
+    const lower = (name || '').toLowerCase();
+    if (lower.includes('mesa') || lower.includes('comedor') || lower.includes('salon') || lower.includes('salón')) {
+      return 'armchair';
+    }
+    if (lower.includes('delivery') || lower.includes('domicilio') || lower.includes('envio') || lower.includes('envío')) {
+      return 'bike';
+    }
+    return 'shopping-bag';
+  }
+
+  setTipPercent(pct: number): void {
+    if (pct <= 0) {
+      this.propina.set(0);
+      this.form.patchValue({ propina: 0 });
+      return;
+    }
+    const val = Math.round(this.subtotal() * pct) / 100;
+    this.propina.set(val);
+    this.form.patchValue({ propina: val });
+  }
 
   constructor() {
     this.observeRouteTablePrefill();
@@ -400,7 +463,7 @@ export class NewOrderCart {
       metodo_pago_id: Number(this.form.value.metodo_pago_id || 1),
       tipo_servicio_id: tipoServicioId,
       turno_id: null,
-      propina: 0,
+      propina: this.propina(),
       nota_general: this.form.value.nota_general || null,
       mesa_id: mesaId,
       numero_mesa: numeroMesa,

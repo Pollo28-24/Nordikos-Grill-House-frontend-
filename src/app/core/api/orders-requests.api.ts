@@ -29,20 +29,24 @@ export interface CreatePublicOrderRequestRpcParams {
       precio_unitario: number;
     }>;
   }>;
-  p_mesa_token?: string;
+  p_mesa_token?: string | null;
   p_codigo_cupon?: string | null;
+  p_idempotency_key?: string | null;
 }
 
 export interface CreatePublicOrderRequestRpcResponse {
   status: 'success' | 'error';
+  idempotent_replay?: boolean;
   request_id?: number;
   request_code?: string;
   subtotal?: number;
-  costo_envio?: number;
+  costo_envio?: number | null;
+  requiere_confirmacion_envio?: boolean;
   descuento_estimado?: number;
   codigo_cupon?: string | null;
   zona_entrega_id?: number | null;
   total?: number;
+  pago_estado?: 'pendiente' | 'por_confirmar' | 'confirmado' | null;
   error_code?: string;
   message?: string;
 }
@@ -58,20 +62,14 @@ export class OrdersRequestsApi {
   }
 
   async createPublicOrderRequest(params: CreatePublicOrderRequestRpcParams) {
-    const res = await this.supabase.rpc('create_public_order_request_v1', params);
-    const code = String(res?.error?.code ?? '');
-    if (res.error && code === 'PGRST202' && !params.p_codigo_cupon) {
-      const { p_codigo_cupon: _ignored, ...compatParams } = params;
-      return this.supabase.rpc('create_public_order_request_v1', compatParams);
-    }
-    return res;
+    return this.supabase.rpc('create_public_order_request_v1', params);
   }
 
   getRequestsQuery(status?: string, withReferencias = true) {
     const fields = withReferencias
       ? `
         id, request_code, estado, total, nota_general, tipo_servicio_id, mesa_id, origen_qr, numero_mesa, direccion_entrega,
-        referencias, metodo_pago_id, latitude, longitude, accuracy, motivo_rechazo, created_at,
+        referencias, metodo_pago_id, pago_estado, latitude, longitude, accuracy, distancia_km, costo_envio, requiere_confirmacion_envio, zona_entrega_id, motivo_rechazo, created_at,
         mesas (id, numero, nombre),
         clientes (id, nombre, telefono, email, direccion),
         tipos_servicio (nombre),
@@ -119,6 +117,12 @@ export class OrdersRequestsApi {
       p_motivo_rechazo: reason,
     });
     return unwrapOrderRpcResult(res as any, 'No se pudo rechazar la solicitud.');
+  }
+
+  async confirmRequestPayment(requestId: number | string) {
+    return this.supabase.rpc('admin_confirmar_pago_solicitud_v1', {
+      p_request_id: Number(requestId),
+    });
   }
 
   getPaymentMethods() {

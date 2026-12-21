@@ -35,22 +35,16 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="min-h-screen flex items-center justify-center
-             bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-4 py-8"
+      class="min-h-[100dvh] flex items-center justify-center bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
     >
       <div
-        class="w-full max-w-md
-               bg-[#121212]/90 backdrop-blur-xl
-               border border-white/10
-               p-6 sm:p-8 rounded-3xl
-               shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-5"
+        class="w-full max-w-md bg-[var(--color-ops-surface)] border border-white/14 p-6 sm:p-8 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.6)] space-y-5"
       >
         <div class="text-center space-y-2">
-          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center">
-            <lucide-icon name="key-round" class="w-7 h-7"></lucide-icon>
+          <div class="w-12 h-12 rounded-xl bg-amber-500/12 border border-amber-500/25 text-[#FFB300] mx-auto flex items-center justify-center">
+            <lucide-icon name="key-round" class="w-6 h-6"></lucide-icon>
           </div>
-          <h1 class="text-2xl font-bold tracking-tight text-white">Recuperar contraseña</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-100">Recuperar contraseña</h1>
           <p class="text-sm text-zinc-400">
             @switch (step()) {
               @case ('request') {
@@ -66,36 +60,36 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
           </p>
         </div>
 
-        <!-- Indicador de progreso de 3 pasos -->
-        <div class="grid grid-cols-3 gap-2 text-[11px] font-semibold">
+        <!-- Step indicator (3 steps) -->
+        <div class="grid grid-cols-3 gap-2 text-xs font-semibold">
           <div
-            class="px-2.5 py-2 rounded-xl border text-center transition"
+            class="px-2.5 py-2 rounded-xl border text-center transition-colors"
             [class]="
               step() === 'request'
-                ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                ? 'bg-[#FFB300] text-[#09090B] border-[#FFB300]'
+                : 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25'
             "
           >
             1. Correo
           </div>
           <div
-            class="px-2.5 py-2 rounded-xl border text-center transition"
+            class="px-2.5 py-2 rounded-xl border text-center transition-colors"
             [class]="
               step() === 'verify'
-                ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                ? 'bg-[#FFB300] text-[#09090B] border-[#FFB300]'
                 : step() === 'reset'
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                  : 'bg-zinc-900/80 text-zinc-500 border-zinc-800'
+                  ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25'
+                  : 'bg-[#0B0B0D] text-zinc-500 border-white/8'
             "
           >
             2. Código OTP
           </div>
           <div
-            class="px-2.5 py-2 rounded-xl border text-center transition"
+            class="px-2.5 py-2 rounded-xl border text-center transition-colors"
             [class]="
               step() === 'reset'
-                ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                : 'bg-zinc-900/80 text-zinc-500 border-zinc-800'
+                ? 'bg-[#FFB300] text-[#09090B] border-[#FFB300]'
+                : 'bg-[#0B0B0D] text-zinc-500 border-white/8'
             "
           >
             3. Nueva clave
@@ -103,7 +97,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
         </div>
 
         @if (errorMessage()) {
-          <div class="rounded-2xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-300">
+          <div class="rounded-xl bg-red-500/12 border border-red-500/30 px-4 py-3 text-xs text-red-300">
             {{ errorMessage() }}
           </div>
         }
@@ -112,18 +106,20 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
         @if (step() === 'request') {
           <form [formGroup]="requestForm" (ngSubmit)="sendRecoveryCode()" class="space-y-4">
             <div>
-              <label for="rec-email" class="block text-sm font-medium text-zinc-300 mb-1">
+              <label for="rec-email" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                 Correo electrónico
               </label>
-              <div class="flex items-center gap-3 bg-zinc-800/70 border border-zinc-700/70 focus-within:border-amber-500 px-4 py-3 rounded-2xl transition">
-                <lucide-icon name="mail" class="w-5 h-5 text-zinc-400 shrink-0"></lucide-icon>
+              <div class="ops-input-shell">
+                <lucide-icon name="mail" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                 <input
                   id="rec-email"
                   type="email"
                   formControlName="email"
                   autocomplete="email"
+                  autocapitalize="none"
+                  autocorrect="off"
                   placeholder="correo@ejemplo.com"
-                  class="w-full bg-transparent outline-none text-sm text-zinc-100"
+                  class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
                 />
               </div>
               @if (requestForm.controls.email.touched && requestForm.controls.email.invalid) {
@@ -140,7 +136,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
             <button
               type="submit"
               [disabled]="requestForm.invalid || loading()"
-              class="w-full bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-700 disabled:text-zinc-400 text-zinc-950 font-bold py-3 rounded-2xl transition cursor-pointer flex items-center justify-center gap-2"
+              class="ops-btn-primary w-full text-sm"
             >
               @if (loading()) {
                 <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -157,11 +153,11 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
         @if (step() === 'verify') {
           <form [formGroup]="verifyForm" (ngSubmit)="verifyRecoveryCode()" class="space-y-4">
             <div>
-              <label for="rec-code" class="block text-sm font-medium text-zinc-300 mb-1">
+              <label for="rec-code" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                 Código de 6 dígitos
               </label>
-              <div class="flex items-center gap-3 bg-zinc-800/70 border border-zinc-700/70 focus-within:border-amber-500 px-4 py-3 rounded-2xl transition">
-                <lucide-icon name="shield-check" class="w-5 h-5 text-zinc-400 shrink-0"></lucide-icon>
+              <div class="ops-input-shell">
+                <lucide-icon name="shield-check" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                 <input
                   id="rec-code"
                   type="text"
@@ -171,7 +167,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
                   formControlName="code"
                   (input)="normalizeCodeInput()"
                   placeholder="000000"
-                  class="w-full bg-transparent outline-none text-center text-xl font-mono tracking-[0.45em] text-white"
+                  class="w-full bg-transparent outline-none text-center text-xl font-mono ops-tabular tracking-[0.45em] text-zinc-100 placeholder:text-zinc-600"
                 />
               </div>
               @if (verifyForm.controls.code.touched && verifyForm.controls.code.invalid) {
@@ -182,7 +178,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
             <button
               type="submit"
               [disabled]="verifyForm.invalid || loading()"
-              class="w-full bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-700 disabled:text-zinc-400 text-zinc-950 font-bold py-3 rounded-2xl transition cursor-pointer flex items-center justify-center gap-2"
+              class="ops-btn-primary w-full text-sm"
             >
               @if (loading()) {
                 <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -197,7 +193,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
               <button
                 type="button"
                 (click)="backToRequest()"
-                class="text-zinc-400 hover:text-white underline cursor-pointer"
+                class="min-h-[36px] text-zinc-400 hover:text-zinc-100 underline cursor-pointer"
               >
                 Cambiar correo
               </button>
@@ -205,7 +201,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
                 type="button"
                 (click)="backToRequest(true)"
                 [disabled]="cooldownSeconds() > 0"
-                class="text-amber-400 hover:text-amber-300 disabled:text-zinc-500 font-semibold cursor-pointer"
+                class="min-h-[36px] text-[#FFB300] hover:text-[#FFC233] disabled:text-zinc-500 font-semibold cursor-pointer ops-tabular"
               >
                 {{ cooldownSeconds() > 0 ? 'Reenviar en ' + cooldownSeconds() + 's' : 'Reenviar código' }}
               </button>
@@ -217,10 +213,10 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
         @if (step() === 'reset') {
           <form [formGroup]="resetForm" (ngSubmit)="saveNewPassword()" class="space-y-4">
             <div>
-              <label for="rec-new-pass" class="block text-sm font-medium text-zinc-300 mb-1">
+              <label for="rec-new-pass" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                 Nueva contraseña
               </label>
-              <div class="flex items-center gap-2 bg-zinc-800/80 border border-zinc-700 focus-within:border-amber-500 px-3.5 py-2.5 rounded-2xl transition">
+              <div class="ops-input-shell">
                 <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                 <input
                   id="rec-new-pass"
@@ -228,33 +224,34 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
                   formControlName="newPassword"
                   autocomplete="new-password"
                   placeholder="Mínimo 8 caracteres"
-                  class="w-full bg-transparent outline-none text-sm text-zinc-100"
+                  class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
                 />
                 <button
                   type="button"
                   (click)="showPassword.set(!showPassword())"
-                  class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                  [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
+                  class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
                 >
                   <lucide-icon [name]="showPassword() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
                 </button>
               </div>
             </div>
 
-            <ul class="text-xs space-y-1 bg-zinc-900/70 border border-zinc-800 rounded-xl p-3 text-zinc-400">
+            <ul class="text-xs space-y-1 bg-[#0B0B0D] border border-white/8 rounded-xl p-3 text-zinc-400">
               <li [class.text-emerald-400]="policy().hasMinLength">• Al menos 8 caracteres</li>
               <li [class.text-emerald-400]="policy().hasUpperAndLower">• Mayúsculas y minúsculas</li>
               <li [class.text-emerald-400]="policy().hasDigit">• Al menos un número</li>
             </ul>
 
-            <p class="text-[11px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+            <p class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
               Al actualizar tu contraseña entrarás directo a tu cuenta sin volver a iniciar sesión.
             </p>
 
             <div>
-              <label for="rec-confirm-pass" class="block text-sm font-medium text-zinc-300 mb-1">
+              <label for="rec-confirm-pass" class="block text-xs font-semibold text-zinc-300 mb-1.5">
                 Confirmar nueva contraseña
               </label>
-              <div class="flex items-center gap-2 bg-zinc-800/80 border border-zinc-700 focus-within:border-amber-500 px-3.5 py-2.5 rounded-2xl transition">
+              <div class="ops-input-shell">
                 <lucide-icon name="shield" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
                 <input
                   id="rec-confirm-pass"
@@ -262,12 +259,13 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
                   formControlName="confirmPassword"
                   autocomplete="new-password"
                   placeholder="Repite la contraseña"
-                  class="w-full bg-transparent outline-none text-sm text-zinc-100"
+                  class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
                 />
                 <button
                   type="button"
                   (click)="showConfirm.set(!showConfirm())"
-                  class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                  [attr.aria-label]="showConfirm() ? 'Ocultar confirmación' : 'Ver confirmación'"
+                  class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
                 >
                   <lucide-icon [name]="showConfirm() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
                 </button>
@@ -280,7 +278,7 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
             <button
               type="submit"
               [disabled]="resetForm.invalid || loading()"
-              class="w-full bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-700 disabled:text-zinc-400 text-zinc-950 font-bold py-3 rounded-2xl transition cursor-pointer flex items-center justify-center gap-2"
+              class="ops-btn-primary w-full text-sm"
             >
               @if (loading()) {
                 <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -293,11 +291,11 @@ type RecoveryStep = 'request' | 'verify' | 'reset';
           </form>
         }
 
-        <div class="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
-          <a routerLink="/auth/log-in" class="hover:text-amber-400 transition">
+        <div class="flex items-center justify-between text-xs text-zinc-400 pt-3 border-t border-white/8">
+          <a routerLink="/auth/log-in" class="min-h-[36px] inline-flex items-center hover:text-[#FFB300] transition-colors">
             Volver a Iniciar Sesión
           </a>
-          <a routerLink="/menu" class="hover:text-amber-400 transition">
+          <a routerLink="/menu" class="min-h-[36px] inline-flex items-center hover:text-[#FFB300] transition-colors">
             Menú público
           </a>
         </div>

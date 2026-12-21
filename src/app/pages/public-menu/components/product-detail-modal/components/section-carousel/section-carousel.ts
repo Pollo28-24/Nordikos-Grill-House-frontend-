@@ -1,10 +1,10 @@
-import { 
-  Component, 
-  inject, 
-  viewChild, 
-  ElementRef, 
-  AfterViewInit, 
-  OnDestroy, 
+import {
+  Component,
+  inject,
+  viewChild,
+  ElementRef,
+  AfterViewInit,
+  OnDestroy,
   PLATFORM_ID,
   effect
 } from '@angular/core';
@@ -19,55 +19,62 @@ import { CustomizationStore } from '../../store/customization.store';
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule, CurrencyMxnPipe],
   template: `
-    <div 
+    <div
       #pagesContainer
       (scroll)="onContainerScroll()"
       (touchstart)="onTouchStart($event)"
       (touchend)="onTouchEnd($event)"
-      class="flex-1 min-h-0 w-full h-full flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-none overscroll-contain select-none"
+      class="flex-1 min-h-0 w-full h-full flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-none overscroll-contain bg-[#16110e]"
       style="scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-y pan-x;"
     >
       @for (sec of store.sections(); track sec.id; let idx = $index) {
-        <div 
-          class="section-panel w-full h-full shrink-0 snap-start overflow-y-auto p-3.5 sm:p-4 space-y-3 custom-scrollbar overscroll-contain flex flex-col"
+        <div
+          class="section-panel w-full h-full shrink-0 snap-start overflow-y-auto p-4 sm:p-5 space-y-3.5 menu-scrollbar overscroll-contain flex flex-col"
           style="scroll-snap-align: start; scroll-snap-stop: always; min-width: 100%; width: 100%; touch-action: pan-y;"
           [attr.data-section-index]="idx"
         >
-          <div class="space-y-3 pb-3 flex-1">
-            
+          <div class="space-y-3.5 pb-4 flex-1">
             <!-- Encabezado de la Sección -->
-            <div class="flex items-center justify-between pb-2 border-b border-[#E2D7B7]/60">
-              <div class="min-w-0 pr-2">
-                <h4 class="text-xs sm:text-sm font-black text-gray-900 tracking-tight flex items-center gap-1.5 truncate">
-                  <span>{{ sec.title }}</span>
-                  @if (sec.isRequired) {
-                    <span class="text-amber-500 font-black text-xs">*</span>
+            <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-white/10">
+              <div class="min-w-0">
+                <h4 class="text-sm sm:text-base font-bold text-[#f5ede0] tracking-tight flex items-center gap-1.5">
+                  <span class="truncate">{{ sec.title }}</span>
+                  @if (sec.isRequired && !sec.isComplete) {
+                    <span class="text-[#ffb300] font-black">*</span>
                   }
                 </h4>
-                <p class="text-[11px] text-gray-500 mt-0.5 leading-snug truncate">
+                <p class="text-xs text-[#b8aa99] mt-0.5 leading-snug">
                   @if (sec.type === 'variants') {
-                    Elige el tamaño o presentación deseada
+                    Elige el tamaño o presentación que prefieras.
                   } @else if (sec.type === 'modifier-category') {
                     @if (sec.data?.category?.tipo_seleccion === 'RADIO') {
-                      Selección única obligatoria (elige 1 opción)
+                      {{ sec.isRequired ? 'Obligatorio · Elige 1 opción' : 'Opcional · Elige 1 opción' }}
                     } @else if (sec.data?.category?.tipo_seleccion === 'STEPPER') {
-                      Elige porciones (máx. {{ sec.data?.category?.max_selections || 99 }} en total)
+                      Elige tus porciones (máx. {{ sec.data?.category?.max_selections || 99 }} en total)
                     } @else {
-                      Elige hasta {{ sec.data?.category?.max_selections || 99 }} opciones@if (sec.data?.category?.min_selections > 0) { (mín. {{ sec.data?.category?.min_selections }}) }
+                      Elige hasta {{ sec.data?.category?.max_selections || 99 }} opciones@if ((sec.data?.category?.min_selections || 0) > 0) { · mín. {{ sec.data?.category?.min_selections }} }
+                    }
+                    @if (sec.selectionCount > 0) {
+                      <span class="text-[#ffb300] font-semibold tabular-nums"> · Elegidas: {{ sec.selectionCount }}</span>
                     }
                   } @else {
-                    Personaliza tu pedido con instrucciones para cocina
+                    Indícanos cómo quieres tu platillo para cocina.
                   }
                 </p>
               </div>
 
               <div class="shrink-0">
-                @if (sec.isRequired) {
-                  <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300/60">
-                    Requerido
+                @if (sec.isRequired && sec.isComplete) {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                    <lucide-icon name="check" class="w-3 h-3"></lucide-icon>
+                    Listo
+                  </span>
+                } @else if (sec.isRequired) {
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-[#ffb300] border border-[#ffb300]/35">
+                    Obligatorio
                   </span>
                 } @else {
-                  <span class="px-2 py-0.5 rounded-full text-[9px] font-bold text-gray-500 bg-gray-100 border border-gray-200">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#c9bcae] bg-[#1f1813] border border-white/10">
                     Opcional
                   </span>
                 }
@@ -78,236 +85,227 @@ import { CustomizationStore } from '../../store/customization.store';
             @if (sec.type === 'variants') {
               <div class="grid gap-2.5">
                 @for (v of store.product()?.variants; track v.id) {
-                  <div 
-                    (click)="store.selectVariant(v)"
-                    class="w-full p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 shadow-xs cursor-pointer touch-manipulation select-none"
-                    [class.border-orange-500]="store.selectedVariant()?.id === v.id"
-                    [class.bg-orange-50/40]="store.selectedVariant()?.id === v.id"
-                    [class.border-[#E2D7B7]]="store.selectedVariant()?.id !== v.id"
-                    [class.bg-white]="store.selectedVariant()?.id !== v.id"
-                    [class.opacity-40]="v.disponible === false"
+                  <button
+                    type="button"
+                    [disabled]="v.disponible === false"
+                    (click)="v.disponible !== false && store.selectVariant(v)"
+                    class="w-full min-h-[58px] px-4 py-3 rounded-2xl border text-left transition-[background-color,border-color,transform] duration-150 flex items-center justify-between gap-3 touch-manipulation select-none active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                    [ngClass]="v.disponible !== false && store.selectedVariant()?.id === v.id
+                      ? 'border-[#ffb300]/75 bg-[#2b1d12]'
+                      : 'border-white/10 bg-[#1f1813] hover:border-white/25 hover:bg-[#292019]'"
                   >
                     <div class="flex items-center gap-3 min-w-0">
-                      <div 
+                      <span
                         class="w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0"
-                        [class.border-orange-500]="store.selectedVariant()?.id === v.id"
-                        [class.bg-orange-500]="store.selectedVariant()?.id === v.id"
-                        [class.border-gray-300]="store.selectedVariant()?.id !== v.id"
+                        [ngClass]="v.disponible !== false && store.selectedVariant()?.id === v.id
+                          ? 'border-[#ffb300] bg-[#ffb300]'
+                          : 'border-[#6d5c4c]'"
                       >
-                        @if (store.selectedVariant()?.id === v.id) {
-                          <div class="w-2 h-2 rounded-full bg-white"></div>
+                        @if (v.disponible !== false && store.selectedVariant()?.id === v.id) {
+                          <span class="w-2 h-2 rounded-full bg-[#14100c]"></span>
                         }
-                      </div>
+                      </span>
 
-                      <div class="flex flex-col min-w-0 pr-1">
-                        <span class="font-bold text-xs sm:text-sm text-gray-900 leading-snug truncate">
-                          {{ v.nombre }}
-                        </span>
-                      </div>
+                      <span class="font-bold text-sm text-[#f5ede0] leading-snug truncate">
+                        {{ v.nombre }}
+                      </span>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      @if (v.descuento && v.descuento > 0) {
-                        <span class="font-black text-xs sm:text-sm text-orange-600 tabular-nums">
-                          {{ (v.precio - v.descuento) | currencyMxn }}
+                    <div class="flex items-baseline gap-1.5 shrink-0 tabular-nums">
+                      @if (v.disponible === false) {
+                        <span class="text-[11px] font-bold text-[#ffb300] bg-amber-500/15 border border-[#ffb300]/30 px-2.5 py-0.5 rounded-full">
+                          Agotado
                         </span>
-                        <del class="text-[10px] text-gray-400 font-medium">
+                      } @else if (v.descuento && v.descuento > 0) {
+                        <del class="text-[11px] text-[#9c8e7c] font-medium">
                           {{ v.precio | currencyMxn }}
                         </del>
+                        <span class="font-extrabold text-sm text-emerald-400">
+                          {{ Math.max(0, v.precio - v.descuento) | currencyMxn }}
+                        </span>
                       } @else {
-                        <span class="font-black text-xs sm:text-sm text-orange-600 tabular-nums">
+                        <span class="font-extrabold text-sm text-[#ffb300]">
                           {{ v.precio | currencyMxn }}
                         </span>
                       }
                     </div>
-                  </div>
+                  </button>
                 }
               </div>
             }
 
             <!-- SECCIÓN 2: CATEGORÍAS DE MODIFICADORES -->
             @if (sec.type === 'modifier-category' && sec.data) {
-              <div class="grid gap-2">
+              <div class="grid gap-2.5">
                 @for (mod of sec.data.items; track mod.id) {
-                  
                   <!-- A. TIPO RADIO (Selección Exclusiva) -->
                   @if (sec.data.category.tipo_seleccion === 'RADIO') {
-                    <div 
+                    <button
+                      type="button"
+                      [disabled]="mod.disponible === false"
                       (click)="mod.disponible !== false && store.selectRadioModifier(sec.data.category, mod)"
-                      class="w-full p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all flex items-center justify-between gap-2.5 shadow-xs touch-manipulation select-none"
-                      [class.cursor-pointer]="mod.disponible !== false"
-                      [class.cursor-not-allowed]="mod.disponible === false"
-                      [class.opacity-50]="mod.disponible === false"
-                      [class.border-orange-500]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.bg-orange-50/40]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.border-[#E2D7B7]]="mod.disponible === false || !store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.bg-white]="mod.disponible !== false && !store.isModifierSelected(sec.data.category.id, mod.id)"
+                      class="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left transition-[background-color,border-color,transform] duration-150 flex items-center justify-between gap-3 touch-manipulation select-none active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                      [ngClass]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)
+                        ? 'border-[#ffb300]/75 bg-[#2b1d12]'
+                        : 'border-white/10 bg-[#1f1813] hover:border-white/25 hover:bg-[#292019]'"
                     >
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <div 
-                          class="w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0"
-                          [class.border-orange-500]="store.isModifierSelected(sec.data.category.id, mod.id)"
-                          [class.bg-orange-500]="store.isModifierSelected(sec.data.category.id, mod.id)"
-                          [class.border-gray-300]="!store.isModifierSelected(sec.data.category.id, mod.id)"
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span
+                          class="w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0"
+                          [ngClass]="store.isModifierSelected(sec.data.category.id, mod.id)
+                            ? 'border-[#ffb300] bg-[#ffb300]'
+                            : 'border-[#6d5c4c]'"
                         >
                           @if (store.isModifierSelected(sec.data.category.id, mod.id)) {
-                            <div class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white"></div>
+                            <span class="w-2 h-2 rounded-full bg-[#14100c]"></span>
                           }
-                        </div>
-                        <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                        </span>
+                        <span class="text-sm font-semibold text-[#f5ede0] truncate">
                           {{ mod.nombre }}
                         </span>
                       </div>
 
-                      <div class="shrink-0 text-right flex items-center gap-1.5">
+                      <div class="shrink-0 text-right tabular-nums">
                         @if (mod.disponible === false) {
-                          <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
+                          <span class="text-[11px] font-bold text-[#ffb300] bg-amber-500/15 border border-[#ffb300]/30 px-2 py-0.5 rounded-full">
                             Agotado
                           </span>
                         } @else if (mod.precio > 0) {
-                          <span class="text-xs font-black text-orange-600 tabular-nums">
+                          <span class="text-xs sm:text-sm font-extrabold text-[#ffb300]">
                             +{{ mod.precio | currencyMxn }}
                           </span>
                         } @else {
-                          <span class="text-[11px] font-semibold text-gray-400">
+                          <span class="text-xs font-medium text-[#b8aa99]">
                             Incluido
                           </span>
                         }
                       </div>
-                    </div>
+                    </button>
                   }
 
                   <!-- B. TIPO CHECKBOX (Opciones Binarias) -->
                   @if (sec.data.category.tipo_seleccion === 'CHECKBOX') {
-                    <div 
+                    <button
+                      type="button"
+                      [disabled]="mod.disponible === false"
                       (click)="mod.disponible !== false && store.toggleCheckboxModifier(sec.data.category, mod)"
-                      class="w-full p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all flex items-center justify-between gap-2.5 shadow-xs touch-manipulation select-none"
-                      [class.cursor-pointer]="mod.disponible !== false"
-                      [class.cursor-not-allowed]="mod.disponible === false"
-                      [class.opacity-50]="mod.disponible === false"
-                      [class.border-orange-500]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.bg-orange-50/40]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.border-[#E2D7B7]]="mod.disponible === false || !store.isModifierSelected(sec.data.category.id, mod.id)"
-                      [class.bg-white]="mod.disponible !== false && !store.isModifierSelected(sec.data.category.id, mod.id)"
+                      class="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left transition-[background-color,border-color,transform] duration-150 flex items-center justify-between gap-3 touch-manipulation select-none active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                      [ngClass]="mod.disponible !== false && store.isModifierSelected(sec.data.category.id, mod.id)
+                        ? 'border-[#ffb300]/75 bg-[#2b1d12]'
+                        : 'border-white/10 bg-[#1f1813] hover:border-white/25 hover:bg-[#292019]'"
                     >
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <div 
-                          class="w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0"
-                          [class.border-orange-500]="store.isModifierSelected(sec.data.category.id, mod.id)"
-                          [class.bg-orange-500]="store.isModifierSelected(sec.data.category.id, mod.id)"
-                          [class.border-gray-300]="!store.isModifierSelected(sec.data.category.id, mod.id)"
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span
+                          class="w-5 h-5 rounded-lg border-2 flex items-center justify-center transition-colors shrink-0"
+                          [ngClass]="store.isModifierSelected(sec.data.category.id, mod.id)
+                            ? 'border-[#ffb300] bg-[#ffb300] text-[#14100c]'
+                            : 'border-[#6d5c4c]'"
                         >
                           @if (store.isModifierSelected(sec.data.category.id, mod.id)) {
-                            <lucide-icon name="check" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white stroke-[3]"></lucide-icon>
+                            <lucide-icon name="check" class="w-3.5 h-3.5 stroke-[3]"></lucide-icon>
                           }
-                        </div>
-                        <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                        </span>
+                        <span class="text-sm font-semibold text-[#f5ede0] truncate">
                           {{ mod.nombre }}
                         </span>
                       </div>
 
-                      <div class="shrink-0 text-right flex items-center gap-1.5">
+                      <div class="shrink-0 text-right tabular-nums">
                         @if (mod.disponible === false) {
-                          <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
+                          <span class="text-[11px] font-bold text-[#ffb300] bg-amber-500/15 border border-[#ffb300]/30 px-2 py-0.5 rounded-full">
                             Agotado
                           </span>
                         } @else if (mod.precio > 0) {
-                          <span class="text-xs font-black text-orange-600 tabular-nums">
+                          <span class="text-xs sm:text-sm font-extrabold text-[#ffb300]">
                             +{{ mod.precio | currencyMxn }}
                           </span>
                         } @else {
-                          <span class="text-[11px] font-semibold text-gray-400">
+                          <span class="text-xs font-medium text-[#b8aa99]">
                             Sin costo
                           </span>
                         }
                       </div>
-                    </div>
+                    </button>
                   }
 
                   <!-- C. TIPO STEPPER (Cantidad Progresiva) -->
                   @if (sec.data.category.tipo_seleccion === 'STEPPER') {
-                    <div 
-                      class="w-full p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all flex items-center justify-between gap-2.5 shadow-xs"
-                      [class.opacity-50]="mod.disponible === false"
-                      [class.border-orange-500]="mod.disponible !== false && store.getModifierQuantity(sec.data.category.id, mod.id) > 0"
-                      [class.bg-orange-50/40]="mod.disponible !== false && store.getModifierQuantity(sec.data.category.id, mod.id) > 0"
-                      [class.border-[#E2D7B7]]="mod.disponible === false || store.getModifierQuantity(sec.data.category.id, mod.id) === 0"
-                      [class.bg-white]="mod.disponible !== false && store.getModifierQuantity(sec.data.category.id, mod.id) === 0"
+                    <div
+                      class="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl border transition-[background-color,border-color] duration-150 flex items-center justify-between gap-3"
+                      [class.opacity-45]="mod.disponible === false"
+                      [ngClass]="mod.disponible !== false && store.getModifierQuantity(sec.data.category.id, mod.id) > 0
+                        ? 'border-[#ffb300]/75 bg-[#2b1d12]'
+                        : 'border-white/10 bg-[#1f1813]'"
                     >
-                      <div class="flex flex-col min-w-0 pr-1">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                      <div class="flex flex-col min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-sm font-semibold text-[#f5ede0] truncate">
                             {{ mod.nombre }}
                           </span>
                           @if ((mod.cantidad_maxima || 1) === 1) {
-                            <span class="text-[9px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded border border-gray-200">
-                              Máx. 1
+                            <span class="text-[11px] font-medium text-[#b8aa99]">
+                              (máx. 1)
                             </span>
                           }
                         </div>
                         @if (mod.disponible === false) {
-                          <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 mt-0.5">
+                          <span class="text-[11px] font-bold text-[#ffb300] mt-0.5">
                             Agotado
                           </span>
                         } @else {
-                          <span class="text-xs font-black text-orange-600 tabular-nums mt-0.5">
+                          <span class="text-xs font-extrabold text-[#ffb300] tabular-nums mt-0.5">
                             +{{ mod.precio | currencyMxn }} c/u
                           </span>
                         }
                       </div>
 
                       @if (mod.disponible !== false) {
-                        <div class="flex items-center bg-[#F8F5EE] rounded-xl p-1 gap-1 border border-[#E2D7B7]/80 shadow-xs shrink-0">
-                          <button 
+                        <div class="flex items-center bg-[#120e0b] rounded-xl p-1 gap-1 border border-[#ffe8cc]/22 shrink-0">
+                          <button
                             type="button"
                             (click)="store.updateStepperModifier(sec.data.category, mod, -1)"
                             [disabled]="store.getModifierQuantity(sec.data.category.id, mod.id) <= 0"
-                            class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-white text-gray-700 hover:bg-gray-100 active:scale-90 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer touch-manipulation shadow-2xs"
+                            class="w-11 h-11 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg bg-[#241c16] text-[#f7f0e6] hover:bg-[#2e241c] active:scale-[0.94] transition-[background-color,transform] duration-150 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffb300]"
                             aria-label="Restar extra"
                           >
-                            <lucide-icon name="minus" class="h-3 w-3 sm:h-3.5 sm:w-3.5"></lucide-icon>
+                            <lucide-icon name="minus" class="h-4 w-4" [strokeWidth]="2"></lucide-icon>
                           </button>
-                          
-                          <span class="w-6 sm:w-7 text-center font-black text-gray-900 text-xs sm:text-sm tabular-nums">
+
+                          <span class="w-8 text-center font-extrabold text-[#f7f0e6] text-sm tabular-nums select-none">
                             {{ store.getModifierQuantity(sec.data.category.id, mod.id) }}
                           </span>
-                          
-                          <button 
+
+                          <button
                             type="button"
                             (click)="store.updateStepperModifier(sec.data.category, mod, 1)"
                             [disabled]="isStepperPlusDisabled(sec.data.category, mod)"
-                            [class.opacity-40]="isStepperPlusDisabled(sec.data.category, mod)"
-                            [class.cursor-not-allowed]="isStepperPlusDisabled(sec.data.category, mod)"
-                            class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg bg-orange-500 text-white shadow-xs hover:bg-orange-600 active:scale-90 transition cursor-pointer touch-manipulation"
+                            class="w-11 h-11 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg bg-[#241c16] text-[#ffb300] hover:bg-[#ffb300]/20 active:scale-[0.94] transition-[background-color,transform] duration-150 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffb300]"
                             [title]="isStepperPlusDisabled(sec.data.category, mod) ? 'Límite alcanzado' : 'Añadir extra'"
                             aria-label="Añadir extra"
                           >
-                            <lucide-icon name="plus" class="h-3 w-3 sm:h-3.5 sm:w-3.5"></lucide-icon>
+                            <lucide-icon name="plus" class="h-4 w-4" [strokeWidth]="2"></lucide-icon>
                           </button>
                         </div>
                       }
                     </div>
                   }
-
                 }
               </div>
             }
 
             <!-- SECCIÓN 3: NOTAS E INSTRUCCIONES ESPECIALES -->
             @if (sec.type === 'notes') {
-              <div class="space-y-3">
-
-                <!-- Chips Rápidos -->
-                <div class="space-y-2">
-                  <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                    Opciones Rápidas
+              <div class="space-y-4">
+                <div class="space-y-2.5">
+                  <span class="text-xs font-bold text-[#c9bcae] block">
+                    Toca para agregar rápido
                   </span>
-                  <div class="flex flex-wrap gap-1.5 pb-1">
+                  <div class="flex flex-wrap gap-2">
                     @for (chip of store.quickChips; track chip) {
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         (click)="store.addNoteChip(chip)"
-                        class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F4EEDC] text-gray-700 border border-[#E2D7B7] hover:bg-orange-100 hover:text-orange-900 hover:border-orange-300 active:scale-95 transition cursor-pointer touch-manipulation"
+                        class="min-h-[40px] px-3.5 rounded-full text-xs font-semibold bg-[#241c16] text-[#f7f0e6] border border-[#ffe8cc]/18 hover:bg-[#2e241c] hover:text-[#ffb300] hover:border-[#ffb300]/50 active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer touch-manipulation"
                       >
                         + {{ chip }}
                       </button>
@@ -315,25 +313,43 @@ import { CustomizationStore } from '../../store/customization.store';
                   </div>
                 </div>
 
-                <!-- Textarea con scroll-margin para teclado móvil -->
                 <div class="space-y-1.5">
-                  <label for="modal-note-input" class="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <lucide-icon name="message-square" class="w-3.5 h-3.5 text-orange-500"></lucide-icon>
-                    <span>Instrucciones adicionales para cocina</span>
-                  </label>
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="modal-note-input" class="text-[13px] sm:text-sm font-medium text-[#d1c4b4] flex items-center gap-1.5">
+                      <lucide-icon name="message-square" class="w-4 h-4 text-[#ffb300]" [strokeWidth]="2"></lucide-icon>
+                      <span>Instrucciones adicionales para cocina</span>
+                    </label>
+                    <span class="text-xs text-[#a99b8b] tabular-nums">
+                      {{ (store.notes() || '').length }}/250
+                    </span>
+                  </div>
                   <textarea
                     id="modal-note-input"
+                    maxlength="250"
                     [ngModel]="store.notes()"
                     (ngModelChange)="store.setNotes($event)"
-                    placeholder="Ej: sin cebolla, bien dorada la carne, salsa aparte..."
-                    class="w-full text-xs sm:text-sm p-3 bg-white border border-[#E2D7B7] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition resize-none placeholder-gray-400 scroll-mb-24"
+                    placeholder="Ej. sin picante, poca sal, salsa aparte"
+                    class="menu-input px-3.5 py-2.5 text-base resize-none scroll-mb-24"
                     rows="3"
                   ></textarea>
                 </div>
-
               </div>
             }
 
+            <!-- Guía amigable al siguiente paso (evita depender solo del swipe horizontal) -->
+            @if (idx < store.sections().length - 1) {
+              @let nextSec = store.sections()[idx + 1];
+              <div class="pt-2">
+                <button
+                  type="button"
+                  (click)="goToNextSection(idx)"
+                  class="w-full min-h-[44px] px-4 rounded-xl bg-[#241b16] hover:bg-[#2f231c] border border-white/12 hover:border-[#ffb300]/40 text-xs sm:text-sm font-bold text-[#f5ede0] flex items-center justify-between gap-2 transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer touch-manipulation"
+                >
+                  <span>Siguiente: {{ nextSec.title }}</span>
+                  <lucide-icon name="chevron-right" class="w-4 h-4 text-[#ffb300] shrink-0"></lucide-icon>
+                </button>
+              </div>
+            }
           </div>
         </div>
       }
@@ -362,12 +378,12 @@ export class SectionCarouselComponent implements AfterViewInit, OnDestroy {
   readonly store = inject(CustomizationStore);
   private platformId = inject(PLATFORM_ID);
   private isBrowser = isPlatformBrowser(this.platformId);
+  protected readonly Math = Math;
 
   readonly pagesContainer = viewChild<ElementRef<HTMLDivElement>>('pagesContainer');
   private observer: IntersectionObserver | null = null;
 
   constructor() {
-    // Sincronizar desplazamiento cuando el store cambia de sección activa externamente (ej. click en tab)
     effect(() => {
       const idx = this.store.activeSectionIndex();
       this.scrollToSection(idx);
@@ -380,7 +396,6 @@ export class SectionCarouselComponent implements AfterViewInit, OnDestroy {
     const container = this.pagesContainer()?.nativeElement;
     if (!container) return;
 
-    // IntersectionObserver con umbral del 60% para sincronizar la pestaña activa con cero sobrecarga de CPU
     this.observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -426,18 +441,15 @@ export class SectionCarouselComponent implements AfterViewInit, OnDestroy {
     const deltaX = e.changedTouches[0].clientX - this.touchStartX;
     const deltaY = e.changedTouches[0].clientY - this.touchStartY;
 
-    // Detectar si fue un deslizamiento horizontal (swipe) claro
     if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.1) {
       const currentIdx = this.store.activeSectionIndex();
       const maxIdx = this.store.sections().length - 1;
 
       if (deltaX < 0 && currentIdx < maxIdx) {
-        // Deslizar hacia la izquierda -> avanzar a la siguiente sección
         const nextIdx = currentIdx + 1;
         this.store.setActiveSectionIndex(nextIdx);
         this.scrollToSection(nextIdx);
       } else if (deltaX > 0 && currentIdx > 0) {
-        // Deslizar hacia la derecha -> regresar a la sección anterior
         const prevIdx = currentIdx - 1;
         this.store.setActiveSectionIndex(prevIdx);
         this.scrollToSection(prevIdx);
@@ -455,6 +467,14 @@ export class SectionCarouselComponent implements AfterViewInit, OnDestroy {
     const newIndex = Math.round(currentLeft / width);
     if (newIndex >= 0 && newIndex < this.store.sections().length && newIndex !== this.store.activeSectionIndex()) {
       this.store.setActiveSectionIndex(newIndex);
+    }
+  }
+
+  goToNextSection(currentIdx: number): void {
+    const nextIdx = currentIdx + 1;
+    if (nextIdx < this.store.sections().length) {
+      this.store.setActiveSectionIndex(nextIdx);
+      this.scrollToSection(nextIdx);
     }
   }
 

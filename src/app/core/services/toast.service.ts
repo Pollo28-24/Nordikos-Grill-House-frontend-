@@ -2,10 +2,16 @@ import { Injectable, signal } from '@angular/core';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
+export interface ToastAction {
+  label: string;
+  callback: () => void;
+}
+
 export interface Toast {
   id: number;
   message: string;
   type: ToastType;
+  action?: ToastAction;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,10 +21,10 @@ export class ToastService {
   toasts = this._toasts.asReadonly();
   private timers = new Map<number, ReturnType<typeof setTimeout>>();
 
-  show(message: string, type: ToastType = 'success', duration = 3000) {
+  show(message: string, type: ToastType = 'success', duration = 3500, action?: ToastAction) {
     const id = ++this.counter;
 
-    const toast: Toast = { id, message, type };
+    const toast: Toast = { id, message, type, action };
 
     this._toasts.update((t) => [...t, toast].slice(-5));
 
@@ -27,6 +33,12 @@ export class ToastService {
     }, duration);
 
     this.timers.set(id, timer);
+    return id;
+  }
+
+  runAction(toast: Toast) {
+    this.remove(toast.id);
+    toast.action?.callback();
   }
 
   remove(id: number) {

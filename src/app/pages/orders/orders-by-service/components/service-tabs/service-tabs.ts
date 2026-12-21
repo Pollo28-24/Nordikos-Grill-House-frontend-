@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
+import { formatServiceDisplayName } from '@core/utils/text-format.utils';
 
 @Component({
   selector: 'app-service-tabs',
@@ -18,7 +19,9 @@ import { LucideAngularModule } from 'lucide-angular';
 export class ServiceTabs {
   readonly serviceTypes = input.required<{id: number, nombre: string}[]>();
   readonly selectedTypeId = input.required<number | null>();
-  
+  readonly counts = input<Record<string, number>>({});
+  readonly totalCount = input<number>(0);
+
   readonly selectType = output<number | null>();
 
   getServiceIcon(name: string): string {
@@ -27,5 +30,9 @@ export class ServiceTabs {
     if (n.includes('llevar')) return 'shopping-bag';
     if (n.includes('delivery') || n.includes('domicilio')) return 'bike';
     return 'receipt';
+  }
+
+  formatServiceName(name: string): string {
+    return formatServiceDisplayName(name);
   }
 }

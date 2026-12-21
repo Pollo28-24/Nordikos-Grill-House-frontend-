@@ -45,9 +45,14 @@ export interface OrderRequest {
   created_at: string;
   accepted_at: string | null;
   metodo_pago_id?: number | null;
+  pago_estado?: 'pendiente' | 'por_confirmar' | 'confirmado' | null;
   latitude?: number | null;
   longitude?: number | null;
   accuracy?: number | null;
+  distancia_km?: number | null;
+  costo_envio?: number | null;
+  requiere_confirmacion_envio?: boolean | null;
+  zona_entrega_id?: number | null;
   metodos_pago?: {
     id: number;
     nombre: string;
@@ -198,9 +203,22 @@ export class OrdersRequestsService {
     metodo_pago?: string | null;
     mesa_token?: string | null;
     codigo_cupon?: string | null;
+    idempotency_key?: string | null;
     location?: { latitude: number; longitude: number; accuracy?: number } | null;
     items: any[];
-  }): Promise<{ success: boolean; request_code?: string; request_id?: number; total?: number; error?: string; error_code?: string }> {
+  }): Promise<{
+    success: boolean;
+    request_code?: string;
+    request_id?: number;
+    total?: number;
+    costo_envio?: number | null;
+    distancia_km?: number | null;
+    requiere_confirmacion_envio?: boolean;
+    pago_estado?: 'pendiente' | 'por_confirmar' | 'confirmado' | null;
+    idempotent_replay?: boolean;
+    error?: string;
+    error_code?: string;
+  }> {
     try {
       this.loading.set(true);
       this.error.set(null);
@@ -270,10 +288,10 @@ export class OrdersRequestsService {
         };
       });
 
-      // 3. Single atomic RPC call to create_public_order_request_v1
-      // Importante: solo incluir p_mesa_token cuando existe QR activo para no romper firma 9-arg legacy
-      const cleanMesaToken = payload.mesa_token?.trim();
-      const cleanCoupon = payload.codigo_cupon?.trim().toUpperCase();
+      // 3. Single atomic RPC call to canonical create_public_order_request_v1 (12 params)
+      const cleanMesaToken = payload.mesa_token?.trim() || null;
+      const cleanCoupon = payload.codigo_cupon?.trim().toUpperCase() || null;
+      const cleanIdempotencyKey = payload.idempotency_key?.trim() || null;
       const rpcParams: CreatePublicOrderRequestRpcParams = {
         p_client_info: {
           nombre: payload.clientInfo?.nombre?.trim() || null,
@@ -297,8 +315,9 @@ export class OrdersRequestsService {
             }
           : null,
         p_items: normalizedItems,
-        ...(cleanMesaToken ? { p_mesa_token: cleanMesaToken } : {}),
-        ...(cleanCoupon ? { p_mesa_token: cleanMesaToken || null as any, p_codigo_cupon: cleanCoupon } : {}),
+        p_mesa_token: cleanMesaToken,
+        p_codigo_cupon: cleanCoupon,
+        p_idempotency_key: cleanIdempotencyKey,
       };
 
       const { data: rpcRes, error: rpcError } = await this.api.createPublicOrderRequest(rpcParams);
@@ -323,7 +342,12 @@ export class OrdersRequestsService {
         success: true,
         request_code: rpcRes.request_code,
         request_id: rpcRes.request_id,
-        total: Number(rpcRes.total ?? 0)
+        total: Number(rpcRes.total ?? 0),
+        costo_envio: rpcRes.costo_envio ?? null,
+        distancia_km: (rpcRes as any).distancia_km ?? null,
+        requiere_confirmacion_envio: Boolean(rpcRes.requiere_confirmacion_envio),
+        pago_estado: (rpcRes as any).pago_estado ?? null,
+        idempotent_replay: Boolean(rpcRes.idempotent_replay)
       };
     } catch (err: any) {
       this.logger.error('Error submitting order request', err, 'OrdersRequestsService');
@@ -382,8 +406,12 @@ export class OrdersRequestsService {
         return fallbackMessage || 'Los pedidos por QR en mesa están pausados temporalmente.';
       case 'WEB_ORDERS_DISABLED':
         return fallbackMessage || 'Los pedidos en línea están pausados temporalmente.';
+      case 'STORE_CLOSED':
+        return fallbackMessage || 'El restaurante está cerrado en este momento. Revisa nuestro horario de atención.';
+      case 'TRANSFER_DISABLED':
+        return fallbackMessage || 'El pago por transferencia no está disponible en este momento.';
       case 'TABLE_NOT_FOUND':
-        return 'El código QR de la mesa ya venció o fue rotado. Cambia a Para llevar o Domicilio.';
+        return 'El código QR de la mesa ya venció o fue rotado. Cambia a Para llevar o A domicilio.';
       case 'QR_RATE_LIMITED':
         return 'Demasiadas consultas seguidas del código QR. Espera un minuto e intenta nuevamente.';
       default:
@@ -433,6 +461,22 @@ export class OrdersRequestsService {
       return { success: false, error: err.message };
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  // Confirm transfer payment on a web order request (staff only)
+  async confirmRequestPayment(requestId: number) {
+    try {
+      const { data, error } = await this.api.confirmRequestPayment(requestId);
+      if (error) throw error;
+      if (data?.status !== 'success') {
+        throw new Error(data?.message || 'No se pudo confirmar el pago.');
+      }
+      this.requests.update(list => list.map(r => r.id === requestId ? { ...r, pago_estado: 'confirmado' } : r));
+      return { success: true };
+    } catch (err: any) {
+      this.logger.error('Error confirming request payment', err, 'OrdersRequestsService');
+      return { success: false, error: err.message || 'No se pudo confirmar el pago.' };
     }
   }
 

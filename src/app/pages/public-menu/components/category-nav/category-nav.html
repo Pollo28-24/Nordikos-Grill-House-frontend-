@@ -1,27 +1,32 @@
-<div class="flex overflow-x-auto gap-3 pb-1 hide-scrollbar">
-  <button 
-    (click)="onSelect.emit(null)"
-    [class.bg-orange-500]="selectedCategoryId() === null"
-    [class.text-white]="selectedCategoryId() === null"
-    [class.bg-white]="selectedCategoryId() !== null"
-    [class.text-gray-700]="selectedCategoryId() !== null"
-    [class.border-[#E2D7B7]/50]="selectedCategoryId() !== null"
-    class="shrink-0 px-5 h-10 rounded-full text-sm font-bold transition whitespace-nowrap active:scale-95 shadow-sm border border-transparent"
+<div class="relative py-2">
+  <nav
+    #chipStrip
+    aria-label="Categorías del menú"
+    class="flex overflow-x-auto gap-2 pb-0.5 px-2 hide-scrollbar menu-chips-fade"
   >
-    Todos
-  </button>
-
-  @for (category of categories(); track category.id) {
-    <button 
-      (click)="onSelect.emit(category.id)"
-      [class.bg-orange-500]="isSelected(category.id)"
-      [class.text-white]="isSelected(category.id)"
-      [class.bg-white]="!isSelected(category.id)"
-      [class.text-gray-700]="!isSelected(category.id)"
-      [class.border-[#E2D7B7]/50]="!isSelected(category.id)"
-      class="shrink-0 px-5 h-10 rounded-full text-sm font-bold transition whitespace-nowrap active:scale-95 shadow-sm border border-transparent cursor-pointer"
+    <button
+      type="button"
+      data-chip-id="all"
+      (click)="onSelect.emit(null)"
+      [attr.aria-pressed]="activeId() === null"
+      [ngClass]="activeId() === null ? activeChipClass() : inactiveChipClass()"
+      class="shrink-0 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-[background-color,border-color,color,transform] duration-150 whitespace-nowrap active:scale-[0.97] border cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+      aria-label="Ir al inicio del menú"
     >
-      {{ category.nombre }}
+      Inicio
     </button>
-  }
+
+    @for (category of categories(); track category.id) {
+      <button
+        type="button"
+        [attr.data-chip-id]="category.id"
+        (click)="onSelect.emit(category.id)"
+        [attr.aria-pressed]="isSelected(category.id)"
+        [ngClass]="isSelected(category.id) ? activeChipClass() : inactiveChipClass()"
+        class="shrink-0 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-[background-color,border-color,color,transform] duration-150 whitespace-nowrap active:scale-[0.97] border cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+      >
+        {{ category.nombre }}
+      </button>
+    }
+  </nav>
 </div>

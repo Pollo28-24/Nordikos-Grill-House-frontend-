@@ -6,6 +6,7 @@ import { LoggerService } from '../logger.service';
 import { Modifier, ModifierCategory, CreateModifierDto, UpdateModifierDto } from '../../models/product.model';
 import { mapModifierCategory } from '../products.service';
 import { PUBLIC_MODIFIER_COLS, indexCatalogCosts, type AdminCatalogCostsPayload } from '../../api/products.api';
+import { unwrapOrderRpcResult } from '../../utils/order-error.utils';
 import type { Json } from '../../models/database.types';
 
 export const MODIFIER_CATEGORY_COLS =
@@ -207,10 +208,34 @@ export class ModifiersService {
       (list ?? []).map(m => m.id === id ? { ...m, [field]: value } : m)
     );
 
-    const { error } = await this.supabase
-      .from('modificadores')
-      .update({ [field]: value })
-      .eq('id', id);
+    let error: Error | null = null;
+    if (field === 'disponible') {
+      const numericId = Number(id);
+      if (Number.isFinite(numericId)) {
+        const res = await this.supabase.rpc('cambiar_disponibilidad_item_catalogo_v1', {
+          p_entidad: 'modificador',
+          p_id: numericId,
+          p_disponible: value,
+        });
+        const unwrapped = unwrapOrderRpcResult(
+          res as any,
+          'No se pudo actualizar la disponibilidad del modificador.'
+        );
+        error = unwrapped.error;
+      } else {
+        const res = await this.supabase
+          .from('modificadores')
+          .update({ disponible: value })
+          .eq('id', id);
+        error = res.error;
+      }
+    } else {
+      const res = await this.supabase
+        .from('modificadores')
+        .update({ [field]: value })
+        .eq('id', id);
+      error = res.error;
+    }
 
     if (error) {
       this.logger.error(`Error toggling modifier ${field}`, error, 'ModifiersService');

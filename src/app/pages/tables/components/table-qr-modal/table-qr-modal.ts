@@ -27,7 +27,7 @@ export interface SaveOperationalConfigEvent {
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+        class="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4"
         (click)="closeModal.emit()"
         role="dialog"
         aria-modal="true"
@@ -35,11 +35,11 @@ export interface SaveOperationalConfigEvent {
         data-testid="table-qr-modal"
       >
         <div
-          class="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl bg-[#18181B] border border-white/15 shadow-2xl overflow-hidden text-[#F5F5F5]"
+          class="w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-2xl bg-[#131316] border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden text-[#F4F4F5]"
           (click)="$event.stopPropagation()"
         >
           <!-- Header -->
-          <div class="px-5 py-4 border-b border-white/10 bg-[#1F1F24] flex flex-wrap items-center justify-between gap-3">
+          <div class="px-5 py-4 border-b border-white/8 bg-[#131316] flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
                 <lucide-icon name="qr-code" class="w-5 h-5 text-[#FFB300]" />
@@ -118,7 +118,7 @@ export interface SaveOperationalConfigEvent {
                 maxlength="250"
                 placeholder="Mensaje cuando los pedidos QR estén pausados (opcional)"
                 data-testid="qr-closure-message-input"
-                class="flex-1 h-9 px-3 rounded-xl bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
+                class="flex-1 min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#FFB300]"
               />
               <button
                 type="button"

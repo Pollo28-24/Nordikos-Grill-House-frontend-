@@ -55,6 +55,27 @@ export interface MesaEstadoCambioResponse {
   estado?: MesaEstado;
 }
 
+export interface MesaMergeResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  mesa_principal_id?: number;
+  mesa_secundaria_id?: number;
+  estado?: MesaEstado;
+  already_merged?: boolean;
+}
+
+export interface MesaSeparateResponse {
+  status?: string;
+  error_code?: string;
+  message?: string;
+  modo?: 'secundaria' | 'principal';
+  mesa_id?: number;
+  mesa_principal_id?: number;
+  separadas?: number;
+  estado?: MesaEstado;
+}
+
 export interface MesaAdminPayload {
   zona_id: number;
   numero: string;

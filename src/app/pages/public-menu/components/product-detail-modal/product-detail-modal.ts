@@ -1,5 +1,5 @@
-import { Component, input, output, inject, OnInit, OnDestroy, effect, viewChild, HostListener, PLATFORM_ID } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, input, output, inject, OnInit, OnDestroy, effect, viewChild, HostListener } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { Product, CartCustomization } from '@core/models/product.model';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
 import { CustomizationStore } from './store/customization.store';
@@ -7,6 +7,7 @@ import { ModalHeroHeaderComponent } from './components/modal-hero-header/modal-h
 import { SectionTabsNavComponent } from './components/section-tabs-nav/section-tabs-nav';
 import { SectionCarouselComponent } from './components/section-carousel/section-carousel';
 import { ModalFooterActionComponent } from './components/modal-footer-action/modal-footer-action';
+import { ProductDetailModalHistoryService } from './utils/modal-history.service';
 
 @Component({
   selector: 'app-product-detail-modal',
@@ -32,8 +33,8 @@ export class ProductDetailModal implements OnInit, OnDestroy {
   // Store provisto a nivel de ElementInjector (se destruye con el modal)
   readonly store = inject(CustomizationStore);
   private overlayLock = inject(OverlayLockService);
-  private platformId = inject(PLATFORM_ID);
-  private hasPushedHistoryState = false;
+  private modalHistory = inject(ProductDetailModalHistoryService);
+  private historyToken: string | null = null;
 
   readonly carousel = viewChild(SectionCarouselComponent);
 
@@ -49,25 +50,18 @@ export class ProductDetailModal implements OnInit, OnDestroy {
     // Bloquear el body de forma reentrante y segura ante SSR y Safari iOS
     this.overlayLock.lock();
 
-    // Soporte para botón atrás de Android y gestos del navegador
-    if (isPlatformBrowser(this.platformId)) {
-      window.history.pushState({ modal: 'product-detail' }, '');
-      this.hasPushedHistoryState = true;
-    }
+    // Coordinar historial del navegador de forma segura ante SSR y carreras A -> B
+    this.historyToken = this.modalHistory.open(() => this.onClose.emit());
   }
 
-  @HostListener('window:popstate')
-  onPopState(): void {
-    if (this.hasPushedHistoryState) {
-      this.hasPushedHistoryState = false;
-    }
-    this.onClose.emit();
+  @HostListener('document:keydown.escape')
+  onEsc(): void {
+    this.requestClose();
   }
 
   requestClose(): void {
-    if (isPlatformBrowser(this.platformId) && this.hasPushedHistoryState) {
-      this.hasPushedHistoryState = false;
-      window.history.back();
+    if (this.historyToken) {
+      this.modalHistory.requestClose(this.historyToken);
     } else {
       this.onClose.emit();
     }
@@ -77,16 +71,22 @@ export class ProductDetailModal implements OnInit, OnDestroy {
     // Liberar el bloqueo del body
     this.overlayLock.unlock();
 
-    // Limpiar estado de historial si el modal se destruyó externamente
-    if (isPlatformBrowser(this.platformId) && this.hasPushedHistoryState) {
-      this.hasPushedHistoryState = false;
-      window.history.back();
-    }
+    // Limpiar entrada de historial solo si el navegador sigue en el estado de esta instancia
+    this.modalHistory.destroy(this.historyToken);
+    this.historyToken = null;
   }
 
   handleSectionSelect(index: number): void {
     this.store.setActiveSectionIndex(index);
     this.carousel()?.scrollToSection(index);
+  }
+
+  jumpToFirstInvalidSection(): void {
+    const sections = this.store.sections();
+    const targetIdx = sections.findIndex(sec => sec.isRequired && !sec.isComplete);
+    if (targetIdx >= 0) {
+      this.handleSectionSelect(targetIdx);
+    }
   }
 
   handleAdd(): void {

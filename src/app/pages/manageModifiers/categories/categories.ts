@@ -1,8 +1,8 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Navbar } from '@shared/components/navbar/navbar';
 import { ModifiersService } from '@core/services/modifiers/modifiers.service';
 import { UserFeedbackService } from '@core/services/user-feedback.service';
@@ -13,7 +13,7 @@ import { ModifierCategoryCard } from './components/category-card/category-card';
 @Component({
   selector: 'app-manage-modifier-categories',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, ReactiveFormsModule, Navbar, ModifierCategoryCard],
+  imports: [CommonModule, LucideAngularModule, ReactiveFormsModule, RouterLink, Navbar, ModifierCategoryCard],
   templateUrl: './categories.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -29,6 +29,21 @@ export class ManageModifierCategories {
   showForm = signal(false);
   isSaving = signal(false);
   editingId = signal<string | number | null>(null);
+
+  readonly kpiSummary = computed(() => {
+    const list = this.categories();
+    let required = 0;
+    let visible = 0;
+    for (const c of list) {
+      if (c.obligatorio) required++;
+      if (c.visible !== false) visible++;
+    }
+    return {
+      total: list.length,
+      required,
+      visible,
+    };
+  });
 
   form = this.fb.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],

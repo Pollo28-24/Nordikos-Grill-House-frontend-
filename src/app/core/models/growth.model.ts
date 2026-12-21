@@ -19,6 +19,7 @@ export interface DeliveryZone {
   pedido_minimo: number;
   envio_gratis_desde: number | null;
   tiempo_estimado_min: number;
+  poligono_geojson?: Record<string, unknown> | null;
   orden: number;
   activa: boolean;
 }
@@ -31,12 +32,19 @@ export interface StoreCoordinates {
 
 export interface DeliveryQuote {
   status: 'success' | 'out_of_coverage' | 'validation_error' | 'error';
+  modo_cobertura_envio?: 'por_zonas' | 'sin_limite_tarifa_fija';
   cobertura: boolean;
   error_code?: string;
   message?: string;
-  zona_entrega_id?: number;
+  zona_entrega_id?: number | null;
   zona_nombre?: string;
-  distancia_km?: number;
+  distancia_km?: number | null;
+  metodo_cobertura?: 'poligono' | 'radio' | 'tarifa_fija';
+  en_borde_cobertura?: boolean;
+  aviso_distancia_lejana?: boolean;
+  avisar_distancia_mayor_km?: number | null;
+  radio_max_cobertura_km?: number | null;
+  distancia_borde_km?: number | null;
   costo_envio_base?: number;
   costo_envio_final?: number;
   envio_gratis?: boolean;
@@ -44,7 +52,7 @@ export interface DeliveryQuote {
   pedido_minimo?: number;
   cumple_pedido_minimo?: boolean;
   faltante_pedido_minimo?: number;
-  tiempo_estimado_min?: number;
+  tiempo_estimado_min?: number | null;
 }
 
 export interface CourierProfile {

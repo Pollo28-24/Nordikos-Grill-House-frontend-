@@ -347,6 +347,10 @@ export class OrderAggregate {
         ? (cmd.numero_comensales ?? this.snapshot.numero_comensales ?? null)
         : null;
     const finalDir = cmd.newServiceCode === 'domicilio' ? (cmd.direccion_entrega?.trim() ?? null) : null;
+    const finalRefs =
+      cmd.newServiceCode === 'domicilio'
+        ? (cmd.referencias !== undefined ? (cmd.referencias?.trim() || null) : (this.snapshot.referencias ?? null))
+        : null;
 
     const updatedSnapshot: OrderSnapshot = {
       ...this.snapshot,
@@ -354,10 +358,17 @@ export class OrderAggregate {
       tipo_servicio_id: cmd.newServiceTypeId,
       tipo_servicio_codigo: cmd.newServiceCode,
       tipo_servicio_nombre: cmd.newServiceName ?? this.snapshot.tipo_servicio_nombre,
+      tipos_servicio: cmd.newServiceName
+        ? { nombre: cmd.newServiceName }
+        : this.snapshot.tipos_servicio,
       mesa_id: finalMesaId,
       numero_mesa: finalMesa,
       numero_comensales: finalComensales,
       direccion_entrega: finalDir,
+      referencias: finalRefs,
+      latitude: cmd.newServiceCode === 'domicilio' ? (this.snapshot.latitude ?? null) : null,
+      longitude: cmd.newServiceCode === 'domicilio' ? (this.snapshot.longitude ?? null) : null,
+      accuracy: cmd.newServiceCode === 'domicilio' ? (this.snapshot.accuracy ?? null) : null,
     };
     const newAggregate = new OrderAggregate(updatedSnapshot);
 

@@ -1,41 +1,40 @@
-<div class="group relative rounded-2xl border border-white/5 bg-[#181818] p-5 hover:border-emerald-500/30 transition shadow-xl flex flex-col justify-between h-full">
-  <!-- Top: Category, Name & Action buttons -->
+<div class="group relative rounded-2xl ops-surface p-4 sm:p-5 hover:border-amber-500/35 transition-colors flex flex-col justify-between h-full">
   <div>
-    <div class="flex items-start justify-between gap-3 mb-3">
+    <div class="flex items-start justify-between gap-2.5 mb-3">
       <div class="min-w-0 flex-1">
-        <p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1 truncate">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1 truncate">
           {{ modifier().modificador_categorias?.nombre || 'Sin Categoría' }}
         </p>
-        <h3 class="text-base sm:text-lg font-bold text-white line-clamp-2 leading-snug">
+        <h3 class="text-base sm:text-lg font-bold text-zinc-100 line-clamp-2 leading-snug">
           {{ modifier().nombre }}
         </h3>
       </div>
-      
-      <!-- Actions: 44px+ accessible touch targets -->
+
+      <!-- Actions: 44x44px accessible touch targets -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <button 
+        <button
           type="button"
-          (click)="assign.emit()" 
-          class="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-xl bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 active:scale-95 transition flex items-center justify-center cursor-pointer" 
-          title="Asignar a Productos"
+          (click)="assign.emit()"
+          class="w-11 h-11 rounded-xl bg-amber-500/12 text-[#FFB300] border border-amber-500/25 hover:bg-amber-500/20 active:scale-95 transition flex items-center justify-center cursor-pointer"
+          title="Asignar a productos"
           aria-label="Asignar a productos"
         >
           <lucide-icon name="link" class="w-4 h-4" />
         </button>
-        <button 
+        <button
           type="button"
-          (click)="edit.emit()" 
-          class="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white active:scale-95 transition flex items-center justify-center cursor-pointer" 
-          title="Editar"
+          (click)="edit.emit()"
+          class="w-11 h-11 rounded-xl bg-[#1B1B20] text-zinc-200 border border-white/10 hover:bg-white/10 active:scale-95 transition flex items-center justify-center cursor-pointer"
+          title="Editar modificador"
           aria-label="Editar modificador"
         >
           <lucide-icon name="edit-3" class="w-4 h-4" />
         </button>
-        <button 
+        <button
           type="button"
-          (click)="delete.emit()" 
-          class="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 active:scale-95 transition flex items-center justify-center cursor-pointer" 
-          title="Eliminar"
+          (click)="delete.emit()"
+          class="w-11 h-11 rounded-xl bg-red-500/10 text-red-400 border border-red-500/25 hover:bg-red-500/20 active:scale-95 transition flex items-center justify-center cursor-pointer"
+          title="Eliminar modificador"
           aria-label="Eliminar modificador"
         >
           <lucide-icon name="trash-2" class="w-4 h-4" />
@@ -43,27 +42,34 @@
       </div>
     </div>
 
-    <!-- Price & Quantity Limit -->
-    <div class="flex items-baseline justify-between gap-2 mt-4 pb-4 border-b border-white/5">
-      <div>
+    <!-- Price, Cost & Quantity Limit -->
+    <div class="flex items-baseline justify-between gap-2 mt-3 pb-3.5 border-b border-white/8">
+      <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           @if (modifier().precio > 0) {
-            <span class="font-black text-lg text-emerald-400 tabular-nums">
-              {{ modifier().precio | currencyMxn }}
-            </span>
             @if (modifier().descuento && modifier().descuento! > 0) {
-              <span class="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                -{{ modifier().descuento | currencyMxn }} desc.
+              <span class="text-xs text-zinc-500 line-through ops-tabular">
+                {{ modifier().precio | currencyMxn }}
+              </span>
+              <span class="font-bold text-lg text-emerald-400 ops-tabular">
+                {{ (modifier().precio - modifier().descuento!) | currencyMxn }}
+              </span>
+              <span class="text-[11px] font-semibold text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded-md border border-amber-500/25 ops-tabular">
+                -{{ modifier().descuento | currencyMxn }}
+              </span>
+            } @else {
+              <span class="font-bold text-lg text-[#FFB300] ops-tabular">
+                {{ modifier().precio | currencyMxn }}
               </span>
             }
           } @else {
-            <span class="text-xs font-bold text-zinc-400 bg-white/5 px-2.5 py-1 rounded-lg">
+            <span class="text-xs font-semibold text-zinc-300 bg-[#1B1B20] border border-white/10 px-2.5 py-1 rounded-lg">
               Sin costo extra
             </span>
           }
         </div>
         @if (modifier().costo && modifier().costo! > 0) {
-          <p class="text-[10px] text-zinc-500 mt-0.5">
+          <p class="text-xs text-zinc-400 mt-0.5 ops-tabular">
             Costo: {{ modifier().costo | currencyMxn }}
           </p>
         }
@@ -71,33 +77,32 @@
 
       <div class="flex items-center gap-1.5 shrink-0">
         @if (modifier().sku) {
-          <span class="text-[10px] font-mono font-bold text-zinc-400 bg-white/5 px-2 py-0.5 rounded border border-white/5 uppercase" title="SKU">
+          <span class="text-[11px] font-mono font-semibold text-zinc-300 bg-[#0B0B0D] px-2 py-0.5 rounded border border-white/10 uppercase" title="SKU">
             {{ modifier().sku }}
           </span>
         }
-        <span class="text-[11px] font-medium text-zinc-400 bg-white/5 px-2 py-0.5 rounded-md border border-white/5">
+        <span class="text-[11px] font-semibold text-zinc-300 bg-[#0B0B0D] px-2 py-0.5 rounded border border-white/10 ops-tabular">
           Máx: {{ modifier().cantidad_maxima || 1 }}
         </span>
       </div>
     </div>
   </div>
 
-  <!-- Bottom: Operational Quick Toggles (Inline 44px buttons) -->
-  <div class="grid grid-cols-2 gap-2 pt-4">
-    <!-- POS / Venta directa toggle -->
+  <!-- Operational Quick Toggles -->
+  <div class="grid grid-cols-2 gap-2 pt-3.5">
     <button
       type="button"
       (click)="toggleStatus.emit({ field: 'disponible', value: !modifier().disponible })"
-      class="min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 select-none"
-      [class.bg-[#FFB300]/10]="modifier().disponible"
+      class="min-h-[44px] px-2.5 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 select-none"
+      [class.bg-[#FFB300]/12]="modifier().disponible"
       [class.border-[#FFB300]/40]="modifier().disponible"
       [class.text-[#FFB300]]="modifier().disponible"
-      [class.bg-zinc-900]="!modifier().disponible"
+      [class.bg-[#0B0B0D]]="!modifier().disponible"
       [class.border-white/10]="!modifier().disponible"
-      [class.text-zinc-500]="!modifier().disponible"
+      [class.text-zinc-400]="!modifier().disponible"
       title="Alternar disponibilidad en el POS"
     >
-      <span 
+      <span
         class="w-2 h-2 rounded-full shrink-0"
         [class.bg-[#FFB300]]="modifier().disponible"
         [class.bg-zinc-600]="!modifier().disponible"
@@ -105,17 +110,16 @@
       <span class="truncate">{{ modifier().disponible ? 'POS: Activo' : 'POS: Pausa' }}</span>
     </button>
 
-    <!-- Menú Público digital toggle -->
     <button
       type="button"
       (click)="toggleStatus.emit({ field: 'visible', value: !modifier().visible })"
-      class="min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 select-none"
-      [class.bg-blue-500/10]="modifier().visible"
-      [class.border-blue-500/40]="modifier().visible"
-      [class.text-blue-400]="modifier().visible"
-      [class.bg-zinc-900]="!modifier().visible"
+      class="min-h-[44px] px-2.5 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 select-none"
+      [class.bg-sky-500/12]="modifier().visible"
+      [class.border-sky-500/40]="modifier().visible"
+      [class.text-sky-300]="modifier().visible"
+      [class.bg-[#0B0B0D]]="!modifier().visible"
       [class.border-white/10]="!modifier().visible"
-      [class.text-zinc-500]="!modifier().visible"
+      [class.text-zinc-400]="!modifier().visible"
       title="Alternar visibilidad en Menú Público"
     >
       <lucide-icon [name]="modifier().visible ? 'eye' : 'eye-off'" class="w-3.5 h-3.5 shrink-0" />

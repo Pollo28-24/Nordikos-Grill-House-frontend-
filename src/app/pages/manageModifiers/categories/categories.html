@@ -1,21 +1,47 @@
 <app-navbar />
 
-<section class="min-h-screen bg-[#121212] text-[#F5F5F5] px-4 sm:px-6 pb-[max(6rem,env(safe-area-inset-bottom))] pt-6">
-  <div class="max-w-5xl mx-auto">
-    
+<section class="min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 sm:px-6 pb-[max(6rem,env(safe-area-inset-bottom))] pt-5 sm:pt-6 overflow-x-hidden">
+  <div class="max-w-5xl mx-auto space-y-5">
+
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Categorías de Modificadores</h1>
-        <p class="text-zinc-400 text-xs sm:text-sm mt-1">Organiza y agrupa los extras, términos y cambios de tus productos</p>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">Categorías de modificadores</h1>
+        <p class="text-zinc-400 text-xs sm:text-sm mt-1">Organiza grupos de extras, términos y reglas de selección</p>
       </div>
-      <button 
-        (click)="openForm()"
-        class="h-11 px-5 rounded-xl bg-[#FFB300] text-[#121212] font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-2 shadow-lg shadow-[#FFB300]/10 cursor-pointer select-none w-full sm:w-auto shrink-0"
-      >
-        <lucide-icon name="plus" class="w-4.5 h-4.5" />
-        <span>Nueva Categoría</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+        <a
+          routerLink="/manageModifiers/items"
+          class="ops-btn-secondary px-4 text-xs flex-1 sm:flex-initial"
+        >
+          <lucide-icon name="sliders-horizontal" class="w-4 h-4 text-[#FFB300]" />
+          <span>Ver modificadores</span>
+        </a>
+        <button
+          type="button"
+          (click)="openForm()"
+          class="ops-btn-primary px-5 text-xs uppercase tracking-wider flex-1 sm:flex-initial"
+        >
+          <lucide-icon name="plus" class="w-4 h-4" />
+          <span>Nueva categoría</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-3 gap-3">
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Grupos</span>
+        <span class="text-xl font-bold text-zinc-100 ops-tabular mt-0.5 block">{{ kpiSummary().total }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Activos</span>
+        <span class="text-xl font-bold text-emerald-400 ops-tabular mt-0.5 block">{{ kpiSummary().visible }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl ops-surface">
+        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">Obligatorios</span>
+        <span class="text-xl font-bold text-amber-300 ops-tabular mt-0.5 block">{{ kpiSummary().required }}</span>
+      </div>
     </div>
 
     <!-- Loading State -->
@@ -39,10 +65,10 @@
 
       <!-- Empty State -->
       @if (categories().length === 0) {
-        <div class="text-center py-16 sm:py-20 px-4 bg-[#1A1A1A] rounded-2xl border border-white/5 border-dashed">
-          <lucide-icon name="folder-x" class="w-12 h-12 text-zinc-600 mx-auto mb-3" />
-          <p class="text-base font-bold text-zinc-300">No hay categorías registradas</p>
-          <p class="text-xs text-zinc-500 mt-1">Crea la primera para empezar a organizar tus modificadores</p>
+        <div class="text-center py-16 px-4 ops-surface rounded-2xl border-dashed">
+          <lucide-icon name="folder-x" class="w-12 h-12 text-zinc-500 mx-auto mb-3" />
+          <p class="text-base font-bold text-zinc-200">No hay categorías registradas</p>
+          <p class="text-xs text-zinc-400 mt-1">Crea la primera para empezar a organizar tus modificadores.</p>
         </div>
       }
     }
@@ -52,34 +78,47 @@
 
 <!-- Modal Form -->
 @if (showForm()) {
-  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
-    <div class="bg-[#1A1A1A] w-full max-w-lg max-h-[90vh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 shadow-2xl animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 flex flex-col overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div class="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between shrink-0">
-        <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2.5">
+  <div
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mod-cat-modal-title"
+    (click)="!isSaving() && showForm.set(false)"
+  >
+    <div
+      (click)="$event.stopPropagation()"
+      class="bg-[#131316] w-full max-w-lg max-h-[92dvh] sm:max-h-[85dvh] rounded-t-2xl sm:rounded-2xl border-t sm:border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+    >
+      <div class="p-5 border-b border-white/8 flex items-center justify-between gap-3 shrink-0">
+        <h2 id="mod-cat-modal-title" class="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2.5">
           <lucide-icon name="layers" class="w-5 h-5 text-[#FFB300]" />
-          <span>{{ editingId() ? 'Editar Categoría' : 'Nueva Categoría' }}</span>
+          <span>{{ editingId() ? 'Editar categoría' : 'Nueva categoría' }}</span>
         </h2>
-        <button 
-          (click)="showForm.set(false)" 
-          class="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+        <button
+          type="button"
+          (click)="showForm.set(false)"
+          [disabled]="isSaving()"
+          class="ops-btn-secondary w-11 px-0"
           title="Cerrar modal"
+          aria-label="Cerrar modal"
         >
           <lucide-icon name="x" class="w-5 h-5" />
         </button>
       </div>
 
-      <form [formGroup]="form" (ngSubmit)="save()" class="p-5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 custom-scrollbar">
+      <form [formGroup]="form" (ngSubmit)="save()" class="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
         <div class="space-y-1.5">
-          <label class="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-            Nombre de la Categoría
+          <label for="mod-cat-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Nombre de la categoría *
           </label>
-          <input 
-            type="text" 
+          <input
+            id="mod-cat-name"
+            type="text"
             formControlName="nombre"
             placeholder="Ej: Extras, Salsas, Términos..."
-            class="w-full h-11 px-4 rounded-xl bg-[#121212] border text-white text-sm outline-none transition placeholder-zinc-600"
+            class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0D] border text-zinc-100 text-base sm:text-sm outline-none transition placeholder-zinc-600"
             [class.border-red-500]="form.get('nombre')?.invalid && (form.get('nombre')?.dirty || form.get('nombre')?.touched)"
-            [class.border-white/10]="!form.get('nombre')?.invalid || (!form.get('nombre')?.dirty && !form.get('nombre')?.touched)"
+            [class.border-white/14]="!form.get('nombre')?.invalid || (!form.get('nombre')?.dirty && !form.get('nombre')?.touched)"
             [class.focus:border-[#FFB300]]="!form.get('nombre')?.invalid || (!form.get('nombre')?.dirty && !form.get('nombre')?.touched)"
           >
           @if (form.get('nombre')?.invalid && (form.get('nombre')?.dirty || form.get('nombre')?.touched)) {
@@ -88,31 +127,33 @@
               El nombre es obligatorio y debe tener al menos 2 caracteres.
             </p>
           } @else {
-            <p class="text-[11px] text-zinc-500">
-              El nombre con el que agruparás los extras en el menú (Ej: "Salsas", "Términos").
+            <p class="text-xs text-zinc-400">
+              Nombre con el que agruparás los extras en el menú (Ej: "Salsas", "Términos").
             </p>
           }
         </div>
 
         <div class="space-y-1.5">
-          <label class="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-            Descripción (Opcional)
+          <label for="mod-cat-desc" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Descripción (opcional)
           </label>
-          <textarea 
+          <textarea
+            id="mod-cat-desc"
             formControlName="descripcion"
             placeholder="Describe qué tipo de modificadores contiene esta categoría..."
-            class="w-full px-4 py-3 rounded-xl bg-[#121212] border border-white/10 text-white text-sm outline-none focus:border-[#FFB300] transition h-20 resize-none placeholder-zinc-600"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm outline-none focus:border-[#FFB300] transition h-20 resize-none placeholder-zinc-600"
           ></textarea>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="space-y-1.5">
-            <label class="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-              Tipo de Selección
+            <label for="mod-cat-type" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Tipo de selección
             </label>
-            <select 
+            <select
+              id="mod-cat-type"
               formControlName="tipo_seleccion"
-              class="w-full h-11 px-4 rounded-xl bg-[#121212] border border-white/10 text-white text-sm outline-none focus:border-[#FFB300] transition cursor-pointer"
+              class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm outline-none focus:border-[#FFB300] cursor-pointer"
             >
               <option value="CHECKBOX">CHECKBOX (Múltiples opciones)</option>
               <option value="RADIO">RADIO (Opción única exclusiva)</option>
@@ -121,47 +162,53 @@
           </div>
 
           <div class="space-y-1.5">
-            <label class="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-              <span>Orden Visual</span>
+            <label for="mod-cat-order" class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <span>Orden visual</span>
               <div class="relative group inline-flex items-center">
-                <lucide-icon name="help-circle" class="w-3.5 h-3.5 text-zinc-500 hover:text-[#FFB300] cursor-help transition-colors" />
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-2.5 bg-[#222224] text-[11px] text-zinc-200 rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/10 font-normal normal-case tracking-normal text-left">
-                  Define la prioridad de aparición de este grupo en el menú y en la comanda. Los números menores aparecen primero (Ej: 1 = Término de carne, 10 = Salsas, 20 = Extras).
+                <lucide-icon name="help-circle" class="w-3.5 h-3.5 text-zinc-400 hover:text-[#FFB300] cursor-help" />
+                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-2.5 bg-[#1B1B20] text-xs text-zinc-200 rounded-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all shadow-xl z-50 pointer-events-none border border-white/14 font-normal normal-case tracking-normal text-left">
+                  Define la prioridad de aparición. Los números menores aparecen primero.
                 </div>
               </div>
             </label>
-            <input 
-              type="number" 
+            <input
+              id="mod-cat-order"
+              type="number"
+              inputmode="numeric"
               formControlName="orden_visual"
               min="1"
-              class="w-full h-11 px-4 rounded-xl bg-[#121212] border border-white/10 text-white text-sm outline-none focus:border-[#FFB300] transition"
+              class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm ops-tabular outline-none focus:border-[#FFB300]"
             >
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-2 gap-3.5">
             <div class="space-y-1.5">
-              <label class="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-                Mín. Selecciones
+              <label for="mod-cat-min" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Mín. selecciones
               </label>
-              <input 
-                type="number" 
+              <input
+                id="mod-cat-min"
+                type="number"
+                inputmode="numeric"
                 formControlName="min_selections"
                 min="0"
-                class="w-full h-11 px-4 rounded-xl bg-[#121212] border border-white/10 text-white text-sm outline-none focus:border-[#FFB300] transition"
+                class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm ops-tabular outline-none focus:border-[#FFB300]"
               >
             </div>
 
             <div class="space-y-1.5">
-              <label class="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-zinc-400">
-                Máx. Selecciones
+              <label for="mod-cat-max" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Máx. selecciones
               </label>
-              <input 
-                type="number" 
+              <input
+                id="mod-cat-max"
+                type="number"
+                inputmode="numeric"
                 formControlName="max_selections"
                 min="1"
-                class="w-full h-11 px-4 rounded-xl bg-[#121212] border border-white/10 text-white text-sm outline-none focus:border-[#FFB300] transition"
+                class="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm ops-tabular outline-none focus:border-[#FFB300]"
               >
             </div>
           </div>
@@ -173,43 +220,43 @@
           }
         </div>
 
-        <div class="flex items-center justify-between p-4 rounded-xl bg-white/[0.02] border border-white/10">
+        <label class="flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-xl bg-[#0B0B0D] border border-white/10 cursor-pointer">
           <div>
-            <p class="text-sm font-bold text-white">¿Obligatorio al ordenar?</p>
-            <p class="text-xs text-zinc-400">Exige al cliente elegir opciones antes de agregar al carrito</p>
+            <p class="text-sm font-bold text-zinc-100">¿Obligatorio al ordenar?</p>
+            <p class="text-xs text-zinc-400">Exige elegir opciones antes de agregar al carrito</p>
           </div>
-          <input 
-            type="checkbox" 
+          <input
+            type="checkbox"
             formControlName="obligatorio"
-            class="w-6 h-6 rounded-lg bg-[#121212] border-white/20 text-[#FFB300] focus:ring-[#FFB300]/20 cursor-pointer"
+            class="w-5 h-5 accent-[#FFB300] cursor-pointer shrink-0"
           >
-        </div>
+        </label>
 
-        <div class="flex items-center justify-between p-4 rounded-xl bg-white/[0.02] border border-white/10">
+        <label class="flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-xl bg-[#0B0B0D] border border-white/10 cursor-pointer">
           <div>
-            <p class="text-sm font-bold text-white">¿Categoría Activa / Visible?</p>
-            <p class="text-xs text-zinc-400">Disponible para ordenar en el Menú Digital y en el POS</p>
+            <p class="text-sm font-bold text-zinc-100">¿Categoría activa y visible?</p>
+            <p class="text-xs text-zinc-400">Disponible para ordenar en el Menú Web y en el POS</p>
           </div>
-          <input 
-            type="checkbox" 
+          <input
+            type="checkbox"
             formControlName="visible"
-            class="w-6 h-6 rounded-lg bg-[#121212] border-white/20 text-[#FFB300] focus:ring-[#FFB300]/20 cursor-pointer"
+            class="w-5 h-5 accent-[#FFB300] cursor-pointer shrink-0"
           >
-        </div>
+        </label>
 
-        <div class="pt-3 border-t border-white/5 flex items-center gap-2.5 shrink-0">
-          <button 
-            type="button" 
-            (click)="showForm.set(false)" 
+        <div class="pt-3 border-t border-white/8 grid grid-cols-2 gap-2.5 shrink-0">
+          <button
+            type="button"
+            (click)="showForm.set(false)"
             [disabled]="isSaving()"
-            class="flex-1 h-11 px-5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/10 font-bold text-xs uppercase tracking-wider transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            class="ops-btn-secondary text-xs uppercase tracking-wider"
           >
             Cancelar
           </button>
-          <button 
+          <button
             type="submit"
             [disabled]="form.invalid || isSaving()"
-            class="flex-1 h-11 px-6 rounded-xl bg-[#FFB300] hover:brightness-110 active:bg-amber-400 text-[#121212] font-bold text-xs uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed transition shadow-md shadow-[#FFB300]/10 active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+            class="ops-btn-primary text-xs uppercase tracking-wider"
           >
             @if (isSaving()) {
               <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />

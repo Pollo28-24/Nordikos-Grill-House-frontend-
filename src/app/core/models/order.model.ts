@@ -152,11 +152,14 @@ export interface CheckoutDraft {
   nombre: string;
   telefono: string;
   email?: string;
+  calle?: string;
+  colonia?: string;
   direccion: string;
   referencias?: string;
   tipo_servicio_id: number | null;
   numero_mesa: string;
   nota_general: string;
+  metodo_pago?: string;
   location?: OrderRequestLocation | null;
   manualAddressMode?: boolean;
 }
@@ -197,6 +200,8 @@ export interface ClientSubmittedOrder {
   service_code: 'mesa' | 'llevar' | 'delivery';
   items: ClientSubmittedOrderItem[];
   total: number;
+  costo_envio?: number | null;
+  requiere_confirmacion_envio?: boolean;
   cliente: {
     nombre: string;
     telefono: string;
@@ -206,6 +211,7 @@ export interface ClientSubmittedOrder {
     numero_mesa?: string;
   };
   metodo_pago?: string | null;
+  pago_estado?: 'pendiente' | 'por_confirmar' | 'confirmado' | null;
   nota_general?: string | null;
   location?: OrderRequestLocation | null;
   estado_label?: string;

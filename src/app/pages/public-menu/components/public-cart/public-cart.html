@@ -1,228 +1,334 @@
-<div class="fixed inset-0 z-50 flex justify-end overscroll-contain">
-  
-  <!-- Backdrop con fade suave y aislamiento táctil -->
-  <div 
-    class="absolute inset-0 cart-backdrop transition-opacity duration-300 touch-none"
-    (click)="close.emit()"
-  ></div>
-
-  <!-- Drawer Container (Full width en mobile <640px, max-w-md en desktop) -->
-  <div class="relative w-full sm:max-w-md bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 select-none">
-    
-    <!-- Header -->
-    <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-500">
-          <lucide-icon name="shopping-cart" class="h-5 w-5"></lucide-icon>
-        </div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-base sm:text-lg font-black text-gray-900 tracking-tight">Tu Carrito</h2>
-          @if (items().length > 0) {
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-700">
-              {{ items().length }} {{ items().length === 1 ? 'ítem' : 'ítems' }}
-            </span>
-          }
-        </div>
+<ng-template #cartContent>
+  <!-- Header -->
+  <div
+    class="px-4 sm:px-5 py-3.5 border-b border-[#ffe8cc]/16 flex items-center justify-between shrink-0 bg-[#1c1612]"
+    [class.rounded-t-2xl]="mode() === 'sidebar'"
+  >
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-10 h-10 rounded-xl bg-[#ff7a14]/18 border border-[#ffb300]/35 flex items-center justify-center text-[#ffb300] shrink-0">
+        <lucide-icon name="shopping-cart" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
       </div>
+      <div class="min-w-0">
+        <h2 class="font-serif text-lg sm:text-xl font-bold text-[#f7f0e6] tracking-tight truncate">
+          Tu carrito
+        </h2>
+        @if (totalUnits() > 0) {
+          <p class="text-xs text-[#d1c4b4] tabular-nums">
+            {{ totalUnits() }} {{ totalUnits() === 1 ? 'producto' : 'productos' }}
+          </p>
+        }
+      </div>
+    </div>
 
-      <button 
-        (click)="close.emit()" 
-        class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 active:scale-90 transition text-gray-400 hover:text-gray-700 cursor-pointer touch-manipulation"
+    @if (mode() === 'drawer') {
+      <button
+        type="button"
+        (click)="close.emit()"
+        class="w-11 h-11 rounded-xl flex items-center justify-center bg-[#241c16] hover:bg-[#2e241c] border border-[#ffe8cc]/22 active:scale-[0.95] transition-[background-color,transform] duration-150 text-[#f7f0e6] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
         title="Cerrar carrito"
         aria-label="Cerrar carrito"
       >
-        <lucide-icon name="x" class="h-5 w-5"></lucide-icon>
+        <lucide-icon name="x" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+      </button>
+    }
+  </div>
+
+  <!-- Acceso a Mis Pedidos Enviados -->
+  @if (hasDisplayedOrders()) {
+    <div class="px-4 py-2.5 bg-[#17120e] border-b border-[#ffe8cc]/12 shrink-0">
+      <button
+        type="button"
+        (click)="viewOrders.emit()"
+        class="w-full min-h-[44px] lg:min-h-[40px] flex items-center justify-between px-3.5 bg-[#241c16] hover:bg-[#2e241c] text-[#f7f0e6] border border-[#ffe8cc]/18 hover:border-[#ffb300]/45 rounded-xl text-xs font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer"
+      >
+        <span class="flex items-center gap-2 min-w-0">
+          <lucide-icon name="receipt" class="w-4 h-4 text-[#ffb300] shrink-0" [strokeWidth]="2"></lucide-icon>
+          <span class="truncate">Mis pedidos enviados</span>
+          <span class="px-2 py-0.5 bg-[#ff7a14]/22 text-[#ffb300] rounded-full text-[11px] font-bold tabular-nums shrink-0">
+            {{ displayedOrdersCount() }}
+          </span>
+        </span>
+        <lucide-icon name="chevron-right" class="w-4 h-4 text-[#ffb300] shrink-0" [strokeWidth]="2"></lucide-icon>
       </button>
     </div>
+  }
 
-    <!-- Banner informativo -->
-    <div class="px-5 py-2.5 bg-amber-50/70 border-b border-amber-100/80 flex items-start gap-2.5 shrink-0">
-      <lucide-icon name="info" class="h-4 w-4 text-amber-600 mt-0.5 shrink-0"></lucide-icon>
-      <p class="text-[11px] leading-relaxed text-amber-900 font-medium">
-        Revisá tu pedido y notas especiales antes de confirmar. ¡Lo preparamos al instante!
-      </p>
-    </div>
-
-    <!-- Acceso a Mis Pedidos Enviados (invitado local o cliente autenticado multidispositivo) -->
-    @if (hasDisplayedOrders()) {
-      <div class="px-5 py-2.5 bg-[#F8F5EE] border-b border-[#E2D7B7]/60 shrink-0">
-        <button 
-          (click)="viewOrders.emit()" 
-          class="w-full flex items-center justify-between px-3 py-2 bg-white hover:bg-orange-50/80 text-orange-950 border border-[#E2D7B7] rounded-xl text-xs font-bold transition active:scale-98 shadow-xs cursor-pointer touch-manipulation"
-        >
-          <div class="flex items-center gap-2">
-            <lucide-icon name="receipt" class="w-4 h-4 text-orange-600"></lucide-icon>
-            <span>Mis Pedidos Enviados</span>
-            <span class="px-1.5 py-0.5 bg-orange-100 text-orange-700 rounded-full text-[10px] font-black">
-              {{ displayedOrdersCount() }}
-            </span>
-          </div>
-          <span class="text-[11px] text-orange-600 font-semibold flex items-center gap-0.5">
-            Ver detalle <lucide-icon name="chevron-right" class="w-3.5 h-3.5"></lucide-icon>
-          </span>
-        </button>
-      </div>
-    }
-
-    <!-- Lista de Items -->
-    <div class="grow overflow-y-auto p-4 sm:p-5 space-y-3.5 custom-scrollbar">
-      @if (items().length === 0) {
-        <div class="h-full min-h-[300px] flex flex-col items-center justify-center text-center p-6">
-          <div class="w-16 h-16 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-300 mb-3">
-            <lucide-icon name="shopping-bag" class="h-8 w-8"></lucide-icon>
-          </div>
-          <h3 class="text-sm font-bold text-gray-700 mb-1">Tu carrito está vacío</h3>
-          <p class="text-xs text-gray-400 max-w-xs mb-5 leading-relaxed">
-            Agregá tus platillos favoritos del menú para comenzar tu orden.
-          </p>
-          <button 
-            (click)="close.emit()"
-            class="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer touch-manipulation"
-          >
-            Explorar el Menú
-          </button>
+  <!-- Lista de productos -->
+  <div class="grow overflow-y-auto p-4 space-y-3 menu-scrollbar min-h-0">
+    @if (items().length === 0) {
+      <div class="py-10 flex flex-col items-center justify-center text-center px-3">
+        <div class="w-16 h-16 rounded-2xl bg-[#241c16] border border-[#ffe8cc]/18 flex items-center justify-center text-[#d1c4b4] mb-4">
+          <lucide-icon name="shopping-bag" class="h-8 w-8" [strokeWidth]="1.75"></lucide-icon>
         </div>
-      } @else {
-        @for (item of items(); track item.id) {
-          <div class="flex gap-3.5 bg-[#F8F5EE]/60 p-3 sm:p-3.5 rounded-2xl border border-[#E2D7B7]/50 shadow-xs hover:border-orange-500/30 transition-colors">
-            <!-- Thumbnail -->
-            <div class="h-20 w-20 rounded-xl overflow-hidden bg-white shrink-0 border border-black/5 relative">
+        <h3 class="font-serif text-lg font-bold text-[#f7f0e6] mb-1">Tu carrito está vacío</h3>
+        <p class="text-xs sm:text-sm text-[#d1c4b4] max-w-xs mb-5 leading-relaxed">
+          Agrega tus hamburguesas, baguettes o bebidas favoritas para armar tu pedido.
+        </p>
+        @if (mode() === 'drawer') {
+          <button
+            type="button"
+            (click)="close.emit()"
+            class="menu-btn-primary px-6 text-sm"
+          >
+            Ver menú
+          </button>
+        }
+      </div>
+    } @else {
+      @for (item of items(); track item.id) {
+        <div class="bg-[#1c1612] p-3 rounded-2xl border border-[#ffe8cc]/16 space-y-2.5">
+          <div class="flex gap-3">
+            <!-- Miniatura real del producto -->
+            <div class="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-xl overflow-hidden bg-[#241c16] shrink-0 border border-[#ffe8cc]/16">
               @if (item.imagen_url) {
-                <img [src]="item.imagen_url" [alt]="item.nombre" class="w-full h-full object-cover">
+                <img [src]="item.imagen_url" [alt]="item.nombre" class="w-full h-full object-cover" loading="lazy" />
               } @else {
-                <div class="w-full h-full flex items-center justify-center text-gray-300">
-                  <lucide-icon name="image" class="h-6 w-6"></lucide-icon>
+                <div class="w-full h-full flex items-center justify-center text-[#a99b8b]">
+                  <lucide-icon name="utensils" class="h-5 w-5" [strokeWidth]="1.75"></lucide-icon>
                 </div>
               }
             </div>
-            
-            <!-- Item Details & Controls -->
-            <div class="grow flex flex-col justify-between min-w-0">
-              <div>
-                <div class="flex items-start justify-between gap-1">
-                  <h4 class="text-xs sm:text-sm font-bold text-gray-900 truncate leading-snug">{{ item.nombre }}</h4>
-                  <button 
-                    (click)="remove.emit(item.id)"
-                    class="w-7 h-7 -mr-1 -mt-1 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 active:scale-90 transition shrink-0 cursor-pointer"
-                    title="Eliminar producto"
-                  >
-                    <lucide-icon name="trash-2" class="h-3.5 w-3.5"></lucide-icon>
-                  </button>
-                </div>
 
-                @if (item.variante) {
-                  <span class="inline-block text-[10px] text-orange-700 bg-orange-100/70 px-2 py-0.5 rounded-md font-bold uppercase tracking-wide mt-0.5 mb-1">
-                    {{ item.variante.nombre }}
-                  </span>
-                }
+            <!-- Nombre, variante, extras y subtotal (la papelera vive solo dentro del stepper cuando qty === 1) -->
+            <div class="grow min-w-0">
+              <h4 class="text-sm font-bold text-[#f7f0e6] leading-snug line-clamp-2">
+                {{ item.nombre }}
+              </h4>
 
-                <!-- Extras / Modificadores Seleccionados -->
-                @if (item.modificadores && item.modificadores.length > 0) {
-                  <div class="flex flex-wrap gap-1 mt-1 mb-1.5">
-                    @for (m of item.modificadores; track m.nombre_modificador) {
-                      <span class="inline-flex items-center text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded-md">
-                        + {{ m.nombre_modificador }}@if (m.cantidad > 1) { x{{ m.cantidad }} }
-                        @if (m.precio_unitario && m.precio_unitario > 0) {
-                          <span class="ml-1 text-emerald-600 font-semibold">({{ (m.precio_unitario * m.cantidad) | currencyMxn }})</span>
-                        }
-                      </span>
-                    }
-                  </div>
-                }
+              @if (item.variante) {
+                <span class="inline-block text-[11px] text-[#ffb300] bg-amber-500/14 border border-[#ffb300]/30 px-2 py-0.5 rounded-lg font-semibold mt-1">
+                  {{ item.variante.nombre }}
+                </span>
+              }
 
-                <!-- Price -->
-                <div class="flex items-baseline gap-1.5 mt-0.5">
-                  @if (item.descuento && item.descuento > 0 && item.precio_original) {
-                    <span class="text-xs font-black text-orange-600 tabular-nums">{{ item.precio_total_unitario | currencyMxn }}</span>
-                    <del class="text-[10px] text-gray-400 font-medium tabular-nums">{{ item.precio_original | currencyMxn }}</del>
-                  } @else {
-                    <span class="text-xs font-black text-gray-900 tabular-nums">{{ item.precio_total_unitario | currencyMxn }}</span>
-                  }
-                  @if (item.precio_modificadores && item.precio_modificadores > 0) {
-                    <span class="text-[10px] text-gray-500 font-medium">
-                      (Base: {{ item.precio_base | currencyMxn }})
+              @if (item.modificadores && item.modificadores.length > 0) {
+                <div class="flex flex-wrap gap-1 mt-1.5">
+                  @for (m of item.modificadores; track (m.modificador_id ?? '') + '-' + m.nombre_modificador + '-' + $index) {
+                    <span class="inline-flex items-center text-[11px] font-semibold text-emerald-200 bg-emerald-500/14 border border-emerald-400/28 px-1.5 py-0.5 rounded-lg">
+                      + {{ m.nombre_modificador }}@if (m.cantidad > 1) { x{{ m.cantidad }} }
+                      @if (m.precio_unitario && m.precio_unitario > 0) {
+                        <span class="ml-1 tabular-nums opacity-90">({{ (m.precio_unitario * m.cantidad) | currencyMxn }})</span>
+                      }
                     </span>
                   }
                 </div>
+              }
 
-                <!-- Note Input (Compacto y elegante) -->
-                <div class="relative mt-2">
-                  <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-gray-400">
-                    <lucide-icon name="message-square" class="h-3 w-3"></lucide-icon>
-                  </div>
-                  <input
-                    type="text"
-                    [ngModel]="item.nota"
-                    (ngModelChange)="notaChange.emit({ id: item.id, nota: $event })"
-                    placeholder="Instrucción (ej: sin cebolla)..."
-                    class="w-full text-xs pl-7 pr-2.5 h-8 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 text-gray-800 placeholder-gray-400 transition"
-                  />
-                </div>
+              <!-- Precio unitario (solo si cantidad > 1) + subtotal por línea -->
+              <div class="flex items-baseline justify-between gap-2 mt-1.5 tabular-nums flex-wrap">
+                @if (item.cantidad > 1) {
+                  <span class="text-xs text-[#d1c4b4]">
+                    {{ getUnitPrice(item) | currencyMxn }} c/u
+                  </span>
+                } @else {
+                  <span></span>
+                }
+                <span class="text-sm font-extrabold text-[#ffb300]">
+                  {{ getLineSubtotal(item) | currencyMxn }}
+                </span>
               </div>
-              
-              <!-- Cantidad Stepper -->
-              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-black/5">
-                <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Cantidad</span>
-
-                <div class="flex items-center bg-white rounded-lg border border-gray-200 shadow-inner overflow-hidden">
-                  <button 
-                    (click)="quantityChange.emit({ id: item.id, delta: -1 })"
-                    class="w-7 h-7 flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 active:scale-90 transition cursor-pointer touch-manipulation"
-                    title="Disminuir"
-                  >
-                    <lucide-icon name="minus" class="h-3 w-3"></lucide-icon>
-                  </button>
-                  <span class="w-8 text-center text-xs font-black text-gray-900 tabular-nums select-none">{{ item.cantidad }}</span>
-                  <button 
-                    (click)="quantityChange.emit({ id: item.id, delta: 1 })"
-                    class="w-7 h-7 flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 active:scale-90 transition cursor-pointer touch-manipulation"
-                    title="Aumentar"
-                  >
-                    <lucide-icon name="plus" class="h-3 w-3"></lucide-icon>
-                  </button>
-                </div>
-              </div>
-
             </div>
           </div>
-        }
-      }
-    </div>
 
-    <!-- Footer con Safe Area para Android -->
-    @if (items().length > 0) {
-      <div class="p-5 sm:p-6 border-t border-gray-100 bg-white space-y-3.5 shrink-0 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
-        <div class="flex items-center justify-between text-xs text-gray-500 font-medium">
-          <span>Subtotal estimado</span>
-          <span class="tabular-nums font-semibold">{{ total() | currencyMxn }}</span>
-        </div>
-        
-        <div class="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
-          <div>
-            <span class="text-xs font-black text-gray-900 uppercase tracking-wider block">Total</span>
-            <span class="text-[10px] text-gray-400 font-medium">Impuestos incluidos</span>
+          <!-- Nota para cocina colapsable -->
+          @if (isNoteExpanded(item.id)) {
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label [attr.for]="'cart-note-' + item.id" class="text-xs font-medium text-[#d1c4b4]">
+                  Nota para cocina <span class="text-[#a99b8b]">(opcional)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-[#a99b8b] tabular-nums">
+                    {{ (item.nota || '').length }}/{{ maxNoteLen }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="toggleNote(item.id)"
+                    class="text-xs font-bold text-[#ffb300] hover:underline cursor-pointer"
+                  >
+                    Listo
+                  </button>
+                </div>
+              </div>
+              <textarea
+                [id]="'cart-note-' + item.id"
+                rows="2"
+                [attr.maxlength]="maxNoteLen"
+                [ngModel]="item.nota || ''"
+                (ngModelChange)="onNoteInput(item.id, $event)"
+                (input)="autoResize($event)"
+                placeholder="Ej. sin picante, poca sal"
+                class="menu-input text-base sm:text-xs px-3 py-2 resize-none leading-snug"
+              ></textarea>
+            </div>
+          } @else if (item.nota?.trim()) {
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-[#14100c] border border-[#ffe8cc]/12 px-3 py-2 text-xs">
+              <span class="text-[#d1c4b4] truncate">
+                <strong class="text-[#f7f0e6]">Nota:</strong> {{ item.nota }}
+              </span>
+              <button
+                type="button"
+                (click)="toggleNote(item.id)"
+                class="text-xs font-bold text-[#ffb300] hover:underline shrink-0 cursor-pointer"
+              >
+                Editar
+              </button>
+            </div>
+          } @else {
+            <button
+              type="button"
+              (click)="toggleNote(item.id)"
+              class="text-xs font-semibold text-[#ffb300] hover:underline py-1 cursor-pointer inline-flex items-center gap-1"
+            >
+              <span>+ Agregar nota para cocina</span>
+            </button>
+          }
+
+          <!-- Stepper simétrico (44px táctil / 40px desktop) -->
+          <div class="flex items-center justify-between pt-2 border-t border-[#ffe8cc]/12">
+            <span class="text-xs font-semibold text-[#d1c4b4]">Cantidad</span>
+
+            <div class="flex items-center gap-1 bg-[#120e0b] rounded-xl border border-[#ffe8cc]/22 p-1">
+              <button
+                type="button"
+                (click)="quantityChange.emit({ id: item.id, delta: -1 })"
+                class="w-11 h-11 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg bg-[#241c16] hover:bg-[#2e241c] text-[#f7f0e6] active:scale-[0.94] transition-[background-color,transform] duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffb300]"
+                [title]="item.cantidad === 1 ? 'Eliminar producto' : 'Disminuir cantidad'"
+                [attr.aria-label]="item.cantidad === 1 ? 'Eliminar ' + item.nombre : 'Disminuir cantidad de ' + item.nombre"
+              >
+                <lucide-icon [name]="item.cantidad === 1 ? 'trash-2' : 'minus'" class="h-4 w-4" [strokeWidth]="2"></lucide-icon>
+              </button>
+              <span class="w-8 text-center text-sm font-extrabold text-[#f7f0e6] tabular-nums select-none">
+                {{ item.cantidad }}
+              </span>
+              <button
+                type="button"
+                [disabled]="item.cantidad >= maxQty"
+                (click)="quantityChange.emit({ id: item.id, delta: 1 })"
+                class="w-11 h-11 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg bg-[#241c16] hover:bg-[#ffb300]/20 text-[#ffb300] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.94] transition-[background-color,transform] duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffb300]"
+                [title]="item.cantidad >= maxQty ? 'Máximo 25 unidades por producto' : 'Aumentar cantidad'"
+                [attr.aria-label]="'Aumentar cantidad de ' + item.nombre"
+              >
+                <lucide-icon name="plus" class="h-4 w-4" [strokeWidth]="2"></lucide-icon>
+              </button>
+            </div>
           </div>
-          <span class="text-lg sm:text-xl font-black text-orange-600 tabular-nums tracking-tight">{{ total() | currencyMxn }}</span>
+          @if (item.cantidad >= maxQty) {
+            <p class="text-[11px] text-amber-300 font-medium">Máximo {{ maxQty }} unidades por producto.</p>
+          }
         </div>
-
-        <!-- Botón Principal -->
-        <button 
-          (click)="checkout.emit()"
-          class="w-full h-12 sm:h-13 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-orange-500/20 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
-        >
-          <lucide-icon name="send" class="h-4 w-4"></lucide-icon>
-          <span>Confirmar y Enviar al Mesero</span>
-        </button>
-        
-        <!-- Botón Vaciar -->
-        <button 
-          (click)="clear.emit()"
-          class="w-full py-1 text-gray-400 text-[11px] font-semibold hover:text-red-500 transition cursor-pointer touch-manipulation text-center"
-        >
-          Vaciar carrito
-        </button>
-      </div>
+      }
     }
 
+    <!-- Sugeridos (¿Algo para tomar?) -->
+    @if (suggestions().length > 0) {
+      <div class="pt-3 border-t border-[#ffe8cc]/12 space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[#d1c4b4]">
+          ¿Algo para acompañar?
+        </h3>
+        <div class="space-y-2">
+          @for (sug of suggestions(); track sug.id) {
+            <div class="flex items-center gap-2.5 p-2 rounded-xl bg-[#1c1612] border border-[#ffe8cc]/14">
+              <div class="w-11 h-11 rounded-lg overflow-hidden bg-[#241c16] shrink-0">
+                @if (getSuggestionImage(sug); as sugImg) {
+                  <img [src]="sugImg" [alt]="sug.nombre" class="w-full h-full object-cover" loading="lazy" />
+                } @else {
+                  <div class="w-full h-full flex items-center justify-center text-[#a99b8b]">
+                    <lucide-icon name="cup-soda" class="w-4 h-4" [strokeWidth]="1.75"></lucide-icon>
+                  </div>
+                }
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-[#f7f0e6] truncate">{{ sug.nombre }}</p>
+                <p class="text-xs font-semibold text-[#ffb300] tabular-nums">{{ getSuggestionPrice(sug) | currencyMxn }}</p>
+              </div>
+              <button
+                type="button"
+                (click)="addSuggestion.emit(sug)"
+                class="menu-btn-secondary px-3 text-xs shrink-0"
+                [attr.aria-label]="'Agregar ' + sug.nombre"
+              >
+                Agregar
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    }
   </div>
-</div>
+
+  <!-- Footer con Safe Area para móvil -->
+  @if (items().length > 0) {
+    <div
+      class="p-4 border-t border-[#ffe8cc]/16 bg-[#1c1612] space-y-3 shrink-0"
+      [class.pb-[calc(1rem+env(safe-area-inset-bottom,0px))]]="mode() === 'drawer'"
+      [class.rounded-b-2xl]="mode() === 'sidebar'"
+    >
+      <div class="flex items-baseline justify-between gap-2">
+        <div class="min-w-0">
+          <span class="text-sm font-bold text-[#f7f0e6] block">Subtotal de productos</span>
+          <span class="text-xs text-[#d1c4b4] leading-snug block">{{ deliveryNotice() }}</span>
+        </div>
+        <span class="text-xl font-extrabold text-[#ffb300] tabular-nums tracking-tight shrink-0">
+          {{ total() | currencyMxn }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        (click)="checkout.emit()"
+        [disabled]="checkoutDisabled()"
+        [attr.aria-describedby]="checkoutDisabled() && checkoutDisabledReason() ? 'cart-checkout-reason' : null"
+        class="w-full menu-btn-primary menu-cta-main text-sm"
+      >
+        <span>Continuar con mi pedido</span>
+        <lucide-icon name="arrow-right" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+      </button>
+
+      @if (checkoutDisabled() && checkoutDisabledReason()) {
+        <p id="cart-checkout-reason" class="text-xs text-amber-300 font-medium text-center">
+          {{ checkoutDisabledReason() }}
+        </p>
+      }
+
+      <div class="pt-1 border-t border-[#ffe8cc]/10 flex justify-center">
+        <button
+          type="button"
+          (click)="requestClear()"
+          class="menu-btn-tertiary px-4 text-xs text-red-300 hover:text-red-200 hover:bg-red-500/12"
+        >
+          <lucide-icon name="trash-2" class="w-4 h-4" [strokeWidth]="1.9"></lucide-icon>
+          <span>Vaciar carrito</span>
+        </button>
+      </div>
+    </div>
+  }
+</ng-template>
+
+@if (mode() === 'sidebar') {
+  <aside
+    aria-label="Tu carrito de pedido"
+    class="bg-[#16110e]/95 text-[#f7f0e6] rounded-2xl border border-[#ffe8cc]/18 shadow-[0_14px_36px_rgba(0,0,0,0.45)] flex flex-col max-h-[calc(100dvh-7rem)] overflow-hidden"
+  >
+    <ng-container *ngTemplateOutlet="cartContent"></ng-container>
+  </aside>
+} @else {
+  <div class="fixed inset-0 z-50 flex justify-end overscroll-contain">
+    <div
+      class="absolute inset-0 cart-backdrop menu-backdrop-enter touch-none"
+      (click)="close.emit()"
+    ></div>
+
+    <div
+      #drawerPanel
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tu carrito de pedido"
+      tabindex="-1"
+      (keydown)="onKeydown($event)"
+      class="relative w-full sm:max-w-md bg-[#16110e] text-[#f7f0e6] border-l border-[#ffe8cc]/20 h-full shadow-[-16px_0_48px_rgba(0,0,0,0.65)] flex flex-col menu-drawer-enter outline-none"
+    >
+      <ng-container *ngTemplateOutlet="cartContent"></ng-container>
+    </div>
+  </div>
+}

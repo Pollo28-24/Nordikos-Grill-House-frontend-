@@ -18,7 +18,7 @@
       @if (isNative) {
         <button (click)="printRawBt()" 
                 type="button"
-                class="flex items-center justify-center gap-2.5 w-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition shadow-lg shadow-emerald-950/40 cursor-pointer">
+                class="flex items-center justify-center gap-2.5 w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold px-4 rounded-xl text-sm transition shadow-lg shadow-emerald-950/40 cursor-pointer">
           <lucide-icon name="printer" class="w-4 h-4"></lucide-icon>
           <span>Imprimir con RawBT (Recomendado)</span>
         </button>
@@ -26,9 +26,9 @@
 
       <!-- Panel de Impresora Bluetooth (Opcional en móvil nativo) -->
       @if (isNative) {
-        <details class="w-full text-xs text-zinc-400 bg-zinc-900/90 border border-white/10 rounded-2xl overflow-hidden group transition-all"
+        <details class="w-full text-xs text-zinc-400 bg-[#131316] border border-white/14 rounded-2xl overflow-hidden group transition-all"
                  [attr.open]="isBluetoothConnected() ? '' : null">
-          <summary class="px-4 py-3 cursor-pointer font-bold select-none flex items-center justify-between hover:bg-white/5 transition list-none">
+          <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer font-bold select-none flex items-center justify-between hover:bg-white/5 transition list-none">
             <div class="flex items-center gap-2">
               <lucide-icon name="printer" class="w-4 h-4 text-zinc-400"></lucide-icon>
               <span class="text-xs text-zinc-300">Bluetooth Directo (Opcional)</span>
@@ -54,7 +54,7 @@
                       <p class="text-xs text-zinc-400 font-mono truncate">{{ selectedDeviceAddress() }}</p>
                     </div>
                   </div>
-                  <button (click)="disconnectPrinter()" class="text-xs bg-red-950 text-red-400 px-3 py-1.5 rounded hover:bg-red-900 border border-red-900/50 transition shrink-0">
+                  <button type="button" (click)="disconnectPrinter()" class="min-h-[44px] text-xs font-semibold bg-red-500/15 text-red-300 px-3 rounded-xl hover:bg-red-500/25 border border-red-500/30 transition shrink-0 cursor-pointer">
                     Desconectar
                   </button>
                 </div>
@@ -71,8 +71,8 @@
                     <div class="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1">
                       <p class="text-[11px] text-zinc-400 text-left font-semibold">Vinculadas en el celular:</p>
                       @for (dev of bluetoothDevices(); track dev.address) {
-                        <button (click)="connectPrinter(dev)" 
-                                class="flex items-center justify-between text-left p-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-850 transition">
+                        <button type="button" (click)="connectPrinter(dev)" 
+                                class="min-h-[44px] flex items-center justify-between text-left px-3 py-2 rounded-xl bg-[#0B0B0D] hover:bg-[#1B1B20] border border-white/10 transition cursor-pointer">
                           <div class="overflow-hidden pr-2">
                             <p class="text-xs font-bold text-white truncate">{{ dev.name || 'Dispositivo sin nombre' }}</p>
                             <p class="text-[10px] text-zinc-400 font-mono truncate">{{ dev.address }}</p>
@@ -85,9 +85,9 @@
                     <p class="text-xs text-zinc-500 my-1 italic text-center">No hay impresoras en la lista.</p>
                   }
 
-                  <button (click)="scanBluetooth()" 
+                  <button type="button" (click)="scanBluetooth()" 
                           [disabled]="connectionState() === 'scanning' || connectionState() === 'connecting'"
-                          class="flex items-center justify-center gap-2 w-full mt-1 bg-amber-500 hover:bg-amber-600 disabled:bg-zinc-700 text-black font-bold py-2 px-4 rounded text-sm transition">
+                          class="ops-btn-primary w-full mt-1 text-xs uppercase tracking-wider">
                     @if (connectionState() === 'scanning') {
                       <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
                       Buscando vinculadas...
@@ -252,7 +252,7 @@
     <div class="loading-state no-print flex flex-col items-center justify-center p-6 text-center text-red-400">
       <lucide-icon name="alert-circle" class="w-8 h-8 mb-2"></lucide-icon>
       <p class="text-sm font-medium">{{ loadErrorMessage() }}</p>
-      <button (click)="retry()" class="mt-4 px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer">
+      <button type="button" (click)="retry()" class="ops-btn-secondary mt-4 px-5 text-xs">
         Reintentar
       </button>
     </div>

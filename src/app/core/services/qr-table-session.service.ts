@@ -11,6 +11,9 @@ export interface QrTableSessionContext {
   numero: string;
   nombre: string;
   zona_nombre: string | null;
+  unida_a_mesa_id?: number | null;
+  mesa_principal_id?: number | null;
+  mesa_principal_numero?: string | null;
   resolvedAt: number;
 }
 
@@ -86,6 +89,9 @@ export class QrTableSessionService {
           numero: string;
           nombre?: string | null;
           zona_nombre?: string | null;
+          unida_a_mesa_id?: number | null;
+          mesa_principal_id?: number | null;
+          mesa_principal_numero?: string | null;
         };
       } | null;
 
@@ -106,6 +112,17 @@ export class QrTableSessionService {
         numero: String(res.mesa.numero),
         nombre: String(res.mesa.nombre || `Mesa ${res.mesa.numero}`),
         zona_nombre: res.mesa.zona_nombre ? String(res.mesa.zona_nombre) : null,
+        unida_a_mesa_id:
+          res.mesa.unida_a_mesa_id !== undefined && res.mesa.unida_a_mesa_id !== null
+            ? Number(res.mesa.unida_a_mesa_id)
+            : null,
+        mesa_principal_id:
+          res.mesa.mesa_principal_id !== undefined && res.mesa.mesa_principal_id !== null
+            ? Number(res.mesa.mesa_principal_id)
+            : null,
+        mesa_principal_numero: res.mesa.mesa_principal_numero
+          ? String(res.mesa.mesa_principal_numero)
+          : null,
         resolvedAt: Date.now(),
       };
 

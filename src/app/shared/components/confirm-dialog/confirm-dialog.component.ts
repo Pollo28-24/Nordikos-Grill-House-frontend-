@@ -4,9 +4,12 @@ import {
   ChangeDetectionStrategy,
   HostListener,
   ViewChild,
-  ElementRef
+  ElementRef,
+  effect,
+  PLATFORM_ID,
+  OnDestroy
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { ConfirmService } from '@core/services/confirm.service';
@@ -19,87 +22,72 @@ import { ConfirmService } from '@core/services/confirm.service';
   template: `
     @if (confirmService.state(); as confirm) {
       <div
-        class="fixed inset-0 z-50
-               bg-black/70 backdrop-blur-md
-               flex items-center justify-center
-               animate-overlay no-print"
+        class="fixed inset-0 z-[110] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4 animate-overlay no-print"
         (click)="confirmService.close()"
       >
         <div
+          #dialogPanel
+          [attr.role]="confirm.isDanger ? 'alertdialog' : 'dialog'"
+          aria-modal="true"
+          aria-labelledby="confirm-dialog-title"
+          aria-describedby="confirm-dialog-desc"
+          tabindex="-1"
           (click)="$event.stopPropagation()"
-          class="w-full max-w-sm mx-4
-                 rounded-3xl
-                 bg-[#1A1A1A]
-                 border border-white/5
-                 shadow-[0_30px_80px_rgba(0,0,0,0.7)]
-                 p-8 text-center
-                 animate-modal"
+          (keydown)="onKeydown($event)"
+          class="w-full max-w-sm rounded-3xl bg-[#1c1612] border border-[#ffe8cc]/22 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-5 sm:p-6 text-center animate-modal outline-none"
         >
-
-          <!-- Icon -->
-          <div class="flex justify-center mb-5">
+          <div class="flex justify-center mb-4">
             <div
-              class="w-14 h-14 flex items-center justify-center
-                     rounded-2xl"
-              [ngClass]="confirm.isDanger ? 'bg-red-500/10 border border-red-500/20' : 'bg-amber-500/10 border border-amber-500/20'"
+              class="w-12 h-12 flex items-center justify-center rounded-xl border"
+              [ngClass]="confirm.isDanger ? 'bg-red-500/12 border-red-500/30' : 'bg-amber-500/12 border-amber-500/30'"
             >
               <i-lucide
                 [name]="confirm.isDanger ? 'alert-triangle' : 'info'"
                 class="w-6 h-6"
-                [ngClass]="confirm.isDanger ? 'text-red-500' : 'text-amber-500'"
+                [ngClass]="confirm.isDanger ? 'text-red-400' : 'text-[#FFB300]'"
               />
             </div>
           </div>
 
-          <!-- Title -->
-          <h3 class="text-lg font-semibold text-white tracking-tight">
+          <h3 id="confirm-dialog-title" class="text-lg font-bold text-[#f7f0e6] tracking-tight">
             {{ confirm.title || 'Confirmar acción' }}
           </h3>
 
-          <!-- Message -->
-          <p class="text-sm text-zinc-400 mt-3 leading-relaxed">
+          <p id="confirm-dialog-desc" class="text-sm text-[#d1c4b4] mt-2 leading-relaxed">
             {{ confirm.message }}
           </p>
 
-          <!-- Input Field -->
           @if (confirm.showInput) {
-            <div class="mt-6">
+            <div class="mt-5">
               <textarea
                 #confirmInput
                 [placeholder]="confirm.inputPlaceholder || 'Escribe aquí...'"
-                class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/50 transition-colors resize-none h-24"
+                class="w-full bg-[#120e0b] border border-[#ffe8cc]/22 rounded-xl px-3.5 py-3 text-base sm:text-sm text-[#f7f0e6] placeholder:text-[#a99b8b] focus:outline-none focus:border-[#FFB300] transition-colors resize-none h-24"
                 [ngModel]="confirmService.inputValue()"
                 (ngModelChange)="confirmService.setInputValue($event)"
               ></textarea>
             </div>
           }
 
-          <!-- Buttons -->
-          <div class="flex gap-4 mt-8">
+          <div class="grid grid-cols-2 gap-3 mt-6">
             <button
+              #cancelBtn
+              type="button"
               (click)="confirmService.close()"
-              class="flex-1 px-4 py-2.5
-                     rounded-xl
-                     border border-white/10
-                     text-zinc-300
-                     hover:bg-white/5
-                     transition"
+              class="ops-btn-secondary px-4 text-sm min-h-[44px]"
             >
               {{ confirm.cancelText }}
             </button>
 
             <button
+              type="button"
               (click)="confirmService.confirm()"
-              class="flex-1 px-4 py-2.5
-                     rounded-xl
-                     transition
-                     font-medium"
-              [ngClass]="confirm.isDanger ? 'bg-red-600 text-white hover:bg-red-500' : 'bg-amber-500 text-black hover:bg-amber-400'"
+              class="px-4 text-sm min-h-[44px]"
+              [ngClass]="confirm.isDanger ? 'ops-btn-danger' : 'ops-btn-primary'"
             >
               {{ confirm.confirmText }}
             </button>
           </div>
-
         </div>
       </div>
     }
@@ -111,28 +99,105 @@ import { ConfirmService } from '@core/services/confirm.service';
     }
 
     @keyframes modalScale {
-      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
       to { opacity: 1; transform: scale(1) translateY(0); }
     }
 
     .animate-overlay {
-      animation: overlayFade 0.18s ease-out forwards;
+      animation: overlayFade 160ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
     }
 
     .animate-modal {
-      animation: modalScale 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: modalScale 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-overlay,
+      .animate-modal {
+        animation: none;
+      }
     }
   `]
 })
-export class ConfirmDialogComponent {
-
+export class ConfirmDialogComponent implements OnDestroy {
+  private readonly platformId = inject(PLATFORM_ID);
   confirmService = inject(ConfirmService);
 
-  @ViewChild('confirmInput') set confirmInput(element: ElementRef<HTMLTextAreaElement>) {
-    if (element) {
-      setTimeout(() => {
-        element.nativeElement.focus();
-      }, 60);
+  private previousActiveElement: HTMLElement | null = null;
+  private focusTimer: ReturnType<typeof setTimeout> | null = null;
+
+  @ViewChild('dialogPanel') dialogPanel?: ElementRef<HTMLElement>;
+  @ViewChild('cancelBtn') cancelBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('confirmInput') confirmInput?: ElementRef<HTMLTextAreaElement>;
+
+  constructor() {
+    effect(() => {
+      const state = this.confirmService.state();
+      if (!isPlatformBrowser(this.platformId)) return;
+
+      if (state) {
+        if (!this.previousActiveElement) {
+          this.previousActiveElement = document.activeElement as HTMLElement | null;
+        }
+        if (this.focusTimer) clearTimeout(this.focusTimer);
+        this.focusTimer = setTimeout(() => {
+          if (state.showInput && this.confirmInput?.nativeElement) {
+            this.confirmInput.nativeElement.focus();
+          } else if (this.cancelBtn?.nativeElement) {
+            this.cancelBtn.nativeElement.focus();
+          } else {
+            this.dialogPanel?.nativeElement?.focus();
+          }
+        }, 30);
+      } else {
+        if (this.focusTimer) {
+          clearTimeout(this.focusTimer);
+          this.focusTimer = null;
+        }
+        const prev = this.previousActiveElement;
+        this.previousActiveElement = null;
+        if (prev && typeof prev.focus === 'function') {
+          setTimeout(() => prev.focus(), 0);
+        }
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.focusTimer) {
+      clearTimeout(this.focusTimer);
+    }
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+    const panel = this.dialogPanel?.nativeElement;
+    if (!panel) return;
+
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+
+    if (event.shiftKey) {
+      if (active === first || active === panel) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   }
 

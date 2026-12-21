@@ -1,55 +1,62 @@
-<div 
-  class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+<div
+  class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75"
   (click)="close.emit()"
 >
-  <div 
-    class="bg-[#1A1A1A] w-full max-w-xl rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-t sm:border border-white/10 animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 h-[85vh] sm:h-[75vh] max-h-[640px] flex flex-col"
+  <div
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Personalizar ' + (product()?.nombre || 'producto')"
+    class="bg-[#131316] w-full max-w-xl rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.7)] border-t sm:border border-white/14 h-[88dvh] sm:h-[78dvh] max-h-[660px] flex flex-col"
     (click)="$event.stopPropagation()"
   >
-    
+
     <!-- Header Modal Fijo -->
-    <div class="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-[#161618] flex items-center justify-between shrink-0">
-      <div class="flex flex-col min-w-0 pr-3">
-        <span class="text-[10px] font-black uppercase tracking-widest text-[#FFB300]">Personalizar Producto</span>
-        <h3 class="text-sm sm:text-base font-black text-white truncate">{{ product()?.nombre }}</h3>
+    <div class="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/8 bg-[#131316] flex items-center justify-between shrink-0">
+      <div class="min-w-0 pr-3">
+        <h3 class="text-sm sm:text-base font-bold text-zinc-100 truncate">{{ product()?.nombre }}</h3>
+        <p class="text-xs text-zinc-400">Personaliza variantes, extras e instrucciones</p>
       </div>
-      <button 
-        (click)="close.emit()" 
-        class="w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0 select-none"
+      <button
+        type="button"
+        (click)="close.emit()"
+        class="ops-btn-secondary w-11 px-0 shrink-0"
         title="Cerrar modal"
+        aria-label="Cerrar modal"
       >
-        <lucide-icon name="x" class="w-4.5 h-4.5"></lucide-icon>
+        <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
       </button>
     </div>
 
     <!-- Barra de Navegación de Secciones / Pestañas (Section Nav) -->
     @if (sections().length > 1) {
-      <div class="px-3 sm:px-4 py-2 bg-[#141416] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+      <div class="px-3 sm:px-4 py-2 bg-[#0B0B0D] border-b border-white/8 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
         @for (sec of sections(); track sec.id; let idx = $index) {
           <button
             type="button"
             (click)="scrollToSection(idx)"
-            class="h-8 sm:h-8.5 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer select-none"
+            class="min-h-[40px] px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors border flex items-center gap-1.5 cursor-pointer select-none"
             [class.bg-[#FFB300]]="activeSectionIndex() === idx"
-            [class.text-[#121212]]="activeSectionIndex() === idx"
-            [class.font-black]="activeSectionIndex() === idx"
-            [class.shadow-sm]="activeSectionIndex() === idx"
-            [class.bg-white/[0.04]]="activeSectionIndex() !== idx"
-            [class.text-zinc-400]="activeSectionIndex() !== idx"
+            [class.border-[#FFB300]]="activeSectionIndex() === idx"
+            [class.text-[#09090B]]="activeSectionIndex() === idx"
+            [class.bg-[#1B1B20]]="activeSectionIndex() !== idx"
+            [class.border-white/8]="activeSectionIndex() !== idx"
+            [class.text-zinc-300]="activeSectionIndex() !== idx"
             [class.hover:text-white]="activeSectionIndex() !== idx"
-            [class.hover:bg-white/[0.08]]="activeSectionIndex() !== idx"
           >
             @if (sec.isComplete) {
               <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px] font-black"
-                    [class]="activeSectionIndex() === idx ? 'bg-[#121212] text-[#FFB300]' : 'bg-emerald-500/20 text-emerald-400'">
+                    [class.bg-[#09090B]]="activeSectionIndex() === idx"
+                    [class.text-[#FFB300]]="activeSectionIndex() === idx"
+                    [class.bg-emerald-500/20]="activeSectionIndex() !== idx"
+                    [class.text-emerald-400]="activeSectionIndex() !== idx">
                 ✓
               </span>
             } @else if (sec.isRequired) {
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
             }
             <span>{{ sec.title }}</span>
             @if (sec.count > 0 && sec.type === 'modifier-group') {
-              <span class="text-[10px] opacity-80 tabular-nums">({{ sec.count }})</span>
+              <span class="text-[11px] opacity-85 ops-tabular">({{ sec.count }})</span>
             }
             @if (sec.isRequired && !sec.isComplete) {
               <span class="text-[11px] text-amber-400 font-bold leading-none">*</span>

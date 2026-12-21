@@ -97,6 +97,10 @@ export class Navbar {
     this.gestionMenuOpen.set(false);
   }
 
+  closeMenu() {
+    this.menuOpen.set(false);
+  }
+
   toggleGestionMenu() {
     this.gestionMenuOpen.update(v => !v);
   }

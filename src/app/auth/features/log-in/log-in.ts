@@ -27,48 +27,38 @@ interface LogInForm {
   imports: [ReactiveFormsModule, LucideAngularModule, RouterLink, TurnstileWidgetComponent],
   template: `
     <div
-      class="min-h-screen flex items-center justify-center
-             bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-3 sm:px-4 py-6"
+      class="min-h-[100dvh] flex items-center justify-center bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
     >
       <form
         [formGroup]="form"
         (ngSubmit)="submit()"
-        class="w-full max-w-md
-               bg-[#121212]/80 backdrop-blur-xl
-               border border-white/5
-               p-6 sm:p-8 rounded-3xl
-               shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+        class="w-full max-w-md bg-[var(--color-ops-surface)] border border-white/14 p-6 sm:p-8 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.6)]"
       >
         <!-- Header -->
-        <div class="text-center mb-8">
+        <div class="text-center mb-7">
           <img
             loading="lazy"
             src="assets/logo/logo 2 nordicos.jpg"
-            alt="logo"
-            class="w-20 h-20 mx-auto mb-3 rounded-full object-cover"
+            alt="Logo Nórdicos Grill House"
+            class="w-16 h-16 mx-auto mb-3 rounded-2xl object-cover border border-white/12"
           />
-          <h1 class="text-3xl font-bold tracking-wide">Iniciar Sesión</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-100">Iniciar sesión</h1>
           <p class="text-sm text-zinc-400 mt-1">Nórdicos Grill House</p>
         </div>
 
         <!-- Email -->
-        <div class="mb-5">
-          <label class="block text-sm mb-1 text-zinc-300"> Correo </label>
-
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="mail" class="w-5 h-5 text-zinc-400" />
+        <div class="mb-4">
+          <label for="login-email" class="block text-xs font-semibold text-zinc-300 mb-1.5">Correo</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="mail" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="login-email"
               type="email"
               formControlName="email"
               autocomplete="email"
-              class="w-full bg-transparent outline-none text-sm"
+              autocapitalize="none"
+              autocorrect="off"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="correo@nordikos.com"
             />
           </div>
@@ -82,53 +72,43 @@ interface LogInForm {
         </div>
 
         <!-- Password -->
-        <div class="mb-6">
-          <label class="block text-sm mb-1 text-zinc-300"> Contraseña </label>
-
-          <div
-            class="flex items-center gap-3
-                   bg-zinc-800/70
-                   border border-transparent
-                   focus-within:border-amber-500
-                   px-4 py-3 rounded-2xl transition"
-          >
-            <lucide-icon name="lock" class="w-5 h-5 text-zinc-400" />
-
+        <div class="mb-5">
+          <label for="login-password" class="block text-xs font-semibold text-zinc-300 mb-1.5">Contraseña</label>
+          <div class="ops-input-shell">
+            <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0" />
             <input
+              id="login-password"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
               autocomplete="current-password"
-              class="w-full bg-transparent outline-none text-sm"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               placeholder="••••••••"
             />
-
             <button
               type="button"
               (click)="togglePassword()"
-              class="text-zinc-400 hover:text-amber-400 transition"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
+              class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
             >
               <lucide-icon
                 [name]="showPassword() ? 'eye-off' : 'eye'"
-                class="w-5 h-5"
+                class="w-4 h-4"
               />
             </button>
           </div>
 
           @if (password?.touched && password?.errors?.['required']) {
-            <p class="text-xs text-red-400 mt-1">
-              La contraseña es obligatoria
-            </p>
+            <p class="text-xs text-red-400 mt-1">La contraseña es obligatoria</p>
           }
-
           @if (password?.touched && password?.errors?.['minlength']) {
             <p class="text-xs text-red-400 mt-1">Mínimo 6 caracteres</p>
           }
 
-          <div class="flex justify-end mt-2">
+          <div class="flex justify-end mt-1.5">
             <a
               routerLink="/auth/forgot-password"
               queryParamsHandling="preserve"
-              class="text-xs text-amber-400 hover:text-amber-300 font-medium transition py-1"
+              class="min-h-[36px] inline-flex items-center text-xs text-[#FFB300] hover:text-[#FFC233] font-medium transition-colors"
             >
               ¿Olvidaste tu contraseña?
             </a>
@@ -136,32 +116,24 @@ interface LogInForm {
         </div>
 
         @if (locked()) {
-          <div
-            class="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3"
-          >
-            <p class="text-sm text-red-400">
-              Demasiados intentos. Espera {{ remainingLockSeconds() }}s para
-              volver a intentar.
+          <div class="mb-4 rounded-xl border border-red-500/30 bg-red-500/12 px-4 py-3">
+            <p class="text-xs text-red-300 ops-tabular">
+              Demasiados intentos. Espera {{ remainingLockSeconds() }}s para volver a intentar.
             </p>
           </div>
         }
 
         @if (challenge()) {
           <div class="mb-5">
-            <label class="block text-sm mb-1 text-zinc-300">
-              Verificación
-            </label>
-            <div
-              class="flex items-center gap-3
-                     bg-zinc-800/70
-                     border border-transparent
-                     focus-within:border-amber-500
-                     px-4 py-3 rounded-2xl transition"
-            >
-              <lucide-icon name="check" class="w-5 h-5 text-zinc-400" />
+            <label for="login-challenge" class="block text-xs font-semibold text-zinc-300 mb-1.5">Verificación</label>
+            <div class="ops-input-shell">
+              <lucide-icon name="check" class="w-4 h-4 text-zinc-400 shrink-0" />
               <input
+                id="login-challenge"
+                type="text"
+                inputmode="numeric"
                 formControlName="challengeAnswer"
-                class="w-full bg-transparent outline-none text-sm"
+                class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 ops-tabular"
                 [placeholder]="
                   'Resuelve: ' + challenge()!.a + ' + ' + challenge()!.b
                 "
@@ -191,25 +163,20 @@ interface LogInForm {
             locked() ||
             (challenge() && !challengeSolved())
           "
-          class="w-full
-                 bg-amber-500 hover:bg-amber-400
-                 disabled:bg-zinc-700 disabled:text-zinc-400
-                 text-zinc-900 font-bold py-3
-                 rounded-2xl
-                 transition-all duration-200 cursor-pointer"
+          class="ops-btn-primary w-full text-sm"
         >
           {{ loading() ? 'Ingresando...' : 'Ingresar' }}
         </button>
 
         @if (needsEmailVerification()) {
-          <div class="mt-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-center space-y-2">
+          <div class="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/12 p-3 text-center space-y-2">
             <p class="text-xs text-amber-200">
               Tu correo aún no ha sido confirmado con el código de 6 dígitos.
             </p>
             <button
               type="button"
               (click)="goToVerifyOtp()"
-              class="text-xs font-bold text-amber-400 hover:text-amber-300 underline cursor-pointer"
+              class="min-h-[36px] text-xs font-bold text-[#FFB300] hover:text-[#FFC233] underline cursor-pointer"
             >
               Ingresar código de verificación ahora
             </button>
@@ -222,14 +189,14 @@ interface LogInForm {
           <a
             routerLink="/auth/sign-up"
             queryParamsHandling="preserve"
-            class="text-amber-400 hover:text-amber-300 font-semibold ml-1 inline-block py-1"
+            class="text-[#FFB300] hover:text-[#FFC233] font-semibold ml-1 inline-flex items-center min-h-[36px]"
           >
             Regístrate
           </a>
         </p>
 
-        <p class="text-xs text-center text-zinc-500 mt-3">
-          <a routerLink="/menu" class="hover:text-zinc-300 transition">
+        <p class="text-xs text-center text-zinc-500 mt-2">
+          <a routerLink="/menu" class="inline-flex items-center min-h-[36px] hover:text-zinc-300 transition-colors">
             ← Volver al menú público (pedir sin cuenta)
           </a>
         </p>

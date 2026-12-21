@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, input, output, effect, DestroyRef, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy, inject, input, output, effect, DestroyRef, computed, signal, HostListener, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
@@ -10,6 +10,8 @@ import { ToastService } from '@core/services/toast.service';
 import { ClientSubmittedOrder, OrderRequestLocation } from '@core/models/order.model';
 import { getGoogleMapsUrl } from '@core/utils/order-location.utils';
 import { OverlayLockService } from '@core/services/overlay-lock.service';
+import { StoreConfigService } from '@core/services/store-config.service';
+import { formatClabeBlocks, stripClabeSpaces } from '@core/utils/clabe.utils';
 
 @Component({
   selector: 'app-public-orders-modal',
@@ -20,15 +22,18 @@ import { OverlayLockService } from '@core/services/overlay-lock.service';
 })
 export class PublicOrdersModal {
   readonly clientOrdersService = inject(ClientOrdersService);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly authService = inject(AuthService);
   private readonly customerAccountService = inject(CustomerAccountService);
   private readonly toastService = inject(ToastService);
   private overlayLock = inject(OverlayLockService);
+  readonly storeConfig = inject(StoreConfigService);
   private destroyRef = inject(DestroyRef);
   private isLockedBySelf = false;
 
   readonly isCustomer = this.authService.isCustomer;
   readonly reorderingCode = signal<string | null>(null);
+  readonly expandedTransferCodes = signal<Record<string, boolean>>({});
   readonly displayedOrders = computed<ClientSubmittedOrder[]>(() =>
     this.authService.isCustomer()
       ? this.customerAccountService.asClientSubmittedOrders()
@@ -57,6 +62,13 @@ export class PublicOrdersModal {
         this.isLockedBySelf = false;
       }
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEsc() {
+    if (this.isOpen()) {
+      this.onClose();
+    }
   }
 
   onClose() {
@@ -90,7 +102,42 @@ export class PublicOrdersModal {
   }
 
   getWhatsAppShareUrl(order: ClientSubmittedOrder): string {
-    return this.clientOrdersService.getWhatsAppShareUrl(order);
+    return this.clientOrdersService.getWhatsAppShareUrl(order, this.storeConfig.whatsappNumber());
+  }
+
+  getTransferReceiptUrl(order: ClientSubmittedOrder): string {
+    return this.clientOrdersService.getTransferReceiptWhatsAppUrl(order, this.storeConfig.whatsappNumber());
+  }
+
+  isTransferPending(order: ClientSubmittedOrder): boolean {
+    const method = (order.metodo_pago || '').toLowerCase();
+    const isTransfer = method.includes('transferencia') || method.includes('spei') || method === 'transfer';
+    return isTransfer && order.pago_estado !== 'confirmado';
+  }
+
+  isTransferExpanded(requestCode: string): boolean {
+    return Boolean(this.expandedTransferCodes()[requestCode]);
+  }
+
+  toggleTransferData(requestCode: string): void {
+    this.expandedTransferCodes.update(prev => ({ ...prev, [requestCode]: !prev[requestCode] }));
+  }
+
+  formattedClabe(): string {
+    return formatClabeBlocks(this.storeConfig.paymentConfig()?.transferencia_clabe);
+  }
+
+  rawClabe(): string {
+    return stripClabeSpaces(this.storeConfig.paymentConfig()?.transferencia_clabe);
+  }
+
+  copyValue(value: string | null | undefined, message: string): void {
+    if (!isPlatformBrowser(this.platformId) || !value) return;
+    navigator.clipboard?.writeText(value).then(() => {
+      this.toastService.show(message, 'success');
+    }).catch(() => {
+      this.toastService.show('No se pudo copiar.', 'error');
+    });
   }
 
   async reorder(requestCode: string): Promise<void> {

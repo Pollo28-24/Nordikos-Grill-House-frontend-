@@ -6,8 +6,10 @@ import {
   MesaAdminResponse,
   MesaEstado,
   MesaEstadoCambioResponse,
+  MesaMergeResponse,
   MesaQrAdminResponse,
   MesaQrRotateResponse,
+  MesaSeparateResponse,
   ZonaAdminPayload,
 } from '@core/models/table.model';
 import { unwrapOrderRpcResult } from '@core/utils/order-error.utils';
@@ -123,6 +125,27 @@ export class TablesApi {
     return unwrapOrderRpcResult<MesaEstadoCambioResponse & Record<string, any>>(
       res as any,
       'No se pudo actualizar el estado de la mesa.'
+    );
+  }
+
+  async mergeTables(principalTableId: number, secondaryTableId: number) {
+    const res = await this.supabase.rpc('unir_mesas_v1', {
+      p_mesa_principal_id: principalTableId,
+      p_mesa_secundaria_id: secondaryTableId,
+    });
+    return unwrapOrderRpcResult<MesaMergeResponse & Record<string, any>>(
+      res as any,
+      'No se pudieron unir las mesas.'
+    );
+  }
+
+  async separateTable(tableId: number) {
+    const res = await this.supabase.rpc('separar_mesa_v1', {
+      p_mesa_id: tableId,
+    });
+    return unwrapOrderRpcResult<MesaSeparateResponse & Record<string, any>>(
+      res as any,
+      'No se pudo separar la mesa.'
     );
   }
 

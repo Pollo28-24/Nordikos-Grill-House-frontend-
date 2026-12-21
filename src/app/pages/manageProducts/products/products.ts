@@ -48,14 +48,16 @@ export class Products implements OnInit {
 
   selectedCategoryId = signal<string | null>(null);
   searchQuery = signal<string>('');
-  
+  statusFilter = signal<'all' | 'unavailable' | 'hidden_web' | 'hidden_pos' | 'discounted'>('all');
+
   // Visibility cache (reactive) to persist state across re-computations
   private visibilityCache = signal<Record<string, boolean>>({});
 
   // Category editing state
   editingCategoryId = signal<string | null>(null);
   editingCategoryName = signal('');
-  
+  togglingProductId = signal<string | number | null>(null);
+
   // Local overrides for category names (for optimistic updates or UI state)
   categoryNameOverrides = signal<Record<string, string>>({});
 
@@ -66,6 +68,24 @@ export class Products implements OnInit {
   // DERIVED STATE
   // --------------------------
 
+  readonly kpiSummary = computed(() => {
+    const all = this.products();
+    let available = 0;
+    let unavailable = 0;
+    let hiddenWeb = 0;
+    for (const p of all) {
+      if (p.disponible === false) unavailable++;
+      else available++;
+      if ((p.visible_menu_web ?? p.visible) === false) hiddenWeb++;
+    }
+    return {
+      total: all.length,
+      available,
+      unavailable,
+      hiddenWeb,
+    };
+  });
+
   groupedProducts = computed(() => {
     const selectedId = this.selectedCategoryId();
     const categories = this.categories();
@@ -73,12 +93,27 @@ export class Products implements OnInit {
     const overrides = this.categoryNameOverrides();
     const visibility = this.visibilityCache();
     const query = this.normalizeText(this.searchQuery());
+    const status = this.statusFilter();
 
     if (!categories.length) return [];
 
     let activeProducts = products;
     if (query) {
-      activeProducts = products.filter((p) => this.normalizeText(p.nombre).includes(query));
+      activeProducts = activeProducts.filter(
+        (p) =>
+          this.normalizeText(p.nombre).includes(query) ||
+          this.normalizeText(p.sku || '').includes(query)
+      );
+    }
+
+    if (status === 'unavailable') {
+      activeProducts = activeProducts.filter((p) => p.disponible === false);
+    } else if (status === 'hidden_web') {
+      activeProducts = activeProducts.filter((p) => (p.visible_menu_web ?? p.visible) === false);
+    } else if (status === 'hidden_pos') {
+      activeProducts = activeProducts.filter((p) => p.visible_pos === false);
+    } else if (status === 'discounted') {
+      activeProducts = activeProducts.filter((p) => Number(p.descuento || 0) > 0);
     }
 
     if (selectedId) {
@@ -95,14 +130,16 @@ export class Products implements OnInit {
       ];
     }
 
-    return categories.map((category) => ({
+    const mapped = categories.map((category) => ({
       categoryId: category.id,
       categoryName: category.nombre,
       displayName: overrides[category.id] || category.nombre,
-      categoryDescription: category.descripcion,
+      categoryDescription: category?.descripcion,
       products: activeProducts.filter((p) => p.categoria_id === category.id),
       isVisible: visibility[category.id] ?? true,
     }));
+
+    return query || status !== 'all' ? mapped.filter((g) => g.products.length > 0) : mapped;
   });
 
   productsCount = computed(() =>
@@ -131,6 +168,12 @@ export class Products implements OnInit {
 
   clearSearchQuery() {
     this.searchQuery.set('');
+  }
+
+  resetAllFilters() {
+    this.searchQuery.set('');
+    this.statusFilter.set('all');
+    this.selectedCategoryId.set(null);
   }
 
   filterProductsByCategory(id: string | null) {
@@ -169,6 +212,30 @@ export class Products implements OnInit {
       ...cache,
       [categoryId]: !(cache[categoryId] ?? true)
     }));
+  }
+
+  async toggleProductAvailability(product: any) {
+    const id = Number(product.id);
+    if (!Number.isFinite(id)) {
+      this.userFeedback.showError('ID de producto inválido para cambio rápido.');
+      return;
+    }
+    const nextDisponible = product.disponible === false;
+    this.togglingProductId.set(product.id);
+    try {
+      const { error } = await this.productsService.toggleItemAvailability86('producto', id, nextDisponible);
+      if (error) {
+        this.userFeedback.showError(error.message || 'No se pudo actualizar la disponibilidad.');
+        return;
+      }
+      this.userFeedback.showSuccess(
+        nextDisponible
+          ? `"${product.nombre}" disponible nuevamente.`
+          : `"${product.nombre}" marcado como agotado (86).`
+      );
+    } finally {
+      this.togglingProductId.set(null);
+    }
   }
 
   deleteProduct(product: any) {

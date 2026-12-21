@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { ClientSubmittedOrder, CustomerProfile, OrderRequestLocation } from '../models/order.model';
 import { getGoogleMapsUrl, parseLocationMetadata } from '../utils/order-location.utils';
+import { formatServiceDisplayName } from '../utils/text-format.utils';
 
 @Injectable({
   providedIn: 'root'
@@ -85,7 +86,7 @@ export class ClientOrdersService {
     const lines: string[] = [
       `🍽️ *Nórdicos Grill House* 🍽️`,
       `📋 *Solicitud de Pedido:* #${order.request_code}`,
-      `🏷️ *Servicio:* ${order.service_name}${order.cliente.numero_mesa ? ' (Mesa ' + order.cliente.numero_mesa + ')' : ''}`,
+      `🏷️ *Servicio:* ${formatServiceDisplayName(order.service_name)}${order.cliente.numero_mesa ? ' (Mesa ' + order.cliente.numero_mesa + ')' : ''}`,
     ];
 
     try {
@@ -162,5 +163,14 @@ export class ClientOrdersService {
 
     const message = lines.join('\n');
     return `https://wa.me/${businessPhone}?text=${encodeURIComponent(message)}`;
+  }
+
+  /**
+   * Genera el enlace de WhatsApp prellenado para enviar el comprobante de transferencia bancaria.
+   */
+  getTransferReceiptWhatsAppUrl(order: ClientSubmittedOrder, businessPhone: string = '5219512224034'): string {
+    const cleanPhone = (businessPhone || '5219512224034').replace(/[^0-9]/g, '') || '5219512224034';
+    const message = `Hola, hice el pedido ${order.request_code} por $${Number(order.total || 0).toFixed(2)} y pagué por transferencia. Te comparto mi comprobante.`;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
   }
 }

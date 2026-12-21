@@ -28,18 +28,18 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
   imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-zinc-950 via-zinc-900 to-black text-zinc-100 flex items-center justify-center p-4">
+    <div class="min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] flex items-center justify-center px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <form
         [formGroup]="form"
         (ngSubmit)="submit()"
-        class="w-full max-w-md bg-[#121212]/90 backdrop-blur-xl border border-white/10 p-6 sm:p-8 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-6"
+        class="w-full max-w-md bg-[var(--color-ops-surface)] border border-white/14 p-6 sm:p-8 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.6)] space-y-6"
       >
         <div class="text-center space-y-2">
-          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center">
-            <lucide-icon name="key-round" class="w-7 h-7"></lucide-icon>
+          <div class="w-12 h-12 rounded-xl bg-amber-500/12 border border-amber-500/25 text-[#FFB300] mx-auto flex items-center justify-center">
+            <lucide-icon name="key-round" class="w-6 h-6"></lucide-icon>
           </div>
 
-          <h1 class="text-2xl font-bold tracking-tight text-white">Cambia tu contraseña inicial</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-100">Cambia tu contraseña inicial</h1>
           <p class="text-sm text-zinc-400">
             Hola <span class="text-zinc-200 font-medium">{{ displayName() }}</span>, por seguridad debes definir una contraseña personal nueva antes de ingresar al sistema.
           </p>
@@ -47,10 +47,10 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
 
         <div class="space-y-4">
           <div>
-            <label for="new-password" class="block text-sm font-medium text-zinc-300 mb-1.5">
+            <label for="new-password" class="block text-xs font-semibold text-zinc-300 mb-1.5">
               Nueva contraseña
             </label>
-            <div class="flex items-center gap-2 bg-zinc-800/80 border border-zinc-700 focus-within:border-amber-500 px-3.5 py-2.5 rounded-2xl transition">
+            <div class="ops-input-shell">
               <lucide-icon name="lock" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
               <input
                 id="new-password"
@@ -58,12 +58,12 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
                 formControlName="newPassword"
                 autocomplete="new-password"
                 placeholder="Mínimo 8 caracteres"
-                class="w-full bg-transparent outline-none text-sm text-zinc-100 placeholder:text-zinc-500"
+                class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               />
               <button
                 type="button"
                 (click)="toggleShowPassword()"
-                class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
                 [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
               >
                 <lucide-icon [name]="showPassword() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
@@ -71,7 +71,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
             </div>
           </div>
 
-          <ul class="text-xs space-y-1 bg-zinc-900/70 border border-zinc-800 rounded-xl p-3 text-zinc-400">
+          <ul class="text-xs space-y-1 bg-[#0B0B0D] border border-white/8 rounded-xl p-3 text-zinc-400">
             <li [class.text-emerald-400]="hasMinLength()">
               • Al menos 8 caracteres
             </li>
@@ -84,10 +84,10 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
           </ul>
 
           <div>
-            <label for="confirm-password" class="block text-sm font-medium text-zinc-300 mb-1.5">
+            <label for="confirm-password" class="block text-xs font-semibold text-zinc-300 mb-1.5">
               Confirmar nueva contraseña
             </label>
-            <div class="flex items-center gap-2 bg-zinc-800/80 border border-zinc-700 focus-within:border-amber-500 px-3.5 py-2.5 rounded-2xl transition">
+            <div class="ops-input-shell">
               <lucide-icon name="shield" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
               <input
                 id="confirm-password"
@@ -95,12 +95,12 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
                 formControlName="confirmPassword"
                 autocomplete="new-password"
                 placeholder="Repite la nueva contraseña"
-                class="w-full bg-transparent outline-none text-sm text-zinc-100 placeholder:text-zinc-500"
+                class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
               />
               <button
                 type="button"
                 (click)="toggleShowConfirm()"
-                class="text-zinc-400 hover:text-zinc-200 cursor-pointer p-1"
+                class="min-w-[40px] min-h-[40px] -mr-2 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
                 [attr.aria-label]="showConfirm() ? 'Ocultar confirmación' : 'Ver confirmación'"
               >
                 <lucide-icon [name]="showConfirm() ? 'eye-off' : 'eye'" class="w-4 h-4"></lucide-icon>
@@ -114,7 +114,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
         </div>
 
         @if (errorMessage()) {
-          <div class="rounded-xl bg-red-500/10 border border-red-500/30 px-3.5 py-2.5 text-xs text-red-300">
+          <div class="rounded-xl bg-red-500/12 border border-red-500/30 px-3.5 py-2.5 text-xs text-red-300">
             {{ errorMessage() }}
           </div>
         }
@@ -123,7 +123,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
           <button
             type="submit"
             [disabled]="submitting() || form.invalid"
-            class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-zinc-950 font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-2"
+            class="ops-btn-primary w-full px-4 text-sm"
           >
             @if (submitting()) {
               <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -138,7 +138,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
             type="button"
             (click)="signOut()"
             [disabled]="submitting()"
-            class="w-full py-2.5 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-medium transition cursor-pointer"
+            class="ops-btn-secondary w-full px-4 text-sm"
           >
             Cerrar sesión
           </button>

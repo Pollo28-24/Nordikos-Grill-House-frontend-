@@ -1,116 +1,138 @@
 @if (isOpen()) {
-<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+<div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain">
   <!-- Backdrop -->
-  <div class="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" (click)="onClose()"></div>
+  <div
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm menu-backdrop-enter touch-none select-none"
+    (click)="onClose()"
+  ></div>
 
   <!-- Modal Container -->
-  <div class="relative w-full max-w-lg bg-[#F8F5EE] border border-[#E2D7B7] text-gray-900 rounded-3xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200 z-10 flex flex-col max-h-[92vh]">
-
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Mis pedidos enviados"
+    class="relative w-full max-w-lg menu-modal text-[#f7f0e6] shadow-[0_24px_64px_rgba(0,0,0,0.78)] overflow-hidden sm:my-auto menu-sheet-enter z-10 flex flex-col max-h-[92dvh] sm:max-h-[90dvh]"
+  >
     <!-- Modal Header -->
-    <div class="flex items-center justify-between px-5 py-4 border-b border-[#E2D7B7]/60 bg-[#F4EEDC]/40 shrink-0">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-600">
-          <lucide-icon name="receipt" class="w-5 h-5"></lucide-icon>
+    <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#ffe8cc]/16 bg-[#1c1612] shrink-0 gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[#ff7a14]/18 border border-[#ffb300]/35 flex items-center justify-center text-[#ffb300] shrink-0">
+          <lucide-icon name="receipt" class="w-5 h-5" [strokeWidth]="2"></lucide-icon>
         </div>
-        <div>
-          <h3 class="text-base sm:text-lg font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-            <span>Mis Pedidos Enviados</span>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-black">
+        <div class="min-w-0">
+          <h3 class="font-serif text-lg sm:text-xl font-bold text-[#f7f0e6] tracking-tight flex items-center gap-2">
+            <span class="truncate">Mis Pedidos</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-[#ff7a14]/20 border border-[#ffb300]/35 text-[#ffb300] font-sans font-bold tabular-nums shrink-0">
               {{ displayedOrdersCount() }}
             </span>
           </h3>
-          <p class="text-[11px] text-gray-500 font-medium">
+          <p class="text-xs text-[#d1c4b4] truncate">
             @if (isCustomer()) {
-              Historial sincronizado con tu cuenta · <a routerLink="/mi-cuenta" (click)="onClose()" class="text-orange-600 font-bold hover:underline">Ver en Mi Cuenta</a>
+              Sincronizado con tu cuenta ·
+              <a routerLink="/mi-cuenta" (click)="onClose()" class="text-[#ffb300] font-semibold hover:underline">Ver en Mi Cuenta</a>
             } @else {
-              Historial de comandas enviadas a cocina
+              Historial de pedidos enviados desde este dispositivo
             }
           </p>
         </div>
       </div>
 
-      <button (click)="onClose()" class="text-gray-400 hover:text-gray-700 transition p-1.5 rounded-full hover:bg-black/5" title="Cerrar">
-        <lucide-icon name="x" class="h-5 w-5"></lucide-icon>
+      <button
+        type="button"
+        (click)="onClose()"
+        class="w-11 h-11 rounded-xl flex items-center justify-center bg-[#241c16] hover:bg-[#2e241c] border border-[#ffe8cc]/22 text-[#f7f0e6] active:scale-[0.95] transition-[background-color,transform] duration-150 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+        title="Cerrar"
+        aria-label="Cerrar historial de pedidos"
+      >
+        <lucide-icon name="x" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
       </button>
     </div>
 
     <!-- Modal Body: Orders List -->
-    <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+    <div class="p-4 sm:p-5 overflow-y-auto space-y-3.5 menu-scrollbar flex-1">
       @if (displayedOrdersCount() === 0) {
         <div class="text-center py-12 space-y-3">
-          <div class="w-16 h-16 bg-orange-100/60 text-orange-500 rounded-full flex items-center justify-center mx-auto shadow-inner">
+          <div class="w-16 h-16 bg-[#1f1813] border border-white/10 text-[#8b7e6d] rounded-2xl flex items-center justify-center mx-auto">
             <lucide-icon name="receipt" class="h-8 w-8"></lucide-icon>
           </div>
           <div>
-            <h4 class="text-base font-bold text-gray-800">Aún no tienes pedidos registrados</h4>
-            <p class="text-xs text-gray-500 max-w-xs mx-auto mt-1">
-              Cuando envíes una orden desde el menú, aparecerá aquí con todo su detalle y podrás compartirla a WhatsApp.
+            <h4 class="font-serif text-lg font-bold text-[#f5ede0]">Aún no tienes pedidos registrados</h4>
+            <p class="text-xs sm:text-sm text-[#b8aa99] max-w-xs mx-auto mt-1 leading-relaxed">
+              Cuando envíes una orden desde el menú aparecerá aquí y podrás reenviarla por WhatsApp.
             </p>
           </div>
         </div>
       } @else {
         @for (order of displayedOrders(); track order.request_code) {
-          <div class="bg-white border border-[#E2D7B7] rounded-2xl p-4 shadow-sm space-y-3 text-left transition hover:shadow-md">
-            
+          <div class="bg-[#1f1813] border border-white/10 rounded-2xl p-4 space-y-3 text-left">
             <!-- Header Card: Código, Fecha, Servicio -->
-            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-gray-100">
-              <div>
+            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-white/8">
+              <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-black text-orange-600 font-mono tracking-wider">
+                  <span class="text-xs font-black text-[#ffb300] font-mono tracking-wider tabular-nums">
                     #{{ order.request_code }}
                   </span>
-                  <span class="text-[10px] text-gray-400 font-semibold">
-                    • {{ getRelativeTime(order.created_at) }}
+                  <span class="text-[11px] text-[#b8aa99]">
+                    · {{ getRelativeTime(order.created_at) }}
                   </span>
                 </div>
                 @if (order.estado_label) {
                   <span
-                    class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                    class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
                     [ngClass]="{
-                      'bg-amber-50 text-amber-800 border-amber-200': order.estado_tone === 'pending',
-                      'bg-blue-50 text-blue-800 border-blue-200': order.estado_tone === 'preparing',
-                      'bg-emerald-50 text-emerald-800 border-emerald-200': order.estado_tone === 'delivered',
-                      'bg-red-50 text-red-700 border-red-200': order.estado_tone === 'rejected'
+                      'bg-amber-500/15 text-[#ffb300] border-[#ffb300]/35': order.estado_tone === 'pending',
+                      'bg-sky-500/15 text-sky-300 border-sky-400/35': order.estado_tone === 'preparing',
+                      'bg-emerald-500/15 text-emerald-300 border-emerald-400/35': order.estado_tone === 'delivered',
+                      'bg-red-500/15 text-red-300 border-red-400/35': order.estado_tone === 'rejected'
                     }"
                   >
                     {{ order.estado_label }}
                   </span>
                 }
-                <p class="text-[11px] text-gray-500 mt-0.5">
-                  👤 {{ order.cliente.nombre }} ({{ order.cliente.telefono }})
+                <p class="text-xs text-[#c9bcae] mt-1.5 flex items-center gap-1.5">
+                  <lucide-icon name="user" class="w-3.5 h-3.5 text-[#9c8e7c] shrink-0"></lucide-icon>
+                  <span class="truncate">{{ order.cliente.nombre }} ({{ order.cliente.telefono }})</span>
                 </p>
               </div>
 
               <!-- Badge Servicio -->
-              <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0"
+              <div
+                class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0"
                 [ngClass]="{
-                  'bg-orange-50 text-orange-700 border-orange-200': order.service_code === 'mesa',
-                  'bg-blue-50 text-blue-700 border-blue-200': order.service_code === 'llevar',
-                  'bg-emerald-50 text-emerald-700 border-emerald-200': order.service_code === 'delivery'
-                }">
+                  'bg-amber-500/12 text-[#ffb300] border-[#ffb300]/30': order.service_code === 'mesa',
+                  'bg-sky-500/12 text-sky-300 border-sky-400/30': order.service_code === 'llevar',
+                  'bg-emerald-500/12 text-emerald-300 border-emerald-400/30': order.service_code === 'delivery'
+                }"
+              >
                 @if (order.service_code === 'mesa') {
                   <lucide-icon name="utensils" class="w-3 h-3"></lucide-icon>
                   <span>Mesa {{ order.cliente.numero_mesa || 'Comedor' }}</span>
                 } @else if (order.service_code === 'delivery') {
                   <lucide-icon name="bike" class="w-3 h-3"></lucide-icon>
-                  <span>A Domicilio</span>
+                  <span>A domicilio</span>
                 } @else {
                   <lucide-icon name="shopping-bag" class="w-3 h-3"></lucide-icon>
-                  <span>Para Llevar</span>
+                  <span>Para llevar</span>
                 }
               </div>
             </div>
 
             <!-- Dirección si es delivery -->
             @if (order.service_code === 'delivery' && order.cliente.direccion) {
-              <div class="text-[11px] text-gray-600 bg-[#F8F5EE]/60 p-2.5 rounded-xl border border-[#E2D7B7]/40 space-y-0.5">
-                <p><span class="font-bold text-gray-800">📍 Dirección:</span> {{ order.cliente.direccion }}</p>
+              <div class="text-xs text-[#d8ccbc] bg-[#16110e] p-3 rounded-xl border border-white/8 space-y-1">
+                <p class="flex items-start gap-2">
+                  <lucide-icon name="map-pin" class="w-3.5 h-3.5 text-[#ffb300] shrink-0 mt-0.5"></lucide-icon>
+                  <span><strong class="text-[#f5ede0]">Dirección:</strong> {{ order.cliente.direccion }}</span>
+                </p>
                 @if (order.cliente.referencias) {
-                  <p><span class="font-bold text-gray-800">📝 Ref:</span> {{ order.cliente.referencias }}</p>
+                  <p class="flex items-start gap-2">
+                    <lucide-icon name="info" class="w-3.5 h-3.5 text-[#ffb300] shrink-0 mt-0.5"></lucide-icon>
+                    <span><strong class="text-[#f5ede0]">Ref:</strong> {{ order.cliente.referencias }}</span>
+                  </p>
                 }
                 @if (getMapsUrl(order.location, order.cliente.direccion); as mapsUrl) {
-                  <a [href]="mapsUrl" target="_blank" class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline pt-0.5">
-                    <lucide-icon name="map-pin" class="w-3 h-3 text-blue-600"></lucide-icon>
+                  <a [href]="mapsUrl" target="_blank" class="inline-flex items-center gap-1 text-xs font-bold text-sky-300 hover:underline pt-0.5">
+                    <lucide-icon name="external-link" class="w-3.5 h-3.5"></lucide-icon>
                     <span>Ver en Google Maps</span>
                   </a>
                 }
@@ -118,34 +140,34 @@
             }
 
             <!-- Items List -->
-            <div class="space-y-1.5 pt-1">
-              <h5 class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Items solicitados</h5>
-              <div class="divide-y divide-gray-50 text-xs space-y-1">
+            <div class="space-y-1.5 pt-0.5">
+              <h5 class="text-[11px] font-bold text-[#b8aa99]">Productos solicitados</h5>
+              <div class="divide-y divide-white/8 text-xs">
                 @for (item of order.items; track item.id) {
-                  <div class="pt-1 flex items-start justify-between gap-2">
-                    <div class="grow">
-                      <p class="font-bold text-gray-900">
+                  <div class="py-1.5 flex items-start justify-between gap-2">
+                    <div class="grow min-w-0">
+                      <p class="font-bold text-[#f5ede0]">
                         {{ item.cantidad }}x {{ item.nombre }}
                         @if (item.variante) {
-                          <span class="text-orange-600 font-semibold">({{ item.variante.nombre }})</span>
+                          <span class="text-[#ffb300] font-semibold">({{ item.variante.nombre }})</span>
                         }
                       </p>
                       @if (item.modificadores && item.modificadores.length > 0) {
-                        <div class="flex flex-wrap gap-1 mt-0.5">
-                          @for (m of item.modificadores; track m.nombre_modificador) {
-                            <span class="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/50 px-1 rounded">
+                        <div class="flex flex-wrap gap-1 mt-1">
+                          @for (m of item.modificadores; track (m.modificador_id ?? '') + '-' + m.nombre_modificador + '-' + $index) {
+                            <span class="text-[11px] font-semibold text-emerald-300 bg-emerald-500/12 border border-emerald-400/25 px-1.5 py-0.5 rounded">
                               + {{ m.nombre_modificador }}@if (m.cantidad > 1) { x{{ m.cantidad }} }
                             </span>
                           }
                         </div>
                       }
                       @if (item.nota) {
-                        <p class="text-[10px] text-amber-700 italic">
-                          ↳ Nota: "{{ item.nota }}"
+                        <p class="text-[11px] text-[#d8b888] italic mt-0.5">
+                          Nota: "{{ item.nota }}"
                         </p>
                       }
                     </div>
-                    <span class="font-bold text-gray-700 shrink-0">
+                    <span class="font-bold text-[#f5ede0] shrink-0 tabular-nums">
                       {{ (item.precio * item.cantidad) | currencyMxn }}
                     </span>
                   </div>
@@ -155,16 +177,94 @@
 
             <!-- Nota General -->
             @if (order.nota_general) {
-              <div class="p-2 bg-amber-50/70 border border-amber-200/50 rounded-xl text-[11px] text-amber-900">
-                <span class="font-bold">💬 Nota:</span> "{{ order.nota_general }}"
+              <div class="p-2.5 bg-amber-500/12 border border-[#ffb300]/30 rounded-xl text-xs text-amber-100 flex items-start gap-2">
+                <lucide-icon name="message-square" class="w-3.5 h-3.5 text-[#ffb300] shrink-0 mt-0.5"></lucide-icon>
+                <span><strong class="text-[#ffb300]">Nota:</strong> "{{ order.nota_general }}"</span>
               </div>
             }
 
-            <!-- Total y Acciones (WhatsApp / Reordenar) -->
-            <div class="pt-2.5 border-t border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-              <div class="flex items-center justify-between sm:justify-start gap-2">
-                <span class="text-xs font-bold text-gray-500">Total:</span>
-                <span class="text-base font-black text-gray-900">{{ order.total | currencyMxn }}</span>
+            <!-- Transferencia con pago por confirmar -->
+            @if (isTransferPending(order)) {
+              <div class="rounded-xl bg-[#231912] border border-[#ffb300]/40 p-3 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold">
+                    Pago por confirmar
+                  </span>
+                  @if (storeConfig.paymentConfig()?.transferencia_activa) {
+                    <button
+                      type="button"
+                      (click)="toggleTransferData(order.request_code)"
+                      class="text-xs font-bold text-[#ffb300] hover:underline cursor-pointer"
+                    >
+                      {{ isTransferExpanded(order.request_code) ? 'Ocultar datos' : 'Ver datos de transferencia' }}
+                    </button>
+                  }
+                </div>
+
+                @if (isTransferExpanded(order.request_code) && storeConfig.paymentConfig()?.transferencia_activa) {
+                  <div class="pt-2 border-t border-[#ffe8cc]/12 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="block text-[10px] text-[#a99b8b]">Beneficiario</span>
+                        <span class="font-semibold text-[#f7f0e6] break-words">{{ storeConfig.paymentConfig()?.transferencia_beneficiario }}</span>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="copyValue(storeConfig.paymentConfig()?.transferencia_beneficiario, 'Beneficiario copiado')"
+                        class="menu-btn-secondary !min-h-[36px] px-2.5 text-[11px] shrink-0"
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="block text-[10px] text-[#a99b8b]">CLABE</span>
+                        <span class="font-mono font-bold text-[#ffb300] tabular-nums break-all">{{ formattedClabe() }}</span>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="copyValue(rawClabe(), 'CLABE copiada')"
+                        class="menu-btn-secondary !min-h-[36px] px-2.5 text-[11px] shrink-0"
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                    <div>
+                      <span class="block text-[10px] text-[#a99b8b]">Institución</span>
+                      <span class="font-semibold text-[#f7f0e6]">{{ storeConfig.paymentConfig()?.transferencia_institucion }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[#d1c4b4]">Concepto: <strong class="font-mono text-[#f7f0e6]">{{ order.request_code }}</strong></span>
+                      <span class="font-bold text-[#ffb300] tabular-nums">{{ order.total | currencyMxn }}</span>
+                    </div>
+                    <a
+                      [href]="getTransferReceiptUrl(order)"
+                      target="_blank"
+                      rel="noopener"
+                      class="w-full menu-btn-primary !min-h-[40px] text-xs"
+                    >
+                      <lucide-icon name="message-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+                      <span>Enviar comprobante por WhatsApp</span>
+                    </a>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Total y Acciones -->
+            <div class="pt-3 border-t border-[#ffe8cc]/14 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div class="min-w-0 space-y-0.5">
+                @if (order.service_code === 'delivery' && order.requiere_confirmacion_envio) {
+                  <p class="text-xs text-amber-300 font-semibold">+ envío por confirmar</p>
+                } @else if (order.service_code === 'delivery' && order.costo_envio !== undefined && order.costo_envio !== null) {
+                  <p class="text-xs text-[#d1c4b4] tabular-nums">
+                    Envío: {{ order.costo_envio === 0 ? 'Gratis' : (order.costo_envio | currencyMxn) }}
+                  </p>
+                }
+                <div class="flex items-baseline justify-between sm:justify-start gap-2">
+                  <span class="text-xs font-semibold text-[#d1c4b4]">Total</span>
+                  <span class="text-base font-extrabold text-[#ffb300] tabular-nums">{{ order.total | currencyMxn }}</span>
+                </div>
               </div>
 
               <div class="flex flex-wrap items-center gap-2 justify-end">
@@ -173,41 +273,40 @@
                     type="button"
                     (click)="reorder(order.request_code)"
                     [disabled]="reorderingCode() === order.request_code || order.items.length === 0"
-                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                    class="menu-btn-secondary px-3.5 text-xs"
                   >
-                    <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
-                    <span>{{ reorderingCode() === order.request_code ? 'Agregando...' : 'Reordenar' }}</span>
+                    <lucide-icon name="rotate-ccw" class="w-4 h-4 text-[#ffb300]" [strokeWidth]="2"></lucide-icon>
+                    <span>{{ reorderingCode() === order.request_code ? 'Agregando' : 'Reordenar' }}</span>
                   </button>
                 }
 
-                <a 
-                  [href]="getWhatsAppShareUrl(order)" 
+                <a
+                  [href]="getWhatsAppShareUrl(order)"
                   target="_blank"
-                  class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold shadow-sm active:scale-98 transition"
+                  rel="noopener"
+                  class="min-h-[44px] lg:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold active:scale-[0.97] transition-[background-color,transform] duration-150"
                   title="Compartir orden por WhatsApp al negocio"
                 >
-                  <lucide-icon name="share-2" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Reenviar a WhatsApp</span>
+                  <lucide-icon name="share-2" class="w-4 h-4" [strokeWidth]="2"></lucide-icon>
+                  <span>WhatsApp</span>
                 </a>
               </div>
             </div>
-
           </div>
         }
       }
     </div>
 
     <!-- Modal Footer -->
-    <div class="p-4 border-t border-[#E2D7B7]/60 bg-[#F4EEDC]/40 flex justify-end shrink-0">
-      <button 
-        type="button" 
+    <div class="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-[#ffe8cc]/16 bg-[#1c1612] flex justify-end shrink-0">
+      <button
+        type="button"
         (click)="onClose()"
-        class="px-5 py-2 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-gray-800 text-xs font-bold active:scale-98 transition"
+        class="menu-btn-secondary px-5 text-xs"
       >
         Cerrar
       </button>
     </div>
-
   </div>
 </div>
 }

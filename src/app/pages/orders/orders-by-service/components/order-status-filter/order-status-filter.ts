@@ -18,33 +18,26 @@ interface FilterChip<T> {
   imports: [CommonModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
+    <div class="space-y-4">
       <!-- Sección 1: Estado del Pedido -->
       <div class="space-y-2">
-        <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-zinc-400 block">
-          Estado del Pedido
+        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 block">
+          Estado del pedido
         </span>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Filtro de estado de pedido">
           @for (chip of orderChips; track chip.value) {
-            <button 
+            <button
               type="button"
               (click)="toggleStatus(chip.value)"
               [attr.aria-pressed]="isStatusActive(chip.value)"
-              [class.bg-zinc-100]="isStatusActive(chip.value)"
-              [class.text-zinc-950]="isStatusActive(chip.value)"
-              [class.font-bold]="isStatusActive(chip.value)"
-              [class.border-zinc-100]="isStatusActive(chip.value)"
-              [class.shadow-sm]="isStatusActive(chip.value)"
-              [class.bg-zinc-900/60]="!isStatusActive(chip.value)"
-              [class.text-zinc-300]="!isStatusActive(chip.value)"
-              [class.border-white/10]="!isStatusActive(chip.value)"
-              [class.hover:border-white/20]="!isStatusActive(chip.value)"
-              [class.hover:bg-white/5]="!isStatusActive(chip.value)"
-              class="h-11 min-h-[44px] px-3.5 sm:px-4 rounded-xl text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 touch-manipulation cursor-pointer flex items-center gap-2 border">
+              [class]="isStatusActive(chip.value)
+                ? 'bg-[#FFB300] text-[#09090B] font-bold border-[#FFB300]'
+                : 'bg-[#1B1B20] text-zinc-300 border-white/10 hover:border-white/20'"
+              class="min-h-[44px] px-3.5 sm:px-4 rounded-xl text-xs uppercase tracking-wider transition-colors active:scale-95 touch-manipulation cursor-pointer flex items-center gap-2 border">
               @if (isStatusActive(chip.value) && chip.value !== 'all') {
-                <lucide-icon name="check" class="w-3.5 h-3.5 text-zinc-950 shrink-0"></lucide-icon>
+                <lucide-icon name="check" class="w-3.5 h-3.5 text-[#09090B] shrink-0"></lucide-icon>
               } @else {
-                <lucide-icon [name]="chip.icon" class="w-3.5 h-3.5 shrink-0" [class]="isStatusActive(chip.value) ? 'text-zinc-950' : chip.colorClass"></lucide-icon>
+                <lucide-icon [name]="chip.icon" class="w-3.5 h-3.5 shrink-0" [class]="isStatusActive(chip.value) ? 'text-[#09090B]' : chip.colorClass"></lucide-icon>
               }
               <span>{{ chip.label }}</span>
             </button>
@@ -54,30 +47,23 @@ interface FilterChip<T> {
 
       <!-- Sección 2: Estado del Pago -->
       <div class="space-y-2">
-        <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-zinc-400 block">
-          Estado del Pago
+        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 block">
+          Estado del pago
         </span>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Filtro de estado de pago">
           @for (chip of paymentChips; track chip.value) {
-            <button 
+            <button
               type="button"
               (click)="togglePayment(chip.value)"
               [attr.aria-pressed]="isPaymentActive(chip.value)"
-              [class.bg-zinc-100]="isPaymentActive(chip.value)"
-              [class.text-zinc-950]="isPaymentActive(chip.value)"
-              [class.font-bold]="isPaymentActive(chip.value)"
-              [class.border-zinc-100]="isPaymentActive(chip.value)"
-              [class.shadow-sm]="isPaymentActive(chip.value)"
-              [class.bg-zinc-900/60]="!isPaymentActive(chip.value)"
-              [class.text-zinc-300]="!isPaymentActive(chip.value)"
-              [class.border-white/10]="!isPaymentActive(chip.value)"
-              [class.hover:border-white/20]="!isPaymentActive(chip.value)"
-              [class.hover:bg-white/5]="!isPaymentActive(chip.value)"
-              class="h-11 min-h-[44px] px-3.5 sm:px-4 rounded-xl text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 touch-manipulation cursor-pointer flex items-center gap-2 border">
+              [class]="isPaymentActive(chip.value)
+                ? 'bg-[#FFB300] text-[#09090B] font-bold border-[#FFB300]'
+                : 'bg-[#1B1B20] text-zinc-300 border-white/10 hover:border-white/20'"
+              class="min-h-[44px] px-3.5 sm:px-4 rounded-xl text-xs uppercase tracking-wider transition-colors active:scale-95 touch-manipulation cursor-pointer flex items-center gap-2 border">
               @if (isPaymentActive(chip.value) && chip.value !== 'all') {
-                <lucide-icon name="check" class="w-3.5 h-3.5 text-zinc-950 shrink-0"></lucide-icon>
+                <lucide-icon name="check" class="w-3.5 h-3.5 text-[#09090B] shrink-0"></lucide-icon>
               } @else {
-                <lucide-icon [name]="chip.icon" class="w-3.5 h-3.5 shrink-0" [class]="isPaymentActive(chip.value) ? 'text-zinc-950' : chip.colorClass"></lucide-icon>
+                <lucide-icon [name]="chip.icon" class="w-3.5 h-3.5 shrink-0" [class]="isPaymentActive(chip.value) ? 'text-[#09090B]' : chip.colorClass"></lucide-icon>
               }
               <span>{{ chip.label }}</span>
             </button>

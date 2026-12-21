@@ -1,91 +1,81 @@
-<div class="min-h-screen bg-[#121212] text-[#F5F5F5] pb-24 overflow-x-hidden w-full">
+<div class="min-h-screen bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] pb-16 overflow-x-hidden w-full">
   
   <!-- Encabezado y Filtros -->
-  <header class="bg-[#1C1C1C]/85 backdrop-blur-md border-b border-white/5 sticky top-0 z-30 shadow-2xl">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+  <header class="bg-[#131316] border-b border-white/10 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-4">
       
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         
         <!-- Izquierda: Título y Regresar -->
         <div class="flex items-center gap-3 shrink-0">
-          <button (click)="goBack()" class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 border border-white/5 hover:bg-white/10 text-zinc-300 hover:text-[#FFB300] hover:border-[#FFB300]/20 transition-all active:scale-95 cursor-pointer" title="Volver">
+          <button
+            type="button"
+            (click)="goBack()"
+            class="ops-btn-secondary w-11 px-0 shrink-0"
+            title="Volver"
+            aria-label="Volver"
+          >
             <lucide-icon name="chevron-left" class="w-5 h-5"></lucide-icon>
           </button>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2 tracking-tight">
-              <lucide-icon name="trending-up" class="w-5 h-5 sm:w-6 sm:h-6 text-[#FFB300]"></lucide-icon>
-              Panel de Ventas
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-2xl font-bold text-white flex items-center gap-2 tracking-tight">
+              <lucide-icon name="trending-up" class="w-5 h-5 text-[#FFB300] shrink-0"></lucide-icon>
+              <span>Panel de Ventas</span>
             </h1>
-            <p class="text-[11px] sm:text-xs text-[#888] font-medium mt-0.5">Analiza los ingresos y el rendimiento de tu negocio.</p>
+            <p class="text-xs text-zinc-400 mt-0.5">Analiza los ingresos, arqueos y rentabilidad de tu negocio.</p>
           </div>
         </div>
 
         <!-- Derecha: Filtros -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-          <!-- Selector segmentado -->
-          <div class="flex items-center bg-white/[0.02] p-1 rounded-xl border border-white/5 overflow-x-auto w-full sm:w-auto">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+          <div class="flex items-center bg-[#0B0B0D] p-1 rounded-xl border border-white/10 overflow-x-auto scrollbar-hide gap-1 w-full sm:w-auto">
             <button 
+              type="button"
               (click)="setRange('all')"
-              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer"
-              [class.bg-[#FFB300]]="selectedDateRange() === 'all'"
-              [class.text-[#121212]]="selectedDateRange() === 'all'"
-              [class.shadow-md]="selectedDateRange() === 'all'"
-              [class.shadow-amber-500/10]="selectedDateRange() === 'all'"
-              [class.text-zinc-400]="selectedDateRange() !== 'all'"
-              [class.hover:text-white]="selectedDateRange() !== 'all'">
+              class="min-h-[40px] px-3.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              [class]="selectedDateRange() === 'all' ? 'bg-[#FFB300] text-[#09090B]' : 'text-zinc-300 hover:text-white'"
+            >
               Todos
             </button>
             <button 
+              type="button"
               (click)="setRange('today')"
-              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer"
-              [class.bg-[#FFB300]]="selectedDateRange() === 'today'"
-              [class.text-[#121212]]="selectedDateRange() === 'today'"
-              [class.shadow-md]="selectedDateRange() === 'today'"
-              [class.shadow-amber-500/10]="selectedDateRange() === 'today'"
-              [class.text-zinc-400]="selectedDateRange() !== 'today'"
-              [class.hover:text-white]="selectedDateRange() !== 'today'">
+              class="min-h-[40px] px-3.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              [class]="selectedDateRange() === 'today' ? 'bg-[#FFB300] text-[#09090B]' : 'text-zinc-300 hover:text-white'"
+            >
               Hoy
             </button>
             <button 
+              type="button"
               (click)="setRange('week')"
-              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer"
-              [class.bg-[#FFB300]]="selectedDateRange() === 'week'"
-              [class.text-[#121212]]="selectedDateRange() === 'week'"
-              [class.shadow-md]="selectedDateRange() === 'week'"
-              [class.shadow-amber-500/10]="selectedDateRange() === 'week'"
-              [class.text-zinc-400]="selectedDateRange() !== 'week'"
-              [class.hover:text-white]="selectedDateRange() !== 'week'">
+              class="min-h-[40px] px-3.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              [class]="selectedDateRange() === 'week' ? 'bg-[#FFB300] text-[#09090B]' : 'text-zinc-300 hover:text-white'"
+            >
               Esta Semana
             </button>
             <button 
+              type="button"
               (click)="setRange('month')"
-              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer"
-              [class.bg-[#FFB300]]="selectedDateRange() === 'month'"
-              [class.text-[#121212]]="selectedDateRange() === 'month'"
-              [class.shadow-md]="selectedDateRange() === 'month'"
-              [class.shadow-amber-500/10]="selectedDateRange() === 'month'"
-              [class.text-zinc-400]="selectedDateRange() !== 'month'"
-              [class.hover:text-white]="selectedDateRange() !== 'month'">
+              class="min-h-[40px] px-3.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              [class]="selectedDateRange() === 'month' ? 'bg-[#FFB300] text-[#09090B]' : 'text-zinc-300 hover:text-white'"
+            >
               Este Mes
             </button>
             <button 
+              type="button"
               (click)="setRange('custom')"
-              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition whitespace-nowrap cursor-pointer"
-              [class.bg-[#FFB300]]="selectedDateRange() === 'custom'"
-              [class.text-[#121212]]="selectedDateRange() === 'custom'"
-              [class.shadow-md]="selectedDateRange() === 'custom'"
-              [class.shadow-amber-500/10]="selectedDateRange() === 'custom'"
-              [class.text-zinc-400]="selectedDateRange() !== 'custom'"
-              [class.hover:text-white]="selectedDateRange() !== 'custom'">
+              class="min-h-[40px] px-3.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              [class]="selectedDateRange() === 'custom' ? 'bg-[#FFB300] text-[#09090B]' : 'text-zinc-300 hover:text-white'"
+            >
               Personalizado
             </button>
           </div>
  
           @if (selectedDateRange() === 'custom') {
-            <div class="flex items-center gap-2 animate-in fade-in slide-in-from-top-1 bg-white/[0.02] p-1.5 rounded-xl border border-white/5 w-full sm:w-auto justify-between sm:justify-start">
-              <input type="date" [(ngModel)]="customStartDate" (change)="applyCustomDate()" class="bg-black/30 border border-white/10 text-white text-xs font-semibold rounded-lg px-3 py-1.5 focus:outline-none focus:border-amber-500/50 transition">
-              <span class="text-zinc-500 text-xs font-bold">-</span>
-              <input type="date" [(ngModel)]="customEndDate" (change)="applyCustomDate()" class="bg-black/30 border border-white/10 text-white text-xs font-semibold rounded-lg px-3 py-1.5 focus:outline-none focus:border-amber-500/50 transition">
+            <div class="flex items-center gap-2 bg-[#0B0B0D] p-1.5 rounded-xl border border-white/10 w-full sm:w-auto justify-between sm:justify-start">
+              <input type="date" [(ngModel)]="customStartDate" (change)="applyCustomDate()" class="min-h-[40px] flex-1 sm:flex-initial bg-[#131316] border border-white/12 text-white text-base sm:text-xs font-semibold rounded-lg px-2.5 focus:outline-none focus:border-[#FFB300]">
+              <span class="text-zinc-400 text-xs font-bold">-</span>
+              <input type="date" [(ngModel)]="customEndDate" (change)="applyCustomDate()" class="min-h-[40px] flex-1 sm:flex-initial bg-[#131316] border border-white/12 text-white text-base sm:text-xs font-semibold rounded-lg px-2.5 focus:outline-none focus:border-[#FFB300]">
             </div>
           }
         </div>
@@ -94,12 +84,12 @@
     </div>
   </header>
  
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full box-border">
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 sm:space-y-6 w-full box-border">
     
     @if (loading()) {
       <div class="flex flex-col items-center justify-center py-24 gap-4">
         <lucide-icon name="loader-2" class="w-10 h-10 text-[#FFB300] animate-spin"></lucide-icon>
-        <p class="text-zinc-500 font-medium">Calculando métricas...</p>
+        <p class="text-zinc-400 text-sm font-medium">Calculando métricas...</p>
       </div>
     } @else {
       <!-- KPIs -->
@@ -112,6 +102,9 @@
         [totalTips]="totalTips()"
         [totalDiscounts]="totalDiscounts()"
         [partialCount]="partialOrdersCount()"
+        [netRevenueWithoutTips]="netRevenueWithoutTips()"
+        [cancelledCount]="cancelledOrdersCount()"
+        [refundedCount]="refundedOrdersCount()"
       />
  
       <!-- Desglose por Servicio -->
@@ -119,24 +112,24 @@
         [breakdown]="serviceBreakdown()"
       />
 
-      <!-- Métodos de pago y Auditoría de Arqueos (Fase 2) -->
+      <!-- Métodos de pago y Auditoría de Arqueos -->
       @if (paymentMethodsBreakdown().length > 0 || arqueosAuditSummary()) {
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           @if (paymentMethodsBreakdown().length > 0) {
-            <section class="bg-[#181818] border border-white/10 rounded-2xl p-6 space-y-4">
+            <section class="ops-surface rounded-2xl p-4 sm:p-6 space-y-4">
               <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
                 <lucide-icon name="credit-card" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
-                Ingresos Cobrados por Método de Pago
+                <span>Ingresos Cobrados por Método de Pago</span>
               </h3>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 @for (m of paymentMethodsBreakdown(); track m.metodo_pago_id) {
-                  <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 text-xs space-y-1">
-                    <span class="text-zinc-400 font-bold block">{{ m.metodo_nombre }}</span>
-                    <span class="text-base font-black font-mono text-white block">
-                      &#36;{{ m.monto_neto | number:'1.2-2' }}
+                  <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5 text-xs space-y-1">
+                    <span class="text-zinc-300 font-bold block">{{ m.metodo_nombre }}</span>
+                    <span class="text-base font-bold ops-tabular text-white block">
+                      ${{ m.monto_neto | number:'1.2-2' }}
                     </span>
-                    <span class="text-[11px] text-zinc-500 block">
-                      {{ m.cobros_count }} cobro(s) · Prop: &#36;{{ m.propinas | number:'1.2-2' }}
+                    <span class="text-[11px] text-zinc-400 ops-tabular block">
+                      {{ m.cobros_count }} cobro(s) · Prop: ${{ m.propinas | number:'1.2-2' }}
                     </span>
                   </div>
                 }
@@ -145,36 +138,40 @@
           }
 
           @if (arqueosAuditSummary(); as arq) {
-            <section class="bg-[#181818] border border-white/10 rounded-2xl p-6 space-y-4">
-              <div class="flex items-center justify-between">
+            <section class="ops-surface rounded-2xl p-4 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2">
                 <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
                   <lucide-icon name="wallet" class="w-4 h-4 text-emerald-400"></lucide-icon>
-                  Resumen de Arqueos de Caja
+                  <span>Resumen de Arqueos de Caja</span>
                 </h3>
                 <a routerLink="/cash-register" class="text-xs font-bold text-[#FFB300] hover:underline">
                   Ver cortes completos
                 </a>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                  <span class="text-[10px] text-zinc-500 font-sans block">Abiertos</span>
-                  <span class="text-sm font-black text-emerald-400">{{ arq.turnos_abiertos }}</span>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs ops-tabular">
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-400 block">Abiertos</span>
+                  <span class="text-sm font-bold text-emerald-400">{{ arq.turnos_abiertos }}</span>
                 </div>
-                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                  <span class="text-[10px] text-zinc-500 font-sans block">Cerrados</span>
-                  <span class="text-sm font-black text-white">{{ arq.turnos_cerrados }}</span>
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-400 block">Cerrados</span>
+                  <span class="text-sm font-bold text-white">{{ arq.turnos_cerrados }}</span>
                 </div>
-                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                  <span class="text-[10px] text-zinc-500 font-sans block">Faltantes</span>
-                  <span class="text-sm font-black text-red-400">{{ arq.faltantes_count }}</span>
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-400 block">Faltantes</span>
+                  <span class="text-sm font-bold text-rose-400">{{ arq.faltantes_count }}</span>
                 </div>
-                <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                  <span class="text-[10px] text-zinc-500 font-sans block">Dif. Neta</span>
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-400 block">Sobrantes</span>
+                  <span class="text-sm font-bold text-cyan-300">{{ arq.sobrantes_count }}</span>
+                </div>
+                <div class="col-span-2 sm:col-span-1 bg-[#0B0B0D] border border-white/10 rounded-xl p-3">
+                  <span class="text-[10px] text-zinc-400 block">Dif. Neta</span>
                   <span
-                    class="text-sm font-black"
-                    [class]="arq.diferencia_acumulada === 0 ? 'text-emerald-400' : arq.diferencia_acumulada > 0 ? 'text-cyan-300' : 'text-red-400'"
+                    class="text-sm font-bold"
+                    [class]="arq.diferencia_acumulada === 0 ? 'text-emerald-400' : arq.diferencia_acumulada > 0 ? 'text-cyan-300' : 'text-rose-400'"
                   >
-                    {{ arq.diferencia_acumulada >= 0 ? '+' : '' }}&#36;{{ arq.diferencia_acumulada | number:'1.2-2' }}
+                    {{ arq.diferencia_acumulada >= 0 ? '+' : '' }}${{ arq.diferencia_acumulada | number:'1.2-2' }}
                   </span>
                 </div>
               </div>
@@ -187,16 +184,19 @@
       @if (marginReport(); as mr) {
         <section
           data-testid="sales-margin-section"
-          class="bg-[#181818] border border-white/10 rounded-2xl p-6 space-y-5"
+          class="ops-surface rounded-2xl p-4 sm:p-6 space-y-5"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+              <h3 class="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-2">
                 <lucide-icon name="pie-chart" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
-                Rentabilidad Real y Márgenes (Fase 4)
+                <span>Rentabilidad Real y Márgenes</span>
               </h3>
-              <p class="text-[11px] text-zinc-500 mt-0.5">
-                Basado en snapshots históricos de costo al momento de cada venta.
+              <p class="text-[11px] text-zinc-400 mt-0.5 ops-tabular">
+                Snapshots de costo al momento de cada venta
+                @if (mr.resumen.fecha_inicio && mr.resumen.fecha_fin) {
+                  · Periodo {{ mr.resumen.fecha_inicio }} a {{ mr.resumen.fecha_fin }}
+                }
               </p>
             </div>
             <a routerLink="/inventory" class="text-xs font-bold text-[#FFB300] hover:underline">
@@ -204,29 +204,48 @@
             </a>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5">
-              <span class="text-[10px] text-zinc-500 font-sans block">Ingreso Neto</span>
-              <span class="text-base font-black text-white">&#36;{{ mr.resumen.ingreso_neto | number:'1.2-2' }}</span>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 ops-tabular">
+            <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5">
+              <span class="text-[11px] text-zinc-400 block">Ingreso Neto</span>
+              <span class="text-base font-bold text-white">${{ mr.resumen.ingreso_neto | number:'1.2-2' }}</span>
             </div>
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5">
-              <span class="text-[10px] text-zinc-500 font-sans block">Costo de Ventas</span>
-              <span class="text-base font-black text-amber-300">&#36;{{ mr.resumen.costo_ventas | number:'1.2-2' }}</span>
+            <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5">
+              <span class="text-[11px] text-zinc-400 block">Costo de Ventas</span>
+              <span class="text-base font-bold text-amber-300">${{ mr.resumen.costo_ventas | number:'1.2-2' }}</span>
             </div>
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5">
-              <span class="text-[10px] text-zinc-500 font-sans block">Utilidad Bruta</span>
-              <span class="text-base font-black text-emerald-400">&#36;{{ mr.resumen.utilidad_bruta | number:'1.2-2' }}</span>
+            <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5">
+              <span class="text-[11px] text-zinc-400 block">Utilidad Bruta</span>
+              <span class="text-base font-bold text-emerald-400">${{ mr.resumen.utilidad_bruta | number:'1.2-2' }}</span>
             </div>
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5">
-              <span class="text-[10px] text-zinc-500 font-sans block">Margen Bruto</span>
-              <span class="text-base font-black text-cyan-300">{{ mr.resumen.margen_bruto_pct | number:'1.1-2' }}%</span>
+            <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5">
+              <span class="text-[11px] text-zinc-400 block">Margen Bruto</span>
+              <span class="text-base font-bold text-cyan-300">{{ mr.resumen.margen_bruto_pct | number:'1.1-2' }}%</span>
             </div>
           </div>
 
           @if (mr.productos.length > 0) {
-            <div class="overflow-x-auto">
+            <!-- Tarjetas móviles sin scroll horizontal -->
+            <div class="md:hidden space-y-2.5">
+              @for (row of mr.productos.slice(0, 12); track $index) {
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3 space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-white truncate">{{ row.nombre_producto }}</span>
+                    <span class="font-bold ops-tabular shrink-0" [class]="row.margen_bruto_pct >= 60 ? 'text-emerald-400' : row.margen_bruto_pct >= 35 ? 'text-amber-300' : 'text-rose-400'">
+                      {{ row.margen_bruto_pct | number:'1.1-1' }}%
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 ops-tabular">
+                    <span>{{ row.unidades_vendidas }} uds · Ing: ${{ row.ingreso_neto | number:'1.2-2' }}</span>
+                    <span>Costo: ${{ row.costo_ventas | number:'1.2-2' }} · Util: <strong class="text-emerald-300">${{ row.utilidad_bruta | number:'1.2-2' }}</strong></span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Tabla Desktop -->
+            <div class="hidden md:block overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="text-[10px] uppercase tracking-wider text-zinc-500 border-b border-white/10">
+                <thead class="text-[10px] uppercase tracking-wider text-zinc-400 border-b border-white/10">
                   <tr>
                     <th class="py-2 pr-3">Platillo / Variante</th>
                     <th class="py-2 px-3 text-right">Uds.</th>
@@ -236,14 +255,14 @@
                     <th class="py-2 pl-3 text-right">Margen</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-white/5 font-mono">
+                <tbody class="divide-y divide-white/8 ops-tabular">
                   @for (row of mr.productos.slice(0, 12); track $index) {
                     <tr>
-                      <td class="py-2.5 pr-3 font-sans font-semibold text-zinc-200">{{ row.nombre_producto }}</td>
+                      <td class="py-2.5 pr-3 font-semibold text-zinc-100">{{ row.nombre_producto }}</td>
                       <td class="py-2.5 px-3 text-right text-zinc-300">{{ row.unidades_vendidas }}</td>
-                      <td class="py-2.5 px-3 text-right text-white">&#36;{{ row.ingreso_neto | number:'1.2-2' }}</td>
-                      <td class="py-2.5 px-3 text-right text-amber-300">&#36;{{ row.costo_ventas | number:'1.2-2' }}</td>
-                      <td class="py-2.5 px-3 text-right text-emerald-300">&#36;{{ row.utilidad_bruta | number:'1.2-2' }}</td>
+                      <td class="py-2.5 px-3 text-right text-white">${{ row.ingreso_neto | number:'1.2-2' }}</td>
+                      <td class="py-2.5 px-3 text-right text-amber-300">${{ row.costo_ventas | number:'1.2-2' }}</td>
+                      <td class="py-2.5 px-3 text-right text-emerald-300 font-semibold">${{ row.utilidad_bruta | number:'1.2-2' }}</td>
                       <td class="py-2.5 pl-3 text-right font-bold" [class]="row.margen_bruto_pct >= 60 ? 'text-emerald-400' : row.margen_bruto_pct >= 35 ? 'text-amber-300' : 'text-rose-400'">
                         {{ row.margen_bruto_pct | number:'1.1-1' }}%
                       </td>
@@ -256,7 +275,7 @@
         </section>
       }
  
-      <!-- Tabla de Transacciones -->
+      <!-- Tabla / Lista de Transacciones -->
       <app-sales-transactions 
         [orders]="filteredOrders()" 
         [selectedServiceType]="selectedServiceType()"

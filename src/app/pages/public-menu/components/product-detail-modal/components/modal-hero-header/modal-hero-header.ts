@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, computed, inject, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
@@ -10,68 +10,59 @@ import { CustomizationStore } from '../../store/customization.store';
   imports: [CommonModule, LucideAngularModule, CurrencyMxnPipe],
   template: `
     @if (store.product(); as p) {
-      <!-- 1. Imagen de Cabecera con Botón de Cierre Ergonómico y Espacio Generoso -->
-      <div class="relative h-44 sm:h-52 bg-zinc-950 shrink-0 overflow-hidden">
-        @if (p.imagen_url) {
-          <img [src]="p.imagen_url" [alt]="p.nombre" class="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 scale-110">
-          <img [src]="p.imagen_url" [alt]="p.nombre" class="relative w-full h-full object-contain p-3 drop-shadow-2xl">
-          <div class="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/50 to-transparent pointer-events-none"></div>
+      <!-- 1. Imagen de Cabecera con Botón de Cierre Ergonómico -->
+      <div class="relative h-44 sm:h-52 bg-[#100c09] shrink-0 overflow-hidden">
+        @if (heroImageUrl(); as imgUrl) {
+          <img [src]="imgUrl" [alt]="p.nombre" class="absolute inset-0 w-full h-full object-cover blur-2xl opacity-35 scale-110 pointer-events-none" />
+          <img [src]="imgUrl" [alt]="p.nombre" class="relative w-full h-full object-contain p-3 drop-shadow-[0_12px_24px_rgba(0,0,0,0.6)]" />
         } @else {
-          <div class="w-full h-full flex items-center justify-center text-gray-400">
-            <lucide-icon name="image" class="h-10 w-10"></lucide-icon>
+          <div class="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#2a2019] to-[#19130f] text-[#a99b8b]">
+            <lucide-icon name="utensils" class="h-10 w-10 opacity-80" [strokeWidth]="1.75"></lucide-icon>
+            <span class="text-xs font-medium opacity-85">Sin foto</span>
           </div>
         }
 
-        <!-- Botón de Cierre Táctil -->
-        <button 
+        <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1c1612] via-[#1c1612]/45 to-transparent pointer-events-none"></div>
+
+        <!-- Botón de Cierre Táctil >= 44px -->
+        <button
           type="button"
-          (click)="onClose.emit()" 
-          class="absolute top-2.5 right-2.5 w-9 h-9 sm:w-10 sm:h-10 bg-black/60 hover:bg-black/80 active:scale-90 text-white rounded-full backdrop-blur-md transition flex items-center justify-center z-20 cursor-pointer touch-manipulation shadow-md"
-          title="Cerrar modal"
-          aria-label="Cerrar modal"
+          (click)="onClose.emit()"
+          class="absolute top-3 right-3 w-11 h-11 bg-[#241c16]/90 hover:bg-[#2e241c] active:scale-[0.95] text-[#f7f0e6] border border-[#ffe8cc]/22 rounded-xl backdrop-blur-md transition-[background-color,transform] duration-150 flex items-center justify-center z-20 cursor-pointer touch-manipulation shadow-[0_6px_18px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+          title="Cerrar ventana"
+          aria-label="Cerrar ventana"
         >
-          <lucide-icon name="x" class="h-4 w-4 sm:h-5 sm:w-5"></lucide-icon>
+          <lucide-icon name="x" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
         </button>
       </div>
 
-      <!-- 2. Título, Resumen de Precio y Descripción Completa -->
-      <div class="px-4 sm:px-5 py-2 sm:py-2.5 bg-[#F8F5EE] border-b border-[#E2D7B7]/40">
-        <!-- Fila 1: Nombre del Producto + Precio Base + Badge Personalizable -->
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-black text-gray-900 leading-tight">
+      <!-- 2. Título, Resumen de Precio y Descripción -->
+      <div class="px-4 sm:px-5 pt-2.5 pb-3 bg-[#1c1612] border-b border-[#ffe8cc]/16">
+        <div class="flex items-start justify-between gap-3">
+          <h3 class="font-serif text-lg sm:text-xl font-bold text-[#f7f0e6] leading-tight tracking-tight min-w-0">
             {{ p.nombre }}
           </h3>
 
-          <div class="flex items-center gap-2 shrink-0">
-            <!-- Precio base para producto simple -->
-            @if (!(p.variants && p.variants.length > 0)) {
-              <div class="flex items-baseline gap-1">
-                @if (p.descuento && p.descuento > 0) {
-                  <span class="text-xs sm:text-sm font-black text-orange-600 tabular-nums">
-                    {{ (p.precio! - p.descuento!) | currencyMxn }}
-                  </span>
-                  <del class="text-[10px] text-gray-400 font-medium">
-                    {{ p.precio! | currencyMxn }}
-                  </del>
-                } @else {
-                  <span class="text-xs sm:text-sm font-black text-orange-600 tabular-nums">
-                    {{ p.precio! | currencyMxn }}
-                  </span>
-                }
-              </div>
-            }
-
-            @if ((p.variants && p.variants.length > 0) || (p.modifiers && p.modifiers.length > 0)) {
-              <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-black uppercase tracking-wide">
-                Personalizable
-              </span>
-            }
-          </div>
+          @if (!(p.variants && p.variants.length > 0)) {
+            <div class="flex flex-col items-end shrink-0 leading-tight">
+              @if (p.descuento && p.descuento > 0) {
+                <del class="text-xs text-[#a99b8b] font-medium tabular-nums">
+                  {{ p.precio! | currencyMxn }}
+                </del>
+                <span class="text-sm sm:text-base font-extrabold text-emerald-300 tabular-nums">
+                  {{ Math.max(0, (p.precio || 0) - (p.descuento || 0)) | currencyMxn }}
+                </span>
+              } @else {
+                <span class="text-sm sm:text-base font-extrabold text-[#ffb300] tabular-nums">
+                  {{ (p.precio || 0) | currencyMxn }}
+                </span>
+              }
+            </div>
+          }
         </div>
 
-        <!-- Fila 2: Descripción Completa a Ancho Total -->
         @if (p.descripcion) {
-          <p class="text-[11px] sm:text-xs text-gray-600 leading-snug mt-1 max-h-16 overflow-y-auto custom-scrollbar break-words">
+          <p class="text-xs sm:text-sm text-[#d1c4b4] leading-relaxed mt-1.5 max-h-16 overflow-y-auto menu-scrollbar break-words">
             {{ p.descripcion }}
           </p>
         }
@@ -82,4 +73,10 @@ import { CustomizationStore } from '../../store/customization.store';
 export class ModalHeroHeaderComponent {
   readonly store = inject(CustomizationStore);
   readonly onClose = output<void>();
+  protected readonly Math = Math;
+
+  protected readonly heroImageUrl = computed(() => {
+    const p = this.store.product();
+    return p?.images?.[0]?.url || p?.imagen_url || null;
+  });
 }

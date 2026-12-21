@@ -208,7 +208,7 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
       }
     });
 
-    it('envía 9 parámetros (sin p_mesa_token) en pedido Web normal y 10 parámetros (con p_mesa_token) cuando viene de QR', async () => {
+    it('envía siempre los 12 parámetros canónicos (incluye p_mesa_token, p_codigo_cupon y p_idempotency_key) para cerrar bypass de cobertura', async () => {
       apiSpy.createPublicOrderRequest.and.resolveTo({
         data: { status: 'success', request_id: 50, request_code: 'REQ-50', total: 100 },
         error: null,
@@ -219,18 +219,22 @@ describe('Fase 1 Frontend Contracts (OrdersRequestsService, OrdersService, Produ
         items: [{ producto_id: 1, nombre_producto: 'Burger', cantidad: 1 }],
       });
       const normalPayload = apiSpy.createPublicOrderRequest.calls.mostRecent().args[0];
-      expect('p_mesa_token' in normalPayload).toBeFalse();
-      expect(Object.keys(normalPayload).length).toBe(9);
+      expect(normalPayload.p_mesa_token).toBeNull();
+      expect(normalPayload.p_codigo_cupon).toBeNull();
+      expect(normalPayload.p_idempotency_key).toBeNull();
+      expect(Object.keys(normalPayload).length).toBe(12);
 
       await service.submitRequest({
         tipo_servicio_id: 1,
         numero_mesa: 'M1',
         mesa_token: 'qr-token-abc',
+        idempotency_key: '11111111-2222-4333-8444-555555555555',
         items: [{ producto_id: 1, nombre_producto: 'Burger', cantidad: 1 }],
       });
       const qrPayload = apiSpy.createPublicOrderRequest.calls.mostRecent().args[0];
       expect(qrPayload.p_mesa_token).toBe('qr-token-abc');
-      expect(Object.keys(qrPayload).length).toBe(10);
+      expect(qrPayload.p_idempotency_key).toBe('11111111-2222-4333-8444-555555555555');
+      expect(Object.keys(qrPayload).length).toBe(12);
     });
   });
 

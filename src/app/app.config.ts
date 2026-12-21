@@ -139,6 +139,11 @@ import {
   Play,
   Square,
   Archive,
+  Flame,
+  CakeSlice,
+  Sandwich,
+  CupSoda,
+  Globe,
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -285,6 +290,11 @@ providers: [
         Play,
         Square,
         Archive,
+        Flame,
+        CakeSlice,
+        Sandwich,
+        CupSoda,
+        Globe,
       }),
     ),
   ],

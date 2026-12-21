@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit, computed, PLATFORM_ID } from '@angular/core';
+import { DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
@@ -27,6 +27,7 @@ export class ManageModifiers implements OnInit {
   private fb = inject(FormBuilder);
   private feedback = inject(UserFeedbackService);
   private route = inject(ActivatedRoute);
+  private platformId = inject(PLATFORM_ID);
 
   modifiers = this.modifiersService.modifiers;
   categories = this.modifiersService.categories;
@@ -35,14 +36,40 @@ export class ManageModifiers implements OnInit {
   loading = this.modifiersService.loading;
   initialLoading = this.modifiersService.initialLoading;
 
-  // Filter by category
+  // Filter by category and search
   selectedCategoryId = signal<string | number | null>(null);
+  searchQuery = signal<string>('');
+
+  readonly kpiSummary = computed(() => {
+    const list = this.modifiers();
+    let posActive = 0;
+    let menuVisible = 0;
+    let paused = 0;
+    for (const m of list) {
+      if (m.disponible !== false) posActive++;
+      else paused++;
+      if (m.visible !== false) menuVisible++;
+    }
+    return {
+      total: list.length,
+      posActive,
+      menuVisible,
+      paused,
+    };
+  });
 
   filteredModifiers = computed(() => {
     const mods = this.modifiers();
     const catId = this.selectedCategoryId();
-    if (!catId) return mods;
-    return mods.filter(m => String(m.categoria_id) === String(catId));
+    const q = this.normalize(this.searchQuery());
+
+    return mods.filter((m) => {
+      if (catId && String(m.categoria_id) !== String(catId)) return false;
+      if (q) {
+        return this.normalize(m.nombre).includes(q) || this.normalize(m.sku || '').includes(q);
+      }
+      return true;
+    });
   });
 
   showForm = signal(false);
@@ -308,11 +335,13 @@ export class ManageModifiers implements OnInit {
     this.assignedProductIds.set(ids);
     this.showAssignModal.set(true);
 
-    // Auto-foco en el input de búsqueda para máxima ergonomía
-    setTimeout(() => {
-      const input = document.getElementById('assign-product-search-input') as HTMLInputElement | null;
-      if (input) input.focus();
-    }, 100);
+    // Auto-foco en el input de búsqueda para máxima ergonomía (solo navegador)
+    if (isPlatformBrowser(this.platformId)) {
+      setTimeout(() => {
+        const input = document.getElementById('assign-product-search-input') as HTMLInputElement | null;
+        if (input) input.focus();
+      }, 100);
+    }
   }
 
   async toggleAssignment(product: Product) {

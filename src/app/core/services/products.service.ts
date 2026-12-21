@@ -8,7 +8,7 @@ import { SupabaseService } from '@shared/data-access/supabase.service';
 import { SupabaseStorageService } from '@core/services/supabase-storage.service';
 import { AuthService } from '@auth/data-access/auth.services';
 import { Product, CreateProductDto, UpdateProductDto, ModifierCategory, ModifierSelectionType } from '@core/models/product.model';
-import { ProductsApi } from '@core/api/products.api';
+import { ProductsApi, type CatalogItem86Entity } from '@core/api/products.api';
 import { LoggerService } from '@core/services/logger.service';
 import { isNetworkFailure, PosOfflineCacheService } from '@core/services/pos-offline-cache.service';
 
@@ -205,6 +205,23 @@ export class ProductsService { // ACTÚA COMO STATE / FACADE
   // -----------------------------
   reload() {
     this.productsResource.reload();
+  }
+
+  /**
+   * Switch rápido "86" vía RPC segura para roles operativos (admin, gerente, cajero, mesero, cocinero).
+   */
+  async toggleItemAvailability86(
+    entidad: CatalogItem86Entity,
+    id: number,
+    disponible: boolean
+  ) {
+    const res = await this.api.setCatalogItemAvailability(entidad, id, disponible);
+    if (!res.error) {
+      this.reload();
+    } else {
+      this.logger.error('Error en cambio rápido 86', res.error, 'ProductsService');
+    }
+    return res;
   }
 
   // -----------------------------

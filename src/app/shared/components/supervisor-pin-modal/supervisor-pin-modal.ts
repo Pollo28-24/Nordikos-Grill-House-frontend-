@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   PLATFORM_ID,
   computed,
   effect,
@@ -29,24 +30,26 @@ export interface SupervisorPinConfirmEvent {
   template: `
     @if (isOpen()) {
       <div
-        class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="supervisor-pin-modal-title"
+        (click)="onCancel()"
       >
         <div
-          class="w-full max-w-md bg-[#181818] border border-white/10 rounded-2xl shadow-2xl overflow-hidden text-white"
+          (click)="$event.stopPropagation()"
+          class="w-full max-w-md bg-[#131316] border-t sm:border border-white/14 rounded-t-2xl sm:rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden text-zinc-100 flex flex-col max-h-[92dvh] pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
           <!-- Header -->
-          <div class="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
-            <div class="flex items-start gap-3">
+          <div class="px-5 py-4 border-b border-white/8 flex items-start justify-between gap-3 shrink-0">
+            <div class="flex items-start gap-3 min-w-0">
               <div
-                class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0"
+                class="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center shrink-0"
               >
                 <lucide-icon name="key-round" class="w-5 h-5 text-[#FFB300]" />
               </div>
-              <div>
-                <h2 id="supervisor-pin-modal-title" class="text-base font-black text-white">
+              <div class="min-w-0">
+                <h2 id="supervisor-pin-modal-title" class="text-base font-bold text-zinc-100 leading-tight">
                   {{ title() }}
                 </h2>
                 <p class="text-xs text-zinc-400 mt-0.5 leading-snug">{{ subtitle() }}</p>
@@ -56,17 +59,17 @@ export interface SupervisorPinConfirmEvent {
               type="button"
               (click)="onCancel()"
               [disabled]="busy()"
-              class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
+              class="ops-btn-secondary w-11 px-0 shrink-0"
               aria-label="Cerrar autorización"
             >
               <lucide-icon name="x" class="w-4 h-4" />
             </button>
           </div>
 
-          <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+          <div class="p-5 space-y-4 overflow-y-auto flex-1">
             @if (allowDirectSupervisor() && isSelfSupervisor()) {
               <div
-                class="rounded-xl px-3.5 py-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2.5"
+                class="rounded-xl px-3.5 py-3 bg-emerald-500/10 border border-emerald-500/25 text-emerald-200 text-xs flex items-center gap-2.5"
               >
                 <lucide-icon name="shield-check" class="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
@@ -77,25 +80,26 @@ export interface SupervisorPinConfirmEvent {
             } @else {
               <!-- Selector de supervisor -->
               <div>
-                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+                <label for="sup-pin-authorizer" class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
                   Supervisor que autoriza
                 </label>
                 @if (loadingAuthorizers()) {
-                  <div class="text-xs text-zinc-400 py-2 flex items-center gap-2">
+                  <div class="text-xs text-zinc-400 py-2.5 flex items-center gap-2">
                     <lucide-icon name="loader-2" class="w-4 h-4 animate-spin text-[#FFB300]" />
                     Cargando supervisores autorizados...
                   </div>
                 } @else if (authorizers().length === 0) {
                   <div
-                    class="rounded-xl px-3.5 py-2.5 bg-red-500/10 border border-red-500/30 text-xs text-red-200"
+                    class="rounded-xl px-3.5 py-2.5 bg-red-500/10 border border-red-500/25 text-xs text-red-200"
                   >
                     No hay gerentes ni administradores activos disponibles para autorizar.
                   </div>
                 } @else {
                   <select
+                    id="sup-pin-authorizer"
                     [ngModel]="selectedSupervisorId()"
                     (ngModelChange)="selectedSupervisorId.set($event)"
-                    class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FFB300]"
+                    class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                   >
                     @for (sup of authorizers(); track sup.usuario_id) {
                       <option [value]="sup.usuario_id">
@@ -107,7 +111,7 @@ export interface SupervisorPinConfirmEvent {
                   </select>
 
                   @if (selectedSupervisor() && !selectedSupervisor()!.tiene_pin) {
-                    <p class="mt-1.5 text-[11px] text-amber-300 flex items-center gap-1.5">
+                    <p class="mt-1.5 text-xs text-amber-300 flex items-center gap-1.5">
                       <lucide-icon name="alert-triangle" class="w-3.5 h-3.5 shrink-0" />
                       Este supervisor aún debe entrar a <strong>Mi Perfil → Seguridad y clave</strong> para crear su PIN POS de 4 a 6 dígitos.
                     </p>
@@ -118,13 +122,13 @@ export interface SupervisorPinConfirmEvent {
               <!-- PIN + Teclado táctil -->
               <div>
                 <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                  <label for="sup-pin-input" class="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                     PIN de Autorización (4 a 6 dígitos)
                   </label>
                   <button
                     type="button"
                     (click)="showPin.set(!showPin())"
-                    class="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                    class="min-h-[36px] px-2.5 rounded-lg text-xs text-zinc-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5 cursor-pointer"
                   >
                     <lucide-icon [name]="showPin() ? 'eye-off' : 'eye'" class="w-3.5 h-3.5" />
                     {{ showPin() ? 'Ocultar' : 'Mostrar' }}
@@ -132,6 +136,7 @@ export interface SupervisorPinConfirmEvent {
                 </div>
 
                 <input
+                  id="sup-pin-input"
                   [type]="showPin() ? 'text' : 'password'"
                   inputmode="numeric"
                   maxlength="6"
@@ -139,16 +144,16 @@ export interface SupervisorPinConfirmEvent {
                   [ngModel]="pin()"
                   (ngModelChange)="onPinTyped($event)"
                   placeholder="••••"
-                  class="w-full bg-[#121212] border border-white/15 rounded-xl px-4 py-2.5 text-center text-xl font-black tracking-[0.5em] text-[#FFB300] focus:outline-none focus:border-[#FFB300]"
+                  class="w-full min-h-[48px] bg-[#0B0B0D] border border-white/14 rounded-xl px-4 text-center text-xl font-bold tracking-[0.5em] text-[#FFB300] ops-tabular focus:outline-none focus:border-[#FFB300]"
                 />
 
                 <!-- Teclado numérico táctil POS -->
-                <div class="grid grid-cols-3 gap-2 mt-2.5">
+                <div class="grid grid-cols-3 gap-2 mt-3">
                   @for (digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track digit) {
                     <button
                       type="button"
                       (click)="appendDigit(digit)"
-                      class="h-11 rounded-xl bg-[#232328] hover:bg-[#2c2c33] active:scale-95 text-base font-black text-white border border-white/10 transition cursor-pointer select-none"
+                      class="h-12 rounded-xl bg-[#1B1B20] hover:bg-[#232329] active:scale-[0.97] text-base font-bold text-zinc-100 ops-tabular border border-white/10 transition cursor-pointer select-none"
                     >
                       {{ digit }}
                     </button>
@@ -156,21 +161,21 @@ export interface SupervisorPinConfirmEvent {
                   <button
                     type="button"
                     (click)="pin.set('')"
-                    class="h-11 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-xs font-bold text-zinc-400 border border-white/10 transition cursor-pointer select-none"
+                    class="h-12 rounded-xl bg-[#0B0B0D] hover:bg-[#1B1B20] active:scale-[0.97] text-xs font-semibold text-zinc-400 hover:text-zinc-200 border border-white/10 transition cursor-pointer select-none"
                   >
                     Limpiar
                   </button>
                   <button
                     type="button"
                     (click)="appendDigit('0')"
-                    class="h-11 rounded-xl bg-[#232328] hover:bg-[#2c2c33] active:scale-95 text-base font-black text-white border border-white/10 transition cursor-pointer select-none"
+                    class="h-12 rounded-xl bg-[#1B1B20] hover:bg-[#232329] active:scale-[0.97] text-base font-bold text-zinc-100 ops-tabular border border-white/10 transition cursor-pointer select-none"
                   >
                     0
                   </button>
                   <button
                     type="button"
                     (click)="backspacePin()"
-                    class="h-11 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-zinc-300 border border-white/10 transition flex items-center justify-center cursor-pointer select-none"
+                    class="h-12 rounded-xl bg-[#0B0B0D] hover:bg-[#1B1B20] active:scale-[0.97] text-zinc-300 border border-white/10 transition flex items-center justify-center cursor-pointer select-none"
                     aria-label="Borrar último dígito"
                   >
                     <lucide-icon name="delete" class="w-4 h-4" />
@@ -182,18 +187,19 @@ export interface SupervisorPinConfirmEvent {
             <!-- Motivo de auditoría -->
             @if (requireReason()) {
               <div>
-                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+                <label for="sup-pin-reason" class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
                   {{ reasonLabel() }} <span class="text-red-400">*</span>
                 </label>
                 <textarea
+                  id="sup-pin-reason"
                   rows="2"
                   maxlength="250"
                   [ngModel]="motivo()"
                   (ngModelChange)="motivo.set($event)"
                   [placeholder]="reasonPlaceholder()"
-                  class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FFB300] resize-none"
+                  class="w-full bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#FFB300] resize-none"
                 ></textarea>
-                <p class="text-[11px] text-zinc-500 mt-1">
+                <p class="text-xs text-zinc-400 mt-1">
                   Mínimo 5 caracteres. Se registrará en la bitácora inmutable de auditoría.
                 </p>
               </div>
@@ -202,19 +208,19 @@ export interface SupervisorPinConfirmEvent {
             @if (localError() || errorMessage()) {
               <div
                 role="alert"
-                class="rounded-xl px-3.5 py-2.5 bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-start gap-2"
+                class="rounded-xl px-3.5 py-2.5 bg-red-500/10 border border-red-500/25 text-xs text-red-200 flex items-start gap-2"
               >
                 <lucide-icon name="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                 <span>{{ errorMessage() || localError() }}</span>
               </div>
             }
 
-            <div class="flex items-center justify-end gap-2.5 pt-2">
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
               <button
                 type="button"
                 (click)="onCancel()"
                 [disabled]="busy()"
-                class="h-11 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 cursor-pointer"
+                class="ops-btn-secondary text-xs"
               >
                 Cancelar
               </button>
@@ -222,7 +228,7 @@ export interface SupervisorPinConfirmEvent {
                 type="button"
                 (click)="submit()"
                 [disabled]="!canSubmit() || busy()"
-                class="h-11 px-5 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                class="ops-btn-primary text-xs uppercase tracking-wider"
               >
                 @if (busy()) {
                   <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
@@ -339,6 +345,13 @@ export class SupervisorPinModal {
   backspacePin(): void {
     this.pin.update((prev) => prev.slice(0, -1));
     this.localError.set(null);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscKey(): void {
+    if (this.isOpen() && !this.busy()) {
+      this.onCancel();
+    }
   }
 
   onCancel(): void {

@@ -1,178 +1,275 @@
-<app-navbar/>
-<div class="min-h-screen bg-zinc-950 text-zinc-100">
+<app-navbar />
 
-  <!-- Main Content -->
-  <main class="container mx-auto px-4 py-8">
-    <div class="max-w-2xl mx-auto space-y-6">
+<div class="min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)]">
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
 
-      <!-- Welcome Card -->
-      <div class="bg-zinc-900 rounded-2xl p-8 border border-zinc-800 text-center">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 mb-4">
-          <lucide-icon name="home" class="w-8 h-8"></lucide-icon>
+    <!-- Operational Header -->
+    <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-white/8">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
+            Hola, {{ staffName() }}
+          </h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/8 border border-white/10 text-xs font-medium text-zinc-300">
+            {{ roleLabel() }}
+          </span>
         </div>
-        <h2 class="text-2xl font-bold mb-2">Bienvenido a Nórdicos</h2>
-        <p class="text-zinc-400 max-w-md mx-auto">
-          Sistema de gestión para Nórdicos Grill House. Selecciona una opción del menú para comenzar.
+        <p class="text-sm text-zinc-400">
+          Centro operativo de Nórdicos Grill House
         </p>
       </div>
 
-      @if (isActiveStaff()) {
-        <div class="bg-zinc-900 rounded-2xl p-5 border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-              <lucide-icon name="chef-hat" class="w-5 h-5 text-[#FFB300]"></lucide-icon>
+      @if (isPosStaff()) {
+        <a
+          routerLink="/cash-register"
+          class="min-h-[44px] px-3.5 py-2 rounded-xl border inline-flex items-center justify-between sm:justify-start gap-2.5 text-xs font-semibold transition-colors shrink-0"
+          [class]="hasOpenCashShift()
+            ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15'
+            : 'bg-amber-500/12 border-amber-500/30 text-amber-300 hover:bg-amber-500/18'"
+        >
+          <span class="inline-flex items-center gap-2 min-w-0">
+            <span
+              class="w-2 h-2 rounded-full shrink-0"
+              [class]="hasOpenCashShift() ? 'bg-emerald-400' : 'bg-amber-400'"
+            ></span>
+            @if (activeShift(); as turno) {
+              <span class="truncate">Caja {{ turno.caja_codigo }} abierta</span>
+            } @else if (hasOpenCashShift()) {
+              <span>Caja operativa abierta</span>
+            } @else {
+              <span>Sin turno de caja abierto</span>
+            }
+          </span>
+          <span class="text-zinc-200 underline underline-offset-2 shrink-0">
+            {{ activeShift() ? 'Ver caja' : 'Abrir' }}
+          </span>
+        </a>
+      }
+    </section>
+
+    <!-- Primary Operations Grid -->
+    <section aria-label="Accesos operativos principales" class="space-y-3">
+      <h2 class="text-sm font-semibold text-zinc-300">Operación en turno</h2>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        @if (isPosStaff()) {
+          <a
+            routerLink="/orders/new"
+            class="col-span-2 sm:col-span-1 min-h-[84px] p-4 rounded-xl bg-[#FFB300] hover:bg-[#FFC233] text-[#09090B] flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <lucide-icon name="plus-circle" class="w-5 h-5 shrink-0"></lucide-icon>
+              <lucide-icon name="arrow-right" class="w-4 h-4 opacity-70 shrink-0"></lucide-icon>
             </div>
-            <div>
-              <h3 class="text-sm font-bold text-white">Pantalla de Cocina (KDS)</h3>
-              <p class="text-xs text-zinc-400">
-                Cola en tiempo real por estación (Parrilla, Cocina, Barra) y control de tiempos SLA.
+            <div class="min-w-0">
+              <p class="text-sm font-bold leading-tight">Nueva orden</p>
+              <p class="text-xs text-zinc-900/80 font-medium mt-0.5 truncate">Tomar comanda POS</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/tables"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="armchair" class="w-5 h-5 text-[#FFB300] shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Salón y mesas</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">Estado y cuentas</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/orders/by-service"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="list-ordered" class="w-5 h-5 text-sky-400 shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Comandas</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">Mesa, llevar, a domicilio</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/orders/requests"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+            [class.ops-section-accent]="pendingRequestsCount() > 0"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <lucide-icon name="bell" class="w-5 h-5 text-[#FFB300] shrink-0"></lucide-icon>
+              @if (pendingRequestsCount() > 0) {
+                <span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-bold ops-tabular leading-none">
+                  {{ pendingRequestsCount() }}
+                </span>
+              }
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Solicitudes web</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate ops-tabular">
+                {{ pendingRequestsCount() > 0 ? pendingRequestsCount() + ' pendientes' : 'Buzón al día' }}
               </p>
             </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <a
-              routerLink="/kds"
-              class="px-4 py-2.5 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
-            >
-              Abrir KDS
-            </a>
-            <a
-              routerLink="/print-station"
-              class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs uppercase tracking-wider border border-zinc-700"
-            >
-              Estación Impresora
-            </a>
-          </div>
-        </div>
-      }
+          </a>
 
-      @if (isPosStaff()) {
-        <div class="bg-zinc-900 rounded-2xl p-5 sm:p-6 border border-zinc-800 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                <lucide-icon name="wallet" class="w-5 h-5 text-amber-400"></lucide-icon>
-              </div>
-              <div>
-                <h3 class="text-sm font-bold text-white">Estado Operativo POS y Caja</h3>
-                @if (activeShift(); as turno) {
-                  <p class="text-xs text-emerald-400 font-medium">
-                    Turno abierto en {{ turno.caja_codigo }} ({{ turno.caja_nombre }})
-                  </p>
-                } @else if (hasOpenCashShift()) {
-                  <p class="text-xs text-emerald-400 font-medium">
-                    Existe al menos una caja operativa abierta en sucursal
-                  </p>
-                } @else {
-                  <p class="text-xs text-amber-300 font-medium">
-                    Sin turno abierto · Abre caja antes de registrar cobros
-                  </p>
-                }
-              </div>
+          <a
+            routerLink="/cash-register"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="calculator" class="w-5 h-5 text-emerald-400 shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Caja y arqueo</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">
+                {{ activeShift() ? activeShift()!.caja_codigo : 'Turnos y cortes' }}
+              </p>
             </div>
-            <a
-              routerLink="/cash-register"
-              class="px-4 py-2 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider"
-            >
-              {{ activeShift() ? 'Gestionar Caja' : 'Abrir Caja' }}
-            </a>
-          </div>
+          </a>
+        }
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-bold">
-            <a
-              routerLink="/tables"
-              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
-            >
-              <lucide-icon name="armchair" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
-              <span>Salón y Mesas</span>
-            </a>
-            <a
-              routerLink="/orders/new"
-              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
-            >
-              <lucide-icon name="plus-circle" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
-              <span>Nueva Orden</span>
-            </a>
-            <a
-              routerLink="/orders/by-service"
-              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
-            >
-              <lucide-icon name="list-ordered" class="w-4 h-4 text-cyan-400"></lucide-icon>
-              <span>Comandas Activas</span>
-            </a>
-            <a
-              routerLink="/cash-register"
-              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
-            >
-              <lucide-icon name="calculator" class="w-4 h-4 text-emerald-400"></lucide-icon>
-              <span>Caja y Arqueo Ciego</span>
-            </a>
-            <a
-              routerLink="/print-station"
-              class="px-4 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-2.5 text-zinc-200"
-            >
-              <lucide-icon name="printer" class="w-4 h-4 text-amber-400"></lucide-icon>
-              <span>Estación Impresora</span>
-            </a>
-          </div>
+        @if (isActiveStaff()) {
+          <a
+            routerLink="/kds"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="chef-hat" class="w-5 h-5 text-[#FFB300] shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Cocina (KDS)</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">Parrilla, cocina y barra</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/print-station"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="printer" class="w-5 h-5 text-amber-400 shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Impresora</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">Tickets Bluetooth</p>
+            </div>
+          </a>
+        }
+
+        @if (isPosStaff() || isDeliveryStaff()) {
+          <a
+            routerLink="/delivery"
+            class="min-h-[84px] p-4 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex flex-col justify-between gap-2 active:scale-[0.98] transition-all select-none ops-focus min-w-0"
+          >
+            <lucide-icon name="bike" class="w-5 h-5 text-amber-400 shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 leading-tight truncate">Reparto</p>
+              <p class="text-xs text-zinc-400 mt-0.5 truncate">Entregas a domicilio</p>
+            </div>
+          </a>
+        }
+      </div>
+    </section>
+
+    <!-- Admin Secondary Row -->
+    @if (isAdminOrManager()) {
+      <section aria-label="Gestión y reportes" class="space-y-3">
+        <h2 class="text-sm font-semibold text-zinc-300">Gestión y control</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <a
+            routerLink="/sales"
+            class="min-h-[56px] px-4 py-3 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex items-center gap-3 active:scale-[0.99] transition-all ops-focus min-w-0"
+          >
+            <lucide-icon name="trending-up" class="w-4 h-4 text-[#FFB300] shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 truncate">Ventas y KPIs</p>
+              <p class="text-xs text-zinc-400 truncate">Ingresos y corte diario</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/inventory"
+            class="min-h-[56px] px-4 py-3 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex items-center gap-3 active:scale-[0.99] transition-all ops-focus min-w-0"
+          >
+            <lucide-icon name="package-search" class="w-4 h-4 text-[#FFB300] shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 truncate">Inventario</p>
+              <p class="text-xs text-zinc-400 truncate">Insumos y existencias</p>
+            </div>
+          </a>
+
+          <a
+            routerLink="/marketing"
+            class="min-h-[56px] px-4 py-3 rounded-xl ops-surface hover:bg-[#1B1B20] hover:border-white/14 flex items-center gap-3 active:scale-[0.99] transition-all ops-focus min-w-0"
+          >
+            <lucide-icon name="tag" class="w-4 h-4 text-[#FFB300] shrink-0"></lucide-icon>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-100 truncate">Marketing y Domicilio</p>
+              <p class="text-xs text-zinc-400 truncate">Cupones y zonas</p>
+            </div>
+          </a>
         </div>
-      }
+      </section>
+    }
 
-      <!-- QR Code & Menu Link Section -->
-      <div class="bg-zinc-900 rounded-2xl p-6 sm:p-8 border border-zinc-800">
-        <div class="text-center mb-6">
-          <h3 class="text-lg font-semibold mb-1">Menú QR</h3>
-          <p class="text-zinc-400 text-sm">Escanea el código para acceder al menú público</p>
-        </div>
-
-        <!-- QR Image -->
-        <div class="flex justify-center mb-6">
-          <div class="bg-white p-4 rounded-xl shadow-xl">
-            <img 
-              src="assets/Qr/menuQR.png" 
-              alt="QR del menú de Nórdicos"
-              width="224"
-              height="252"
-              class="w-56 h-auto max-h-56 object-contain"
+    <!-- Public Menu QR Utility -->
+    <section aria-label="Menú QR para clientes" class="ops-surface rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center gap-6">
+        <div class="flex justify-center md:justify-start shrink-0">
+          <div class="bg-white p-3 rounded-xl border border-white/10">
+            <img
+              src="assets/Qr/menuQR.png?v=2"
+              alt="Código QR del menú público de Nórdicos"
+              width="176"
+              height="176"
+              class="w-36 sm:w-44 h-auto object-contain"
             />
           </div>
         </div>
 
-        <!-- Menu Link -->
-        <div class="bg-zinc-800 rounded-xl p-4 mb-6">
-          <p class="text-zinc-400 text-xs mb-2 uppercase tracking-wider">Enlace del menú</p>
-          <a 
-            [href]="menuUrl" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            class="text-amber-400 hover:text-amber-300 text-sm font-medium break-all transition-colors"
-          >
-            {{ menuUrl }}
-          </a>
-        </div>
+        <div class="flex-1 min-w-0 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-zinc-100">Menú público QR</h2>
+            <p class="text-sm text-zinc-400 mt-1">
+              Comparte el menú digital con comensales en mesa o para pedidos por WhatsApp.
+            </p>
+          </div>
 
-        <!-- Action Buttons -->
-        <div class="flex flex-col sm:flex-row gap-3">
-          <button
-            (click)="copyLink()"
-            class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl font-medium transition-all"
-          >
-            <lucide-icon name="copy" class="w-5 h-5"></lucide-icon>
-            <span>Copiar Enlace</span>
-          </button>
+          <div class="rounded-xl bg-[#0B0B0D] border border-white/10 px-3.5 py-2.5 min-w-0">
+            <p class="text-[11px] font-medium text-zinc-500 mb-1">Enlace directo</p>
+            <a
+              [href]="menuUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-[#FFB300] hover:text-[#FFC233] font-medium break-all transition-colors"
+            >
+              {{ menuUrl }}
+            </a>
+          </div>
 
-          <button
-            (click)="shareWhatsApp()"
-            class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-500 text-white rounded-xl font-medium transition-all"
-          >
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-            </svg>
-            <span>Compartir WhatsApp</span>
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <a
+              href="assets/Qr/menuQR.png?v=2"
+              download="menu-qr-nordicos.png"
+              class="ops-btn-secondary px-4 text-sm w-full"
+            >
+              <lucide-icon name="download" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Descargar QR</span>
+            </a>
+
+            <button
+              type="button"
+              (click)="copyLink()"
+              class="ops-btn-secondary px-4 text-sm w-full"
+            >
+              <lucide-icon name="copy" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Copiar enlace</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="shareWhatsApp()"
+              class="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 active:scale-[0.97] transition-all cursor-pointer ops-focus w-full"
+            >
+              <lucide-icon name="share-2" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Compartir WhatsApp</span>
+            </button>
+          </div>
         </div>
       </div>
+    </section>
 
-    </div>
   </main>
 </div>

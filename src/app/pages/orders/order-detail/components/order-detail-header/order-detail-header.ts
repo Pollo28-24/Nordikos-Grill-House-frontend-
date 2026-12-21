@@ -3,6 +3,7 @@ import { CommonModule, NgClass } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderPolicy } from '@core/domain/order/order.policy';
 import { UserRole } from '@core/domain/order/order.types';
+import { formatDeliveryStateLabel } from '@core/models/growth.model';
 
 @Component({
   selector: 'app-order-detail-header',
@@ -10,78 +11,84 @@ import { UserRole } from '@core/domain/order/order.types';
   imports: [CommonModule, NgClass, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col gap-5 mb-6 animate-in fade-in slide-in-from-top-3 duration-300">
+    <div class="flex flex-col gap-4 mb-5">
       <!-- Fila 1: Botón Regresar, Título y Estados -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5">
-          <button 
-            (click)="goBack.emit()" 
-            class="w-10 h-10 flex items-center justify-center rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white transition duration-200 active:scale-95 shrink-0 cursor-pointer" 
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            (click)="goBack.emit()"
+            class="ops-btn-secondary w-11 px-0 shrink-0"
             title="Volver"
+            aria-label="Volver"
           >
             <lucide-icon name="chevron-left" class="w-5 h-5" />
           </button>
-          <div class="flex flex-col min-w-0">
-            <span class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest leading-none mb-1">Detalle de la Orden</span>
-            <div class="flex items-baseline gap-2 flex-wrap">
-              <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
-                Orden #{{ order()?.numero_orden || orderId() }}
-              </h1>
-              @if (order()?.numero_orden && orderId() && ('' + order()?.numero_orden !== orderId())) {
-                <span class="text-xs font-mono font-medium text-zinc-400 bg-white/[0.04] px-2 py-0.5 rounded border border-white/5">Ref. #{{ orderId() }}</span>
-              }
-            </div>
+          <div class="flex items-baseline gap-2 flex-wrap min-w-0">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100 leading-tight ops-tabular">
+              Orden #{{ order()?.numero_orden || orderId() }}
+            </h1>
+            @if (order()?.numero_orden && orderId() && ('' + order()?.numero_orden !== orderId())) {
+              <span class="text-xs font-mono font-medium text-zinc-400 bg-[#131316] px-2 py-0.5 rounded-md border border-white/10 ops-tabular">
+                Ref. #{{ orderId() }}
+              </span>
+            }
           </div>
         </div>
 
-        <!-- Fila de Estados Unificados con Indicadores de Pulso -->
+        <!-- Fila de Estados Unificados -->
         @if (order()) {
           <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            <!-- Chip Estado Pedido -->
             <div
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all duration-300"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border"
               [ngClass]="{
-                'bg-zinc-500/10 text-zinc-400 border-zinc-500/20': order()?.estado_pedido === 'pendiente',
-                'bg-blue-500/10 text-blue-400 border-blue-500/20': order()?.estado_pedido === 'confirmado',
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/20': order()?.estado_pedido === 'entregado',
-                'bg-red-500/10 text-red-400 border-red-500/20': order()?.estado_pedido === 'cancelado'
+                'bg-zinc-500/12 text-zinc-300 border-zinc-500/25': order()?.estado_pedido === 'pendiente',
+                'bg-sky-500/12 text-sky-300 border-sky-500/25': order()?.estado_pedido === 'confirmado',
+                'bg-emerald-500/12 text-emerald-300 border-emerald-500/25': order()?.estado_pedido === 'entregado',
+                'bg-red-500/12 text-red-300 border-red-500/25': order()?.estado_pedido === 'cancelado'
               }"
             >
               <span class="w-2 h-2 rounded-full"
                 [ngClass]="{
-                  'bg-zinc-500': order()?.estado_pedido === 'pendiente',
-                  'bg-blue-400 animate-pulse shadow-[0_0_8px_rgba(96,165,250,0.6)]': order()?.estado_pedido === 'confirmado',
-                  'bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]': order()?.estado_pedido === 'entregado',
+                  'bg-zinc-400': order()?.estado_pedido === 'pendiente',
+                  'bg-sky-400': order()?.estado_pedido === 'confirmado',
+                  'bg-emerald-400': order()?.estado_pedido === 'entregado',
                   'bg-red-400': order()?.estado_pedido === 'cancelado'
                 }"></span>
               <span>{{ order()?.estado_pedido }}</span>
             </div>
 
-            <!-- Chip Estado Pago -->
             <div
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all duration-300"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border"
               [ngClass]="{
-                'bg-rose-500/10 text-rose-400 border-rose-500/20': order()?.estado_pago === 'pendiente',
-                'bg-amber-500/10 text-amber-300 border-amber-500/20': order()?.estado_pago === 'parcial',
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/20': order()?.estado_pago === 'pagado',
-                'bg-red-500/10 text-red-400 border-red-500/20': order()?.estado_pago === 'fallido',
-                'bg-purple-500/10 text-purple-400 border-purple-500/20': order()?.estado_pago === 'reembolsado'
+                'bg-rose-500/12 text-rose-300 border-rose-500/25': order()?.estado_pago === 'pendiente',
+                'bg-amber-500/12 text-amber-300 border-amber-500/25': order()?.estado_pago === 'parcial',
+                'bg-emerald-500/12 text-emerald-300 border-emerald-500/25': order()?.estado_pago === 'pagado',
+                'bg-red-500/12 text-red-300 border-red-500/25': order()?.estado_pago === 'fallido',
+                'bg-purple-500/12 text-purple-300 border-purple-500/25': order()?.estado_pago === 'reembolsado'
               }"
             >
               <span class="w-2 h-2 rounded-full"
                 [ngClass]="{
-                  'bg-rose-400 animate-pulse shadow-[0_0_8px_rgba(251,113,133,0.6)]': order()?.estado_pago === 'pendiente',
-                  'bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.6)]': order()?.estado_pago === 'parcial',
-                  'bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]': order()?.estado_pago === 'pagado',
+                  'bg-rose-400': order()?.estado_pago === 'pendiente',
+                  'bg-amber-400': order()?.estado_pago === 'parcial',
+                  'bg-emerald-400': order()?.estado_pago === 'pagado',
                   'bg-red-400': order()?.estado_pago === 'fallido',
                   'bg-purple-400': order()?.estado_pago === 'reembolsado'
                 }"></span>
-              <span>Pago: {{ order()?.estado_pago }}</span>
+              <span>{{ order()?.metodo_pago_id === 6 && order()?.estado_pago === 'pendiente' ? 'Transferencia · por confirmar' : ('Pago: ' + order()?.estado_pago) }}</span>
             </div>
+
+            @if (order()?.tipo_servicio_id === 3 && order()?.estado_entrega && order()?.estado_entrega !== 'no_aplica') {
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border bg-amber-500/12 text-amber-300 border-amber-500/25">
+                <lucide-icon name="bike" class="w-3.5 h-3.5" />
+                <span>{{ formatDeliveryLabel(order()?.estado_entrega) }}</span>
+              </div>
+            }
 
             @if (order()?.estado_pago === 'pagado' && (order()?.estado_pedido === 'pendiente' || order()?.estado_pedido === 'confirmado')) {
               <div
-                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-extrabold uppercase tracking-wider border bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border bg-emerald-500/15 text-emerald-200 border-emerald-400/35"
                 data-testid="detail-badge-pagada-falta-entregar"
               >
                 <lucide-icon name="check-circle-2" class="w-3.5 h-3.5 text-emerald-300" />
@@ -91,71 +98,86 @@ import { UserRole } from '@core/domain/order/order.types';
           </div>
         }
       </div>
-      
-      <!-- Fila 2: Botones de Acción Ergonómicos y Menú de Opciones Secundarias -->
+
+      <!-- Fila 2: Botones de Comprobantes y Opciones -->
       @if (order()) {
-        <div class="flex items-center justify-between flex-wrap gap-2.5 mt-1">
-          <!-- Botones Primarios de Comprobantes (POS Toolbar style - 44px touch targets) -->
-          <div class="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-            <button 
+        <div class="flex items-center justify-between flex-wrap gap-2.5">
+          <div class="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center gap-2 flex-1 sm:flex-initial">
+            <button
+              type="button"
               (click)="openTicket.emit('kitchen')"
-              class="h-11 px-3.5 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 active:bg-orange-500/30 text-orange-400 border border-orange-500/20 transition duration-200 active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
+              class="min-h-[44px] px-3.5 rounded-xl bg-orange-500/12 hover:bg-orange-500/20 text-orange-300 border border-orange-500/25 transition-colors active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
               title="Ticket Cocina"
             >
-              <lucide-icon name="chef-hat" class="w-4 h-4 text-orange-400" />
+              <lucide-icon name="chef-hat" class="w-4 h-4 shrink-0" />
               <span>Cocina</span>
             </button>
-            
-            <button 
+
+            <button
+              type="button"
               (click)="openTicket.emit('account')"
-              class="h-11 px-3.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 active:bg-amber-500/30 text-[#FFB300] border border-amber-500/20 transition duration-200 active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
+              class="min-h-[44px] px-3.5 rounded-xl bg-amber-500/12 hover:bg-amber-500/20 text-[#FFB300] border border-amber-500/25 transition-colors active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
               title="Ticket Cuenta"
             >
-              <lucide-icon name="printer" class="w-4 h-4 text-[#FFB300]" />
+              <lucide-icon name="printer" class="w-4 h-4 shrink-0" />
               <span>Cuenta</span>
             </button>
-            
-            <button 
+
+            <button
+              type="button"
               (click)="shareTicketPDF.emit()"
-              class="h-11 px-3.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 active:bg-blue-500/30 text-blue-400 border border-blue-500/20 transition duration-200 active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
+              class="min-h-[44px] px-3.5 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 text-sky-300 border border-sky-500/25 transition-colors active:scale-95 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
               title="Compartir comprobante PDF"
             >
-              <lucide-icon name="file-text" class="w-4 h-4 text-blue-400" />
+              <lucide-icon name="file-text" class="w-4 h-4 shrink-0" />
               <span>PDF</span>
             </button>
           </div>
 
-          <!-- Menú Secundario de Opciones ⋮ (Protección contra clics accidentales de acciones destructivas) -->
           <div class="relative ml-auto">
             <button
+              type="button"
               (click)="toggleMenu()"
-              class="w-11 h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center transition active:scale-95 cursor-pointer"
+              class="ops-btn-secondary w-11 px-0"
               title="Más opciones de orden"
+              aria-label="Más opciones de orden"
+              [attr.aria-expanded]="showMenu()"
             >
               <lucide-icon name="more-vertical" class="w-5 h-5" />
             </button>
 
-            <!-- Menú Desplegable -->
             @if (showMenu()) {
-              <div 
-                class="absolute right-0 top-12 z-50 w-52 rounded-2xl bg-[#1A1A1A] border border-white/10 shadow-2xl p-1.5 animate-in fade-in zoom-in-95 duration-150"
+              <div class="fixed inset-0 z-40" (click)="showMenu.set(false)"></div>
+              <div
+                class="absolute right-0 top-12 z-50 w-56 rounded-xl bg-[#1B1B20] border border-white/14 shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-1.5 space-y-0.5"
               >
                 @if (canCancelOrder()) {
                   <button
+                    type="button"
                     (click)="triggerCancelOrder()"
-                    class="w-full h-10 px-3 rounded-xl hover:bg-red-500/10 active:bg-red-500/20 text-red-400 text-xs font-bold flex items-center gap-2.5 transition cursor-pointer select-none"
+                    class="w-full min-h-[44px] px-3 rounded-lg hover:bg-red-500/12 text-red-300 text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer select-none"
                   >
-                    <lucide-icon name="ban" class="w-4 h-4 text-red-400" />
-                    <span>Cancelar Orden</span>
+                    <lucide-icon name="ban" class="w-4 h-4" />
+                    <span>Cancelar orden</span>
                   </button>
                 }
 
                 <button
+                  type="button"
                   (click)="showMenu.set(false); openTicket.emit('account')"
-                  class="w-full h-10 px-3 rounded-xl hover:bg-white/[0.05] active:bg-white/[0.08] text-zinc-300 text-xs font-bold flex items-center gap-2.5 transition cursor-pointer select-none"
+                  class="w-full min-h-[44px] px-3 rounded-lg hover:bg-white/8 text-zinc-200 text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer select-none"
                 >
                   <lucide-icon name="printer" class="w-4 h-4 text-zinc-400" />
-                  <span>Reimprimir Comprobante</span>
+                  <span>Reimprimir cuenta</span>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="showMenu.set(false); openTicket.emit('kitchen')"
+                  class="w-full min-h-[44px] px-3 rounded-lg hover:bg-white/8 text-zinc-200 text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer select-none"
+                >
+                  <lucide-icon name="chef-hat" class="w-4 h-4 text-zinc-400" />
+                  <span>Reimprimir cocina</span>
                 </button>
               </div>
             }
@@ -190,5 +212,9 @@ export class OrderDetailHeader {
     const o = this.order();
     if (!o) return false;
     return OrderPolicy.canCancelOrder(o, this.role());
+  }
+
+  formatDeliveryLabel(state: string | null | undefined): string {
+    return formatDeliveryStateLabel(state);
   }
 }

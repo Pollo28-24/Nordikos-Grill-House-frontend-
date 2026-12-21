@@ -23,31 +23,31 @@ export interface SalesServiceBreakdown {
     :host { display: block; }
   `],
   template: `
-    <section class="bg-[#181818] border border-white/10 rounded-2xl p-6 shadow-lg shadow-black/25">
-      <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
-        <lucide-icon name="pie-chart" class="w-4 h-4 text-zinc-500"></lucide-icon>
-        Desglose de Ingresos por Servicio
+    <section class="ops-surface rounded-2xl p-4 sm:p-6">
+      <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-5 flex items-center gap-2">
+        <lucide-icon name="pie-chart" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+        <span>Desglose de Ingresos por Servicio</span>
       </h3>
       
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
         
         <!-- Mesa -->
         <div class="flex flex-col">
           <div class="flex justify-between items-end mb-2.5">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-orange-500/10 flex items-center justify-center border border-orange-500/10">
-                <lucide-icon name="utensils" class="w-3.5 h-3.5 text-orange-400"></lucide-icon>
+              <div class="w-8 h-8 rounded-lg bg-orange-500/12 flex items-center justify-center border border-orange-500/25">
+                <lucide-icon name="utensils" class="w-4 h-4 text-orange-400"></lucide-icon>
               </div>
-              <span class="text-xs font-semibold text-zinc-300">Mesas</span>
+              <span class="text-xs font-semibold text-zinc-200">Mesas</span>
             </div>
-            <span class="text-base font-extrabold text-white tracking-tight font-mono">&#36;{{ breakdown().mesa.total | number:'1.0-0' }}</span>
+            <span class="text-base font-bold text-white tracking-tight ops-tabular">&#36;{{ breakdown().mesa.total | number:'1.0-0' }}</span>
           </div>
-          <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-orange-500 to-orange-400 rounded-full transition-all duration-1000" [style.width.%]="breakdown().mesa.percentage"></div>
+          <div class="w-full h-2 bg-[#0B0B0D] rounded-full overflow-hidden border border-white/5">
+            <div class="h-full bg-orange-500 rounded-full transition-all duration-300" [style.width.%]="breakdown().mesa.percentage"></div>
           </div>
-          <div class="flex justify-between items-center mt-2.5">
-            <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">{{ breakdown().mesa.count }} órdenes</span>
-            <span class="text-xs font-black text-orange-400">{{ breakdown().mesa.percentage }}%</span>
+          <div class="flex justify-between items-center mt-2">
+            <span class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider ops-tabular">{{ breakdown().mesa.count }} órdenes</span>
+            <span class="text-xs font-bold text-orange-400 ops-tabular">{{ breakdown().mesa.percentage }}%</span>
           </div>
         </div>
 
@@ -55,19 +55,19 @@ export interface SalesServiceBreakdown {
         <div class="flex flex-col">
           <div class="flex justify-between items-end mb-2.5">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-purple-500/10 flex items-center justify-center border border-purple-500/10">
-                <lucide-icon name="shopping-bag" class="w-3.5 h-3.5 text-purple-400"></lucide-icon>
+              <div class="w-8 h-8 rounded-lg bg-purple-500/12 flex items-center justify-center border border-purple-500/25">
+                <lucide-icon name="shopping-bag" class="w-4 h-4 text-purple-400"></lucide-icon>
               </div>
-              <span class="text-xs font-semibold text-zinc-300">Para Llevar</span>
+              <span class="text-xs font-semibold text-zinc-200">Para Llevar</span>
             </div>
-            <span class="text-base font-extrabold text-white tracking-tight font-mono">&#36;{{ breakdown().llevar.total | number:'1.0-0' }}</span>
+            <span class="text-base font-bold text-white tracking-tight ops-tabular">&#36;{{ breakdown().llevar.total | number:'1.0-0' }}</span>
           </div>
-          <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-purple-500 to-purple-400 rounded-full transition-all duration-1000" [style.width.%]="breakdown().llevar.percentage"></div>
+          <div class="w-full h-2 bg-[#0B0B0D] rounded-full overflow-hidden border border-white/5">
+            <div class="h-full bg-purple-500 rounded-full transition-all duration-300" [style.width.%]="breakdown().llevar.percentage"></div>
           </div>
-          <div class="flex justify-between items-center mt-2.5">
-            <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">{{ breakdown().llevar.count }} órdenes</span>
-            <span class="text-xs font-black text-purple-400">{{ breakdown().llevar.percentage }}%</span>
+          <div class="flex justify-between items-center mt-2">
+            <span class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider ops-tabular">{{ breakdown().llevar.count }} órdenes</span>
+            <span class="text-xs font-bold text-purple-400 ops-tabular">{{ breakdown().llevar.percentage }}%</span>
           </div>
         </div>
 
@@ -75,19 +75,19 @@ export interface SalesServiceBreakdown {
         <div class="flex flex-col">
           <div class="flex justify-between items-end mb-2.5">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-cyan-500/10 flex items-center justify-center border border-cyan-500/10">
-                <lucide-icon name="bike" class="w-3.5 h-3.5 text-cyan-400"></lucide-icon>
+              <div class="w-8 h-8 rounded-lg bg-cyan-500/12 flex items-center justify-center border border-cyan-500/25">
+                <lucide-icon name="bike" class="w-4 h-4 text-cyan-400"></lucide-icon>
               </div>
-              <span class="text-xs font-semibold text-zinc-300">Delivery</span>
+              <span class="text-xs font-semibold text-zinc-200">Delivery</span>
             </div>
-            <span class="text-base font-extrabold text-white tracking-tight font-mono">&#36;{{ breakdown().delivery.total | number:'1.0-0' }}</span>
+            <span class="text-base font-bold text-white tracking-tight ops-tabular">&#36;{{ breakdown().delivery.total | number:'1.0-0' }}</span>
           </div>
-          <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-cyan-500 to-cyan-400 rounded-full transition-all duration-1000" [style.width.%]="breakdown().delivery.percentage"></div>
+          <div class="w-full h-2 bg-[#0B0B0D] rounded-full overflow-hidden border border-white/5">
+            <div class="h-full bg-cyan-500 rounded-full transition-all duration-300" [style.width.%]="breakdown().delivery.percentage"></div>
           </div>
-          <div class="flex justify-between items-center mt-2.5">
-            <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">{{ breakdown().delivery.count }} órdenes</span>
-            <span class="text-xs font-black text-cyan-400">{{ breakdown().delivery.percentage }}%</span>
+          <div class="flex justify-between items-center mt-2">
+            <span class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider ops-tabular">{{ breakdown().delivery.count }} órdenes</span>
+            <span class="text-xs font-bold text-cyan-400 ops-tabular">{{ breakdown().delivery.percentage }}%</span>
           </div>
         </div>
 

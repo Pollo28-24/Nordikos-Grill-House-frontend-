@@ -39,6 +39,61 @@ export class GrowthApi {
     });
   }
 
+  async getPublicDeliveryConfig() {
+    return this.supabase.rpc('get_public_delivery_config');
+  }
+
+  async updateDeliveryConfig(params: {
+    modo: 'por_zonas' | 'sin_limite_tarifa_fija';
+    tarifaFija?: number | null;
+    pedidoMinimoFijo?: number | null;
+    envioGratisDesdeFijo?: number | null;
+    notaEnvio?: string | null;
+    avisarDistanciaMayorKm?: number | null;
+    tiempoDomicilioMin?: number | null;
+    tiempoDomicilioMax?: number | null;
+    tiempoEstimadoLlevarMin?: number | null;
+  }) {
+    return this.supabase.rpc('admin_actualizar_config_domicilio_v1', {
+      p_modo_cobertura_envio: params.modo,
+      p_tarifa_envio_fija: params.tarifaFija ?? null,
+      p_pedido_minimo_envio_fijo: params.pedidoMinimoFijo ?? null,
+      p_envio_gratis_desde_fijo: params.envioGratisDesdeFijo ?? null,
+      p_nota_envio: params.notaEnvio ?? null,
+      p_avisar_distancia_mayor_km: params.avisarDistanciaMayorKm ?? null,
+      p_tiempo_domicilio_min: params.tiempoDomicilioMin ?? null,
+      p_tiempo_domicilio_max: params.tiempoDomicilioMax ?? null,
+      p_tiempo_estimado_llevar_min: params.tiempoEstimadoLlevarMin ?? null,
+    });
+  }
+
+  async getAdminPaymentConfig() {
+    return this.supabase.rpc('admin_obtener_config_pago_v1');
+  }
+
+  async updatePaymentConfig(params: {
+    transferenciaActiva: boolean;
+    beneficiario: string | null;
+    clabe: string | null;
+    institucion: string | null;
+    instrucciones?: string | null;
+  }) {
+    return this.supabase.rpc('admin_actualizar_config_pago_v1', {
+      p_transferencia_activa: params.transferenciaActiva,
+      p_beneficiario: params.beneficiario,
+      p_clabe: params.clabe,
+      p_institucion: params.institucion,
+      p_instrucciones: params.instrucciones ?? null,
+    });
+  }
+
+  async updateSchedule(horarios: Record<string, { abierto: boolean; apertura: string; cierre: string }>, zonaHoraria = 'America/Mexico_City') {
+    return this.supabase.rpc('admin_actualizar_horarios_v1', {
+      p_horarios_json: horarios,
+      p_zona_horaria: zonaHoraria,
+    });
+  }
+
   async listDeliveryZones(): Promise<{ data: DeliveryZone[]; error: unknown }> {
     const res = await this.supabase
       .from('zonas_entrega')

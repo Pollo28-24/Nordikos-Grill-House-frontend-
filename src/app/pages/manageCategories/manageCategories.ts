@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
@@ -54,10 +54,38 @@ export class ManageCategories {
 
   // Local State for Drag & Drop
   localCategories = signal<Category[]>([]);
+  searchQuery = signal('');
   showCreateForm = signal(false);
   newCategoryName = signal('');
   newCategoryDescription = signal('');
   newCategoryStationId = signal<number | null>(null);
+
+  readonly kpiSummary = computed(() => {
+    const list = this.localCategories();
+    let visibles = 0;
+    let totalProducts = 0;
+    for (const c of list) {
+      if (c.visible !== false) visibles++;
+      totalProducts += Number(c.products_count || 0);
+    }
+    return {
+      total: list.length,
+      visibles,
+      ocultas: Math.max(0, list.length - visibles),
+      totalProducts,
+    };
+  });
+
+  readonly filteredCategories = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const list = this.localCategories();
+    if (!q) return list;
+    return list.filter(
+      (c) =>
+        (c.nombre || '').toLowerCase().includes(q) ||
+        (c.descripcion || '').toLowerCase().includes(q)
+    );
+  });
 
   constructor() {
     // Sincronizar categorías locales cuando el servicio cargue datos

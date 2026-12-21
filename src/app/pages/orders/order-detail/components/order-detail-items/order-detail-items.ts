@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { OrderPolicy } from '@core/domain/order/order.policy';
@@ -10,74 +10,84 @@ import { SyncStatus, UserRole } from '@core/domain/order/order.types';
   imports: [CommonModule, DecimalPipe, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-3 mb-6 animate-in fade-in slide-in-from-top-3 duration-300">
-      
-      <!-- Cabecera de la sección de productos -->
-      <div class="flex items-center justify-between px-1">
-        <h3 class="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest">Productos en la Orden</h3>
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <h3 class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Productos en la orden</h3>
+        <span class="text-xs font-semibold text-zinc-400 ops-tabular">
+          {{ activeUnitsCount() }} {{ activeUnitsCount() === 1 ? 'unidad activa' : 'unidades activas' }}
+        </span>
       </div>
-      
-      <!-- Contenedor Unificado de Items -->
-      <div class="rounded-2xl bg-[#1A1A1A] border border-white/10 overflow-hidden shadow-sm">
-        <div class="divide-y divide-white/5">
+
+      <div class="rounded-2xl ops-surface overflow-hidden">
+        <div class="divide-y divide-white/8">
           @for (item of items(); track item.id) {
-            <div 
-              class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group hover:bg-white/[0.01] transition duration-150"
-              [class.opacity-40]="item.estado === 'cancelado'"
+            <div
+              class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              [class.opacity-45]="item.estado === 'cancelado'"
             >
-              
-              <!-- Información de Item -->
               <div class="flex-grow min-w-0 pr-2">
-                <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap sm:flex-nowrap">
-                  <!-- Cantidad Badge -->
-                  <span class="w-7 h-7 rounded-lg bg-white/[0.04] text-zinc-200 border border-white/10 flex items-center justify-center text-xs font-black shrink-0">
+                <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                  <span class="w-7 h-7 rounded-lg bg-[#1B1B20] text-zinc-100 border border-white/10 flex items-center justify-center text-xs font-bold ops-tabular shrink-0">
                     {{ item.cantidad }}
                   </span>
-                  
-                  <span 
-                    class="font-extrabold text-sm sm:text-base truncate"
-                    [class.text-white]="item.estado !== 'cancelado'"
+
+                  <span
+                    class="font-semibold text-sm sm:text-base truncate"
+                    [class.text-zinc-100]="item.estado !== 'cancelado'"
                     [class.text-zinc-500]="item.estado === 'cancelado'"
                     [class.line-through]="item.estado === 'cancelado'"
                   >
                     {{ item.nombre_producto }}
                   </span>
 
-                  <!-- Badge de Estado Cancelado -->
-                  @if (item.estado === 'cancelado') {
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20 shrink-0">
-                      Cancelado {{ item.motivo_ajuste ? '(' + item.motivo_ajuste + ')' : '' }}
+                  @if (item.ronda && item.ronda > 1) {
+                    <span class="text-[11px] font-semibold text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded-md border border-amber-500/25 ops-tabular shrink-0">
+                      Ronda {{ item.ronda }}
                     </span>
                   }
 
-                  <!-- Micro-badge de Sincronización Optimista (SyncStatus) -->
+                  @if (item.estado !== 'cancelado' && item.estado_cocina) {
+                    <span
+                      class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border shrink-0"
+                      [class]="kitchenStateBadgeClass(item.estado_cocina)"
+                    >
+                      {{ formatKitchenState(item.estado_cocina) }}
+                    </span>
+                  }
+
+                  @if (item.estado === 'cancelado') {
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-red-300 bg-red-500/12 px-2 py-0.5 rounded-md border border-red-500/25 shrink-0">
+                      Cancelado {{ (item.motivo_cancelacion || item.motivo_ajuste) ? '(' + (item.motivo_cancelacion || item.motivo_ajuste) + ')' : '' }}
+                    </span>
+                  }
+
                   @if (getItemSyncStatus(item.id); as status) {
                     @if (status === 'SYNCING') {
-                      <span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20" title="Sincronizando con servidor...">
-                        <lucide-icon name="loader-2" class="w-2.5 h-2.5 animate-spin" />
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25" title="Sincronizando con servidor...">
+                        <lucide-icon name="loader-2" class="w-3 h-3 animate-spin" />
                         <span>Sincronizando</span>
                       </span>
                     } @else if (status === 'RETRYING') {
-                      <span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase text-orange-400 bg-orange-500/10 px-1.5 py-0.5 rounded border border-orange-500/20" title="Reintentando por intermitencia de red...">
-                        <lucide-icon name="refresh-cw" class="w-2.5 h-2.5 animate-spin" />
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-orange-300 bg-orange-500/12 px-1.5 py-0.5 rounded border border-orange-500/25" title="Reintentando por intermitencia de red...">
+                        <lucide-icon name="loader-2" class="w-3 h-3 animate-spin" />
                         <span>Reintentando</span>
                       </span>
                     } @else if (status === 'FAILED') {
-                      <span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20" title="Error de red al sincronizar">
-                        <lucide-icon name="alert-circle" class="w-2.5 h-2.5" />
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-red-300 bg-red-500/12 px-1.5 py-0.5 rounded border border-red-500/25" title="Error de red al sincronizar">
+                        <lucide-icon name="alert-circle" class="w-3 h-3" />
                         <span>Error</span>
                       </span>
                     } @else if (status === 'CONFLICT') {
-                      <span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded border border-purple-500/20" title="Conflicto de concurrencia">
-                        <lucide-icon name="alert-triangle" class="w-2.5 h-2.5" />
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-purple-300 bg-purple-500/12 px-1.5 py-0.5 rounded border border-purple-500/25" title="Conflicto de concurrencia">
+                        <lucide-icon name="alert-circle" class="w-3 h-3" />
                         <span>Conflicto</span>
                       </span>
                     }
                   }
                 </div>
-                
+
                 @if (item.nota) {
-                  <p class="text-xs text-[#FFB300]/90 italic ml-9 sm:ml-10 mt-1 truncate" [class.line-through]="item.estado === 'cancelado'">
+                  <p class="text-xs text-amber-300 italic ml-9 sm:ml-10 mt-1 break-words" [class.line-through]="item.estado === 'cancelado'">
                     "{{ item.nota }}"
                   </p>
                 }
@@ -85,18 +95,15 @@ import { SyncStatus, UserRole } from '@core/domain/order/order.types';
                 @if (item.modificadores?.length > 0) {
                   <div class="ml-9 sm:ml-10 mt-2 flex flex-wrap gap-1.5">
                     @for (m of item.modificadores; track m.id) {
-                      <span 
-                        class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border inline-flex items-center gap-1"
-                        [class.text-emerald-400]="item.estado !== 'cancelado'"
-                        [class.bg-emerald-500/10]="item.estado !== 'cancelado'"
-                        [class.border-emerald-500/20]="item.estado !== 'cancelado'"
-                        [class.text-zinc-500]="item.estado === 'cancelado'"
-                        [class.border-zinc-800]="item.estado === 'cancelado'"
-                        [class.line-through]="item.estado === 'cancelado'"
+                      <span
+                        class="text-[11px] font-medium px-2 py-0.5 rounded border inline-flex items-center gap-1 ops-tabular"
+                        [class]="item.estado !== 'cancelado'
+                          ? 'text-emerald-300 bg-emerald-500/12 border-emerald-500/25'
+                          : 'text-zinc-500 border-zinc-800 line-through'"
                       >
                         <span>+ {{ m.nombre_modificador }}</span>
                         @if (m.precio_unitario > 0) {
-                          <span class="opacity-80 font-mono text-[9px]">(+\${{ (m.precio_unitario * (m.cantidad || 1)) | number:'1.2-2' }})</span>
+                          <span>(+\${{ (m.precio_unitario * (m.cantidad || 1)) | number:'1.2-2' }})</span>
                         }
                       </span>
                     }
@@ -104,55 +111,55 @@ import { SyncStatus, UserRole } from '@core/domain/order/order.types';
                 }
               </div>
 
-              <!-- Precio & Stepper de Acciones Ergonómicas -->
-              <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/5">
+              <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/8">
                 <div class="text-left sm:text-right">
-                  <span 
-                    class="text-sm sm:text-base font-extrabold tabular-nums"
-                    [class.text-white]="item.estado !== 'cancelado'"
+                  <span
+                    class="text-sm sm:text-base font-bold ops-tabular"
+                    [class.text-zinc-100]="item.estado !== 'cancelado'"
                     [class.text-zinc-500]="item.estado === 'cancelado'"
                     [class.line-through]="item.estado === 'cancelado'"
                   >
                     \${{ (item.total ?? (item.precio_unitario * item.cantidad)) | number:'1.2-2' }}
                   </span>
-                  <p class="text-[10px] sm:text-xs text-zinc-400 mt-0.5 font-medium tabular-nums">\${{ item.precio_unitario | number:'1.2-2' }} c/u</p>
+                  <p class="text-xs text-zinc-400 mt-0.5 ops-tabular">\${{ item.precio_unitario | number:'1.2-2' }} c/u</p>
                 </div>
 
                 @if (canAdjustItem(item)) {
-                  <!-- Stepper Ergonómico POS [ - ] [ qty ] [ + ] y botón de anular fila -->
-                  <div class="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
-                    <!-- Decrement Button -->
-                    <button 
+                  <div class="flex items-center gap-1.5 bg-[#0B0B0D] p-1 rounded-xl border border-white/10">
+                    <button
+                      type="button"
                       (click)="decrementItem.emit(item)"
-                      class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] active:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/5 flex items-center justify-center transition duration-150 active:scale-95 cursor-pointer"
+                      class="w-11 h-11 rounded-lg bg-[#1B1B20] hover:bg-[#222228] text-zinc-200 border border-white/8 flex items-center justify-center transition active:scale-95 cursor-pointer"
                       [title]="item.cantidad > 1 ? 'Restar una unidad' : 'Quitar de la comanda'"
+                      [attr.aria-label]="item.cantidad > 1 ? 'Restar una unidad' : 'Quitar de la comanda'"
                     >
-                      <lucide-icon [name]="item.cantidad > 1 ? 'minus' : 'trash-2'" class="w-3.5 h-3.5" [class.text-red-400]="item.cantidad === 1" />
+                      <lucide-icon [name]="item.cantidad > 1 ? 'minus' : 'trash-2'" class="w-4 h-4" [class.text-red-400]="item.cantidad === 1" />
                     </button>
 
-                    <!-- Cantidad central visual -->
-                    <span class="w-7 text-center font-black text-xs sm:text-sm text-white tabular-nums select-none">
+                    <span class="w-8 text-center font-bold text-sm text-zinc-100 ops-tabular select-none">
                       {{ item.cantidad }}
                     </span>
-                    
-                    <!-- Increment Button -->
-                    <button 
+
+                    <button
+                      type="button"
                       (click)="incrementItem.emit(item)"
-                      class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 active:bg-emerald-500/30 text-emerald-400 border border-emerald-500/20 flex items-center justify-center transition duration-150 active:scale-95 cursor-pointer"
+                      class="w-11 h-11 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/25 flex items-center justify-center transition active:scale-95 cursor-pointer"
                       title="Sumar una unidad más"
+                      aria-label="Sumar una unidad más"
                     >
-                      <lucide-icon name="plus" class="w-3.5 h-3.5" />
+                      <lucide-icon name="plus" class="w-4 h-4" />
                     </button>
 
-                    <!-- Anular Fila Completa Directamente (si cantidad > 1) -->
                     @if (item.cantidad > 1) {
                       <div class="w-px h-5 bg-white/10 mx-0.5"></div>
-                      <button 
+                      <button
+                        type="button"
                         (click)="cancelItem.emit(item)"
-                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-red-500/10 hover:bg-red-500/20 active:bg-red-500/30 text-red-400 border border-red-500/20 flex items-center justify-center transition duration-150 active:scale-95 cursor-pointer"
+                        class="w-11 h-11 rounded-lg bg-red-500/12 hover:bg-red-500/20 text-red-300 border border-red-500/25 flex items-center justify-center transition active:scale-95 cursor-pointer"
                         title="Anular toda la línea de producto"
+                        aria-label="Anular toda la línea de producto"
                       >
-                        <lucide-icon name="trash-2" class="w-3.5 h-3.5" />
+                        <lucide-icon name="trash-2" class="w-4 h-4" />
                       </button>
                     }
                   </div>
@@ -162,19 +169,18 @@ import { SyncStatus, UserRole } from '@core/domain/order/order.types';
             </div>
           }
 
-          <!-- Botón de Agregar Productos Integrado en la Lista (48px) -->
           @if (canAddMoreProducts()) {
             <button
+              type="button"
               (click)="addProducts.emit()"
-              class="w-full h-12 px-4 bg-white/[0.02] hover:bg-[#FFB300]/10 border-t border-dashed border-white/10 hover:border-[#FFB300]/40 transition duration-200 active:scale-[0.99] flex items-center justify-center gap-2 text-[#FFB300] text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
+              class="w-full min-h-[48px] px-4 bg-[#0B0B0D]/60 hover:bg-[#FFB300]/10 border-t border-dashed border-white/12 hover:border-[#FFB300]/40 transition-colors flex items-center justify-center gap-2 text-[#FFB300] text-xs font-bold uppercase tracking-wider cursor-pointer select-none"
             >
-              <lucide-icon name="plus" class="w-4 h-4 text-[#FFB300]" />
-              <span>Agregar Más Productos</span>
+              <lucide-icon name="plus" class="w-4 h-4" />
+              <span>Agregar más productos</span>
             </button>
           }
         </div>
       </div>
-
     </div>
   `,
 })
@@ -188,6 +194,12 @@ export class OrderDetailItems {
   incrementItem = output<any>();
   decrementItem = output<any>();
   cancelItem = output<any>();
+
+  readonly activeUnitsCount = computed(() =>
+    (this.items() || [])
+      .filter((i) => i?.estado !== 'cancelado')
+      .reduce((acc, i) => acc + Number(i?.cantidad || 0), 0)
+  );
 
   canAdjustItem(item: any): boolean {
     const o = this.order();
@@ -204,5 +216,33 @@ export class OrderDetailItems {
   getItemSyncStatus(itemId: number): SyncStatus | null {
     const map = this.syncStatusMap();
     return map ? map[itemId] || null : null;
+  }
+
+  formatKitchenState(state: string): string {
+    switch (state) {
+      case 'pendiente':
+        return 'En cola';
+      case 'en_preparacion':
+        return 'Preparando';
+      case 'listo':
+        return 'Listo';
+      case 'servido':
+        return 'Servido';
+      default:
+        return state;
+    }
+  }
+
+  kitchenStateBadgeClass(state: string): string {
+    switch (state) {
+      case 'en_preparacion':
+        return 'bg-orange-500/12 text-orange-300 border-orange-500/25';
+      case 'listo':
+        return 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25';
+      case 'servido':
+        return 'bg-sky-500/12 text-sky-300 border-sky-500/25';
+      default:
+        return 'bg-[#1B1B20] text-zinc-300 border-white/10';
+    }
   }
 }

@@ -1,8 +1,91 @@
-import { Injectable, signal, computed, effect } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal, computed, effect } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Product, ProductVariant, CartCustomization } from '../models/product.model';
 import { CartItem, normalizeCartItem, OrderCreateModifier } from '../models/order.model';
 
 export type { CartItem };
+
+export const PUBLIC_CART_STORAGE_KEY = 'nordikos_public_cart';
+export const PUBLIC_CART_SCHEMA_VERSION = 2 as const;
+export const PUBLIC_CART_MAX_ITEM_QTY = 25;
+export const PUBLIC_CART_MAX_NOTE_LEN = 250;
+
+function resolveProductImageUrl(product: Product): string | undefined {
+  const fromGallery = product.images?.find(img => typeof img?.url === 'string' && img.url.trim().length > 0)?.url;
+  const raw = fromGallery || product.imagen_url || undefined;
+  return raw ? raw.trim() : undefined;
+}
+
+function sanitizeNote(note?: string | null): string | null {
+  if (!note) return null;
+  const trimmed = String(note).slice(0, PUBLIC_CART_MAX_NOTE_LEN);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export interface PersistedPublicCartV2 {
+  readonly version: typeof PUBLIC_CART_SCHEMA_VERSION;
+  readonly items: CartItem[];
+}
+
+function isFiniteNonNegative(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isValidCartItemV2(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return false;
+  }
+  const item = raw as Record<string, unknown>;
+  const hasId = typeof item['cart_item_id'] === 'string' && item['cart_item_id'].length > 0;
+  const hasProdId =
+    (typeof item['producto_id'] === 'string' && item['producto_id'].length > 0) ||
+    (typeof item['producto_id'] === 'number' && Number.isFinite(item['producto_id']));
+  const hasName = typeof item['nombre_producto'] === 'string' && item['nombre_producto'].length > 0;
+  const hasValidQty =
+    typeof item['cantidad'] === 'number' && Number.isFinite(item['cantidad']) && item['cantidad'] >= 1;
+  const hasValidMods = item['modificadores'] === undefined || Array.isArray(item['modificadores']);
+
+  return (
+    hasId &&
+    hasProdId &&
+    hasName &&
+    hasValidQty &&
+    hasValidMods &&
+    isFiniteNonNegative(item['precio_base']) &&
+    isFiniteNonNegative(item['precio_modificadores']) &&
+    isFiniteNonNegative(item['precio_total_unitario'])
+  );
+}
+
+/**
+ * Parsea y valida el carrito guardado en localStorage.
+ * Solo acepta el sobre versionado v2 ({ version: 2, items }) y descarta
+ * carritos sin versión, con versión desconocida, JSON corrupto o ítems inválidos
+ * en lugar de intentar reconstruir precios heredados.
+ */
+export function parsePersistedPublicCart(raw: string | null): CartItem[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed) ||
+      parsed['version'] !== PUBLIC_CART_SCHEMA_VERSION ||
+      !Array.isArray(parsed['items'])
+    ) {
+      return [];
+    }
+
+    return parsed['items']
+      .filter(isValidCartItemV2)
+      .map(item => normalizeCartItem(item));
+  } catch {
+    return [];
+  }
+}
 
 function areModifiersEqual(a: OrderCreateModifier[], b: OrderCreateModifier[]): boolean {
   if (a.length !== b.length) return false;
@@ -19,7 +102,8 @@ function areModifiersEqual(a: OrderCreateModifier[], b: OrderCreateModifier[]): 
   providedIn: 'root'
 })
 export class PublicCartService {
-  private readonly STORAGE_KEY = 'nordikos_public_cart';
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly STORAGE_KEY = PUBLIC_CART_STORAGE_KEY;
 
   // Signals for state management
   private _items = signal<CartItem[]>([]);
@@ -36,23 +120,19 @@ export class PublicCartService {
   );
 
   constructor() {
-    // Load from local storage if available with backward-compatible normalization
-    if (typeof window !== 'undefined') {
+    if (isPlatformBrowser(this.platformId)) {
       const saved = localStorage.getItem(this.STORAGE_KEY);
       if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            this._items.set(parsed.map(i => normalizeCartItem(i)));
-          }
-        } catch (e) {
-          console.error('Error parsing cart from storage', e);
-        }
+        this._items.set(parsePersistedPublicCart(saved));
       }
 
-      // Save to local storage whenever items change
+      // Save versioned schema to local storage whenever items change
       effect(() => {
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this._items()));
+        const envelope: PersistedPublicCartV2 = {
+          version: PUBLIC_CART_SCHEMA_VERSION,
+          items: this._items(),
+        };
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(envelope));
       });
     }
   }
@@ -66,9 +146,12 @@ export class PublicCartService {
       precio_unitario: m.precioUnitario
     }));
 
-    const basePrice = variant 
-      ? (variant.precio - (variant.descuento || 0)) 
-      : ((product.precio || 0) - (product.descuento || 0));
+    const basePrice = Math.max(
+      0,
+      variant
+        ? (variant.precio - (variant.descuento || 0))
+        : ((product.precio || 0) - (product.descuento || 0))
+    );
     
     const modsPrice = mods.reduce((sum, m) => sum + (Number(m.precio_unitario || 0) * Number(m.cantidad || 1)), 0);
     const unitPrice = basePrice + modsPrice;
@@ -84,9 +167,11 @@ export class PublicCartService {
     );
 
     if (existingIndex > -1) {
+      const clampedQty = Math.min(PUBLIC_CART_MAX_ITEM_QTY, items[existingIndex].cantidad + quantity);
       items[existingIndex] = {
         ...items[existingIndex],
-        cantidad: items[existingIndex].cantidad + quantity
+        cantidad: clampedQty,
+        imagen_url: items[existingIndex].imagen_url || resolveProductImageUrl(product)
       };
     } else {
       const newItem: CartItem = normalizeCartItem({
@@ -100,8 +185,8 @@ export class PublicCartService {
         precio: unitPrice,
         precio_original: variant ? variant.precio : (product.precio || 0),
         descuento: variant ? (variant.descuento || 0) : (product.descuento || 0),
-        cantidad: quantity,
-        imagen_url: product.imagen_url,
+        cantidad: Math.max(1, Math.min(PUBLIC_CART_MAX_ITEM_QTY, quantity)),
+        imagen_url: resolveProductImageUrl(product),
         variante_id: variant?.id,
         nombre_variante: variant?.nombre,
         variante: variant ? {
@@ -109,7 +194,7 @@ export class PublicCartService {
           nombre: variant.nombre,
           precio: variant.precio
         } : undefined,
-        nota: note || null,
+        nota: sanitizeNote(note),
         modificadores: mods
       });
       items.push(newItem);
@@ -138,11 +223,17 @@ export class PublicCartService {
     if (existingIndex > -1) {
       items[existingIndex] = {
         ...items[existingIndex],
-        cantidad: items[existingIndex].cantidad + cantidad,
-        nota: nota || items[existingIndex].nota
+        cantidad: Math.min(PUBLIC_CART_MAX_ITEM_QTY, items[existingIndex].cantidad + cantidad),
+        nota: sanitizeNote(nota) || items[existingIndex].nota,
+        imagen_url: items[existingIndex].imagen_url || resolveProductImageUrl(product)
       };
     } else {
-      const basePrice = variant ? (variant.precio - (variant.descuento || 0)) : ((product.precio || 0) - (product.descuento || 0));
+      const basePrice = Math.max(
+        0,
+        variant
+          ? (variant.precio - (variant.descuento || 0))
+          : ((product.precio || 0) - (product.descuento || 0))
+      );
       const modsPrice = mods.reduce((sum, m) => sum + (Number(m.precio_unitario || 0) * Number(m.cantidad || 1)), 0);
       const unitPrice = basePrice + modsPrice;
 
@@ -157,8 +248,8 @@ export class PublicCartService {
         precio: unitPrice,
         precio_original: variant ? variant.precio : (product.precio || 0),
         descuento: variant ? (variant.descuento || 0) : (product.descuento || 0),
-        cantidad: cantidad,
-        imagen_url: product.imagen_url,
+        cantidad: Math.max(1, Math.min(PUBLIC_CART_MAX_ITEM_QTY, cantidad)),
+        imagen_url: resolveProductImageUrl(product),
         variante_id: variant?.id,
         nombre_variante: variant?.nombre,
         variante: variant ? {
@@ -166,7 +257,7 @@ export class PublicCartService {
           nombre: variant.nombre,
           precio: variant.precio
         } : undefined,
-        nota: nota || null,
+        nota: sanitizeNote(nota),
         modificadores: mods
       });
       items.push(newItem);
@@ -180,28 +271,89 @@ export class PublicCartService {
     const index = items.findIndex(i => i.cart_item_id === itemId || i.id === itemId);
     
     if (index > -1) {
-      items[index] = { ...items[index], nota: nota };
+      items[index] = { ...items[index], nota: sanitizeNote(nota) };
       this._items.set(items);
     }
   }
 
-  removeFromCart(itemId: string) {
-    this._items.set(this._items().filter(i => i.cart_item_id !== itemId && i.id !== itemId));
+  removeFromCart(itemId: string): { item: CartItem; index: number } | null {
+    const items = this._items();
+    const index = items.findIndex(i => i.cart_item_id === itemId || i.id === itemId);
+    if (index === -1) return null;
+    const removed = items[index];
+    this._items.set(items.filter((_, idx) => idx !== index));
+    return { item: removed, index };
   }
 
-  updateQuantity(itemId: string, delta: number) {
+  restoreItem(item: CartItem, index?: number) {
+    const items = [...this._items()];
+    if (items.some(i => i.cart_item_id === item.cart_item_id)) return;
+    if (index !== undefined && index >= 0 && index <= items.length) {
+      items.splice(index, 0, item);
+    } else {
+      items.push(item);
+    }
+    this._items.set(items);
+  }
+
+  /** Hidrata miniaturas faltantes en carritos viejos guardados antes del fix */
+  syncImagesFromCatalog(products: Product[]) {
+    if (!products?.length) return;
+    const byId = new Map<string, string>();
+    for (const p of products) {
+      const url = resolveProductImageUrl(p);
+      if (url) byId.set(String(p.id), url);
+    }
+    let changed = false;
+    const updated = this._items().map(item => {
+      if (item.imagen_url) return item;
+      const found = byId.get(String(item.producto_id ?? item.product_id ?? ''));
+      if (found) {
+        changed = true;
+        return { ...item, imagen_url: found };
+      }
+      return item;
+    });
+    if (changed) {
+      this._items.set(updated);
+    }
+  }
+
+  updateQuantity(itemId: string, delta: number): 'updated' | 'removed' | 'max' | 'missing' {
     const items = [...this._items()];
     const index = items.findIndex(i => i.cart_item_id === itemId || i.id === itemId);
-    
-    if (index > -1) {
-      const newQty = items[index].cantidad + delta;
-      if (newQty <= 0) {
-        items.splice(index, 1);
-      } else {
-        items[index] = { ...items[index], cantidad: newQty };
-      }
+    if (index === -1) return 'missing';
+
+    const current = items[index].cantidad;
+    const newQty = current + delta;
+    if (newQty <= 0) {
+      items.splice(index, 1);
       this._items.set(items);
+      return 'removed';
     }
+    if (newQty > PUBLIC_CART_MAX_ITEM_QTY) {
+      return 'max';
+    }
+    items[index] = { ...items[index], cantidad: newQty };
+    this._items.set(items);
+    return 'updated';
+  }
+
+  updateSimpleProductQuantity(productId: string | number, delta: number): 'updated' | 'removed' | 'max' | 'missing' {
+    const targetId = String(productId);
+    const items = this._items();
+    const match = items.find(i =>
+      String(i.producto_id ?? i.product_id) === targetId &&
+      !i.variante_id &&
+      !i.variante &&
+      (!i.modificadores || i.modificadores.length === 0)
+    );
+    if (!match) return 'missing';
+    return this.updateQuantity(match.cart_item_id || match.id, delta);
+  }
+
+  replaceItems(items: CartItem[]) {
+    this._items.set(items);
   }
 
   clearCart() {

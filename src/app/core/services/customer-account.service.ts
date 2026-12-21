@@ -75,6 +75,7 @@ export interface CustomerUnifiedOrder {
   service_name: string;
   service_code: 'mesa' | 'llevar' | 'delivery';
   payment_method: string | null;
+  pago_estado?: 'pendiente' | 'por_confirmar' | 'confirmado' | null;
   total: number;
   nota_general: string | null;
   numero_mesa: string | null;
@@ -291,7 +292,7 @@ export class CustomerAccountService {
         this.supabase
           .from('order_requests')
           .select(
-            'id, cliente_id, request_code, estado, total, nota_general, tipo_servicio_id, numero_mesa, direccion_entrega, motivo_rechazo, created_at, accepted_at, metodo_pago_id, latitude, longitude, accuracy, referencias, expira_en, tipos_servicio(id, nombre), metodos_pago(id, nombre, tipo), order_request_items(id, producto_id, variante_id, nombre_producto, cantidad, precio_unitario, total, nota, order_request_item_modificadores(modificador_id, nombre_modificador, cantidad, precio_unitario))'
+            'id, cliente_id, request_code, estado, total, nota_general, tipo_servicio_id, numero_mesa, direccion_entrega, motivo_rechazo, created_at, accepted_at, metodo_pago_id, pago_estado, latitude, longitude, accuracy, referencias, expira_en, tipos_servicio(id, nombre), metodos_pago(id, nombre, tipo), order_request_items(id, producto_id, variante_id, nombre_producto, cantidad, precio_unitario, total, nota, order_request_item_modificadores(modificador_id, nombre_modificador, cantidad, precio_unitario))'
           )
           .order('created_at', { ascending: false })
           .limit(40),
@@ -380,6 +381,7 @@ export class CustomerAccountService {
           service_name: serviceName,
           service_code: inferServiceCode(serviceName),
           payment_method: paymentName,
+          pago_estado: req.pago_estado ?? null,
           total: Number(matchedOrder?.total ?? req.total ?? 0),
           nota_general: matchedOrder?.nota_general ?? req.nota_general ?? null,
           numero_mesa: matchedOrder?.numero_mesa ?? req.numero_mesa ?? null,
@@ -537,6 +539,7 @@ export class CustomerAccountService {
       service_code: o.service_code,
       total: o.total,
       metodo_pago: o.payment_method,
+      pago_estado: o.pago_estado ?? null,
       nota_general: o.nota_general,
       location:
         o.latitude !== null && o.longitude !== null

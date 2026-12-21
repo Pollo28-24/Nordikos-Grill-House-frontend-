@@ -44,6 +44,7 @@ export class NewOrderProducts {
   editingOrderId = this.ordersService.editingOrderId;
 
   // UI STATE
+  searchInputValue = signal('');
   searchTerm = signal('');
   selectedCategory = signal<number | string | null>(null);
   loadingProducts = computed(() => this.products().length === 0);
@@ -112,6 +113,17 @@ export class NewOrderProducts {
       }));
   });
 
+  totalVisibleProducts = computed(() => this.normalizedProducts().length);
+
+  categoryCounts = computed<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const p of this.normalizedProducts()) {
+      const key = String(p.categoria_id ?? '');
+      if (key) counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  });
+
   // GROUPS COMPAT (Búsqueda ultra-eficiente e inteligente)
   groups = computed(() => {
     const cats = this.categories();
@@ -140,6 +152,7 @@ export class NewOrderProducts {
   private searchTimeout: any;
 
   onSearchInput(value: string) {
+    this.searchInputValue.set(value);
     if (this.searchTimeout) {
       clearTimeout(this.searchTimeout);
     }
@@ -150,6 +163,14 @@ export class NewOrderProducts {
     this.searchTimeout = setTimeout(() => {
       this.searchTerm.set(value);
     }, 150);
+  }
+
+  clearSearch() {
+    if (this.searchTimeout) {
+      clearTimeout(this.searchTimeout);
+    }
+    this.searchInputValue.set('');
+    this.searchTerm.set('');
   }
 
   selectCategory(id: number | string | null) {
@@ -169,10 +190,25 @@ export class NewOrderProducts {
       event.stopPropagation();
     }
     if (p.variants && p.variants.length > 0) {
-      const firstVariant = p.variants[0];
-      this.addVariant(firstVariant, p);
-    } else {
-      this.addProduct(p);
+      this.openProduct(p, event);
+      return;
+    }
+    this.addProduct(p);
+  }
+
+  quickDecrement(p: any, event?: MouseEvent) {
+    if (event) {
+      event.stopPropagation();
+    }
+    const id = String(p.id);
+    const variantIds = (p.variants ?? []).map((v: any) => String(v.id));
+    const items = this.cart();
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (String(it.producto_id ?? '') === id || variantIds.includes(String(it.variante_id ?? ''))) {
+        this.ordersService.decrement(it);
+        return;
+      }
     }
   }
 

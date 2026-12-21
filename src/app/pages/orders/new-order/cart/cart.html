@@ -1,202 +1,387 @@
-<section class="h-full flex flex-col bg-[#121214] border-l border-white/5">
+<section class="flex-1 h-full min-h-0 flex flex-col bg-[#15151B]">
 
-  <!-- Header (Modern POS style) -->
-  <div class="px-4 py-3 border-b border-white/10 bg-[#161618] flex items-center justify-between shrink-0">
+  <!-- Header -->
+  <div class="px-3.5 py-2.5 border-b border-white/12 bg-[#181820] flex items-center justify-between gap-2 shrink-0">
     <div class="flex items-center gap-2 min-w-0">
-      <lucide-icon name="shopping-bag" class="w-4 h-4 text-amber-500 shrink-0" />
-      <span class="text-xs font-black text-white uppercase tracking-wider truncate">
+      <lucide-icon name="shopping-bag" class="w-4 h-4 text-[#FFB300] shrink-0" />
+      <span class="text-xs font-bold text-zinc-100 uppercase tracking-wider truncate">
         {{ isEditingOrder() ? 'Editando #' + editingOrderId() : 'Carrito' }}
       </span>
-      <span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-zinc-400 tabular-nums shrink-0">
-        {{ cartTotalUnits() }} {{ cartTotalUnits() === 1 ? 'ud' : 'uds' }} · {{ cart().length }} {{ cart().length === 1 ? 'ítem' : 'ítems' }}
+      <span class="px-2 py-0.5 rounded-full bg-[#24242E] border border-white/12 text-[11px] font-bold text-zinc-200 ops-tabular shrink-0">
+        {{ cartTotalUnits() }} {{ cartTotalUnits() === 1 ? 'ud' : 'uds' }}
       </span>
     </div>
     @if (cart().length > 0) {
       <button
-        class="h-8 px-2.5 rounded-lg text-xs font-bold text-red-400/80 hover:text-red-400 hover:bg-red-500/10 active:scale-95 transition-all cursor-pointer flex items-center gap-1 shrink-0"
+        type="button"
+        class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold text-red-300 hover:bg-red-500/12 active:scale-95 transition-colors cursor-pointer flex items-center gap-1 shrink-0"
         (click)="clearCart()"
         title="Vaciar todo el carrito"
       >
         <lucide-icon name="trash-2" class="w-3.5 h-3.5" />
-        <span>VACIAR</span>
+        <span>Vaciar</span>
       </button>
     }
   </div>
 
-  <!-- Lista de ítems -->
-  <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5 custom-scrollbar">
+  <!-- Barra de accesos rápidos estilo Vendia (Cliente / Nota / Pago / Propina) -->
+  <div class="grid grid-cols-4 gap-1.5 px-2.5 py-2 bg-[#121218] border-b border-white/10 shrink-0">
+    <button
+      type="button"
+      (click)="togglePanel('client')"
+      class="min-h-[44px] px-1.5 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+      [class]="activePanel() === 'client' || selectedClientName()
+        ? 'bg-[#FFB300]/14 border-[#FFB300]/45 text-[#FFB300]'
+        : 'bg-[#1B1B23] border-white/10 text-zinc-300 hover:bg-[#23232E] hover:text-white'"
+      title="Asignar cliente"
+    >
+      <lucide-icon name="user" class="w-3.5 h-3.5 shrink-0" />
+      <span class="text-[11px] font-semibold truncate max-w-full leading-tight">
+        {{ selectedClientName() || 'Cliente' }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      (click)="togglePanel('note')"
+      class="min-h-[44px] px-1.5 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+      [class]="activePanel() === 'note' || (notaGeneralValue() || '').trim()
+        ? 'bg-[#FFB300]/14 border-[#FFB300]/45 text-[#FFB300]'
+        : 'bg-[#1B1B23] border-white/10 text-zinc-300 hover:bg-[#23232E] hover:text-white'"
+      title="Nota general de la orden"
+    >
+      <lucide-icon name="file-text" class="w-3.5 h-3.5 shrink-0" />
+      <span class="text-[11px] font-semibold truncate max-w-full leading-tight">Nota</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="togglePanel('payment')"
+      class="min-h-[44px] px-1.5 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+      [class]="activePanel() === 'payment'
+        ? 'bg-[#FFB300]/14 border-[#FFB300]/45 text-[#FFB300]'
+        : 'bg-[#1B1B23] border-white/10 text-zinc-300 hover:bg-[#23232E] hover:text-white'"
+      title="Método de pago"
+    >
+      <lucide-icon name="credit-card" class="w-3.5 h-3.5 shrink-0" />
+      <span class="text-[11px] font-semibold truncate max-w-full leading-tight">
+        {{ selectedPaymentName() }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      (click)="togglePanel('tip')"
+      class="min-h-[44px] px-1.5 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+      [class]="activePanel() === 'tip'
+        ? 'bg-[#FFB300]/14 border-[#FFB300]/45 text-[#FFB300]'
+        : propina() > 0
+          ? 'bg-emerald-500/14 border-emerald-500/40 text-emerald-300'
+          : 'bg-[#1B1B23] border-white/10 text-zinc-300 hover:bg-[#23232E] hover:text-white'"
+      title="Configurar propina"
+    >
+      <lucide-icon name="percent" class="w-3.5 h-3.5 shrink-0" />
+      <span class="text-[11px] font-semibold truncate max-w-full leading-tight ops-tabular">
+        {{ propina() > 0 ? '+$' + (propina() | number:'1.0-0') : 'Propina' }}
+      </span>
+    </button>
+  </div>
+
+  <!-- Panel único colapsable para Cliente / Nota / Pago / Propina -->
+  @if (activePanel()) {
+    <div [formGroup]="form" class="px-3 py-2.5 bg-[#1B1B23] border-b border-[#FFB300]/30 shrink-0 space-y-2">
+      @if (activePanel() === 'client') {
+        <div class="flex items-center justify-between gap-2">
+          <label for="cart-client-select" class="text-[11px] font-bold text-[#FFB300] uppercase tracking-wider">Cliente</label>
+          <button
+            type="button"
+            (click)="activePanel.set(null)"
+            class="w-8 h-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+            aria-label="Cerrar panel de cliente"
+          >
+            <lucide-icon name="x" class="w-4 h-4" />
+          </button>
+        </div>
+        <select
+          id="cart-client-select"
+          formControlName="cliente_id"
+          class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-3 text-base sm:text-xs text-zinc-100 outline-none focus:border-[#FFB300] cursor-pointer"
+        >
+          <option [ngValue]="null" class="bg-zinc-900 text-zinc-400">Público general</option>
+          @for (c of clients(); track c.id) {
+            <option [ngValue]="c.id" class="bg-zinc-900 text-zinc-200">
+              {{ c.nombre }}{{ c.telefono ? ' (' + c.telefono + ')' : '' }}
+            </option>
+          }
+        </select>
+      } @else if (activePanel() === 'note') {
+        <div class="flex items-center justify-between gap-2">
+          <label for="cart-general-note" class="text-[11px] font-bold text-[#FFB300] uppercase tracking-wider">Nota general de orden</label>
+          <button
+            type="button"
+            (click)="activePanel.set(null)"
+            class="w-8 h-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+            aria-label="Cerrar panel de nota"
+          >
+            <lucide-icon name="x" class="w-4 h-4" />
+          </button>
+        </div>
+        <input
+          id="cart-general-note"
+          type="text"
+          formControlName="nota_general"
+          placeholder="Indicaciones de la orden..."
+          class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-3 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#FFB300]"
+        />
+      } @else if (activePanel() === 'payment') {
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-[#FFB300] uppercase tracking-wider">Método de pago</span>
+          <button
+            type="button"
+            (click)="activePanel.set(null)"
+            class="w-8 h-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+            aria-label="Cerrar panel de pago"
+          >
+            <lucide-icon name="x" class="w-4 h-4" />
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          @for (pm of paymentMethods(); track pm.id) {
+            <button
+              type="button"
+              (click)="selectPaymentMethod(pm.id)"
+              class="flex-1 min-w-[96px] min-h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center text-center transition-colors cursor-pointer"
+              [class]="+(selectedPaymentId() ?? 0) === pm.id
+                ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]'
+                : 'bg-[#101016] border-white/12 text-zinc-200 hover:bg-white/10'"
+            >
+              {{ pm.nombre }}
+            </button>
+          }
+        </div>
+      } @else if (activePanel() === 'tip') {
+        <div class="flex items-center justify-between gap-2">
+          <label for="cart-tip-input" class="text-[11px] font-bold text-[#FFB300] uppercase tracking-wider">Propina ($ MXN)</label>
+          <button
+            type="button"
+            (click)="activePanel.set(null)"
+            class="w-8 h-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+            aria-label="Cerrar panel de propina"
+          >
+            <lucide-icon name="x" class="w-4 h-4" />
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          @for (pct of [0, 10, 15, 20]; track pct) {
+            <button
+              type="button"
+              (click)="setTipPercent(pct)"
+              class="min-h-[38px] px-2.5 rounded-lg border border-white/12 bg-[#101016] hover:border-[#FFB300]/50 text-xs font-bold text-zinc-200 ops-tabular cursor-pointer shrink-0"
+            >
+              {{ pct === 0 ? '$0' : pct + '%' }}
+            </button>
+          }
+          <input
+            id="cart-tip-input"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="1"
+            [value]="propina()"
+            (input)="updateTip($event)"
+            placeholder="0.00"
+            class="flex-1 min-w-0 min-h-[38px] bg-[#101016] border border-white/15 rounded-lg px-2.5 text-base sm:text-xs text-zinc-100 ops-tabular outline-none focus:border-[#FFB300]"
+          />
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Lista compacta de ítems -->
+  <div class="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-1.5 bg-[#0F0F14] custom-scrollbar">
 
     @if (cart().length === 0) {
-      <div class="py-16 flex flex-col items-center justify-center text-center px-4">
-        <div class="w-14 h-14 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center justify-center mb-3">
-          <lucide-icon name="shopping-bag" class="w-7 h-7 text-zinc-600 animate-pulse" />
+      <div class="py-10 flex flex-col items-center justify-center text-center px-4">
+        <div class="w-12 h-12 rounded-xl bg-[#1B1B23] border border-white/12 flex items-center justify-center mb-3">
+          <lucide-icon name="shopping-bag" class="w-5 h-5 text-zinc-400" />
         </div>
-        <p class="text-xs font-black uppercase tracking-widest text-zinc-400">Carrito Vacío</p>
-        <p class="text-[11px] text-zinc-600 mt-1 max-w-[200px]">
-          Selecciona productos del menú para agregarlos a la orden.
+        <p class="text-sm font-semibold text-zinc-200">Carrito vacío</p>
+        <p class="text-xs text-zinc-400 mt-1 max-w-[230px]">
+          Toca cualquier producto del menú para agregarlo en 1 clic.
         </p>
+        <a
+          routerLink="/orders/new/browse"
+          queryParamsHandling="preserve"
+          class="lg:hidden ops-btn-primary px-5 mt-4 text-xs uppercase tracking-wider"
+        >
+          <lucide-icon name="layout-grid" class="w-4 h-4" />
+          <span>Explorar menú</span>
+        </a>
       </div>
     } @else {
 
-      @for (item of cart(); track item.tempId) {
-        <div class="group bg-[#161618] border border-white/10 hover:border-white/20 rounded-xl p-3 sm:p-3.5 transition-all shadow-sm">
-          
-          <!-- Fila 1: Nombre de producto y botón de eliminar -->
-          <div class="flex justify-between items-start gap-2.5">
+      @for (item of cart(); track item.tempId ?? $index) {
+        <div class="rounded-xl bg-[#1B1B23] border ops-card-accent px-2.5 py-2">
+
+          <!-- Fila única principal: Producto | Stepper | Total + Nota -->
+          <div class="flex items-center gap-2">
             <div class="flex-1 min-w-0">
-              <h3 class="text-xs sm:text-sm font-bold text-zinc-100 uppercase tracking-tight line-clamp-1" [title]="item.nombre_producto">
+              <h3
+                class="text-[13px] font-semibold text-zinc-100 leading-tight truncate"
+                [title]="item.nombre_producto"
+              >
                 {{ item.nombre_producto || (item.variante_id ? 'VAR #' + item.variante_id : 'PROD #' + item.producto_id) }}
               </h3>
-              
-              <!-- Modificadores agregados -->
-              @if (item.modificadores && item.modificadores.length > 0) {
-                <div class="flex flex-wrap gap-1 mt-1.5">
-                  @for (m of item.modificadores; track m.nombre_modificador) {
-                    <span class="text-[9px] text-emerald-400 bg-emerald-500/10 font-bold uppercase tracking-wider border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                      +{{ m.nombre_modificador }}
-                      @if (m.precio_unitario && m.precio_unitario > 0) {
-                        (+${{ m.precio_unitario | number:'1.2-2' }})
-                      }
-                    </span>
-                  }
-                </div>
-              }
+              <p class="text-[11px] text-zinc-400 ops-tabular leading-tight mt-0.5">
+                ${{ unitPrice(item) | number:'1.2-2' }} c/u
+              </p>
             </div>
 
-            <!-- Botón Eliminar con touch target ergonómico -->
-            <button 
-              (click)="remove(item)" 
-              class="w-8 h-8 -mr-1 -mt-1 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 active:scale-90 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-              title="Quitar ítem"
-            >
-              <lucide-icon name="trash-2" class="w-4 h-4" />
-            </button>
-          </div>
-
-          <!-- Fila 2: Stepper de cantidad y Precio -->
-          <div class="flex items-center justify-between gap-3 mt-2.5 pt-2.5 border-t border-white/5">
-            <!-- Control de Cantidad -->
-            <div class="flex items-center bg-[#1F1F23] rounded-lg border border-white/10 overflow-hidden shadow-inner shrink-0">
-              <button 
-                (click)="decrement(item)" 
-                class="w-8 h-8 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition cursor-pointer"
-                title="Disminuir"
+            <!-- Stepper compacto -->
+            <div class="bg-[#101016] border border-white/15 rounded-lg overflow-hidden flex items-center shrink-0">
+              <button
+                type="button"
+                (click)="decrement(item)"
+                class="w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center hover:bg-white/10 active:scale-90 transition cursor-pointer"
+                [class]="item.cantidad <= 1 ? 'text-red-400' : 'text-zinc-200'"
+                [title]="item.cantidad <= 1 ? 'Quitar ítem' : 'Disminuir cantidad'"
+                [attr.aria-label]="item.cantidad <= 1 ? 'Quitar ítem' : 'Disminuir cantidad'"
               >
-                <lucide-icon name="minus" class="w-3.5 h-3.5" />
+                <lucide-icon [name]="item.cantidad <= 1 ? 'trash-2' : 'minus'" class="w-3.5 h-3.5" />
               </button>
-              <span class="w-9 text-center text-xs font-black text-white tabular-nums select-none">
+              <span class="w-7 text-center text-xs font-bold text-white ops-tabular select-none">
                 {{ item.cantidad }}
               </span>
-              <button 
-                (click)="increment(item)" 
-                class="w-8 h-8 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition cursor-pointer"
-                title="Aumentar"
+              <button
+                type="button"
+                (click)="increment(item)"
+                class="w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center text-zinc-200 hover:text-white hover:bg-white/10 active:scale-90 transition cursor-pointer"
+                title="Aumentar cantidad"
+                aria-label="Aumentar cantidad"
               >
                 <lucide-icon name="plus" class="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <!-- Precio (Alineado a la derecha en Gold #FFB300) -->
-            <div class="shrink-0 text-right">
-              @if (originalLineTotal(item) > lineTotal(item)) {
-                <del class="text-[10px] text-zinc-500 font-medium block tabular-nums leading-none mb-0.5">
-                  ${{ originalLineTotal(item) | number:'1.2-2' }}
-                </del>
-              }
-              <span class="text-sm sm:text-base font-black text-[#FFB300] tracking-tight tabular-nums">
-                ${{ lineTotal(item) | number:'1.2-2' }}
-              </span>
+            <!-- Total línea + Toggle nota -->
+            <div class="flex items-center gap-1 shrink-0">
+              <div class="min-w-[58px] text-right">
+                @if (originalLineTotal(item) > lineTotal(item)) {
+                  <del class="text-[10px] text-zinc-500 font-medium block ops-tabular leading-none">
+                    ${{ originalLineTotal(item) | number:'1.2-2' }}
+                  </del>
+                }
+                <span class="text-[13px] font-extrabold text-[#FFB300] ops-tabular">
+                  ${{ lineTotal(item) | number:'1.2-2' }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                (click)="toggleItemNote(item.tempId || ('idx-' + $index))"
+                class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                [class]="expandedNoteTempId() === (item.tempId || ('idx-' + $index)) || (item.nota || '').trim()
+                  ? 'bg-[#FFB300]/15 border-[#FFB300]/45 text-[#FFB300]'
+                  : 'bg-[#101016] border-white/12 text-zinc-400 hover:text-white hover:bg-white/10'"
+                title="Agregar o editar nota del platillo"
+                aria-label="Nota del platillo"
+              >
+                <lucide-icon name="message-square" class="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
-          <!-- Fila 3: Instrucción/Nota específica del ítem -->
-          <div class="relative mt-2">
-            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-              <lucide-icon name="message-square" class="w-3.5 h-3.5 text-zinc-500" />
+          <!-- Pills compactas opcionales (modificadores o resumen de nota) -->
+          @if ((item.modificadores && item.modificadores.length > 0) || ((item.nota || '').trim() && expandedNoteTempId() !== (item.tempId || ('idx-' + $index)))) {
+            <div class="flex flex-wrap items-center gap-1 mt-1.5 pt-1.5 border-t border-white/8">
+              @for (m of item.modificadores || []; track m.nombre_modificador) {
+                <span class="text-[10px] text-emerald-300 bg-emerald-500/12 font-semibold border border-emerald-500/25 px-1.5 py-0.5 rounded ops-tabular">
+                  +{{ m.nombre_modificador }}
+                  @if (m.precio_unitario && m.precio_unitario > 0) {
+                    (+${{ m.precio_unitario | number:'1.2-2' }})
+                  }
+                </span>
+              }
+              @if ((item.nota || '').trim() && expandedNoteTempId() !== (item.tempId || ('idx-' + $index))) {
+                <button
+                  type="button"
+                  (click)="toggleItemNote(item.tempId || ('idx-' + $index))"
+                  class="text-[10px] text-amber-200 bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 rounded truncate max-w-full cursor-pointer"
+                >
+                  Nota: {{ item.nota }}
+                </button>
+              }
             </div>
-            <input 
-              type="text"
-              [value]="item.nota || ''"
-              (input)="updateItemNote(item, $event)"
-              placeholder="Instrucción (ej. sin cebolla, término medio)..."
-              class="w-full pl-8 pr-2.5 h-8 rounded-lg bg-[#111113] border border-white/5 hover:border-white/15 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition-all"
-            />
-          </div>
+          }
+
+          <!-- Input colapsable para nota del ítem -->
+          @if (expandedNoteTempId() === (item.tempId || ('idx-' + $index))) {
+            <div class="mt-1.5 pt-1.5 border-t border-white/8 flex items-center gap-1.5">
+              <input
+                type="text"
+                [value]="item.nota || ''"
+                (input)="updateItemNote(item, $event)"
+                placeholder="Instrucción (sin cebolla, término medio)..."
+                class="flex-1 min-w-0 min-h-[36px] px-2.5 rounded-lg bg-[#101016] border border-[#FFB300]/45 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#FFB300]"
+              />
+              <button
+                type="button"
+                (click)="expandedNoteTempId.set(null)"
+                class="w-9 h-9 rounded-lg bg-[#FFB300]/15 border border-[#FFB300]/35 text-[#FFB300] hover:bg-[#FFB300] hover:text-[#09090B] flex items-center justify-center shrink-0 cursor-pointer"
+                title="Listo"
+                aria-label="Cerrar nota"
+              >
+                <lucide-icon name="check" class="w-4 h-4" />
+              </button>
+            </div>
+          }
 
         </div>
       }
+
+      <a
+        routerLink="/orders/new/browse"
+        queryParamsHandling="preserve"
+        class="lg:hidden mt-2 w-full min-h-[44px] rounded-xl border border-dashed border-[#FFB300]/45 bg-[#FFB300]/8 hover:bg-[#FFB300]/16 text-[#FFB300] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+      >
+        <lucide-icon name="plus" class="w-4 h-4 shrink-0" />
+        <span>Seguir agregando productos</span>
+      </a>
     }
   </div>
 
-  <!-- Formulario de Checkout y Totales -->
-  <div class="shrink-0 bg-[#141416] border-t border-white/10 p-3 sm:p-4 space-y-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-    
-    <form [formGroup]="form" class="space-y-2.5">
-      <!-- CLIENTE: Desactivado temporalmente en carrito (se asigna en detalle de orden) -->
-      <!--
-      <div>
-        <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Cliente</label>
-        <select 
-          formControlName="cliente_id" 
-          class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition cursor-pointer"
-        >
-          <option [value]="null" class="bg-zinc-900 text-zinc-300">CONSUMIDOR FINAL</option>
-          @for (c of clients(); track c.id) {
-            <option [value]="c.id" class="bg-zinc-900 text-zinc-300">{{ c.nombre }} {{ c.telefono ? '(' + c.telefono + ')' : '' }}</option>
-          }
-        </select>
-      </div>
-      -->
+  <!-- Footer compacto fijado al fondo -->
+  <div class="shrink-0 bg-[#181820] border-t border-white/14 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] space-y-2">
 
-      <!-- MÉTODO DE PAGO: Desactivado temporalmente en carrito (defaults a Efectivo, editable en detalle de orden) -->
-      <!--
-      <div>
-        <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Método de Pago</label>
-        <select 
-          formControlName="metodo_pago_id" 
-          class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition cursor-pointer"
-        >
-          @for (m of paymentMethods(); track m.id) {
-            <option [value]="m.id" class="bg-zinc-900 text-zinc-300">{{ m.nombre }}</option>
-          }
-        </select>
-      </div>
-      -->
-
-      <!-- Tipo de Servicio y Nota General (Configuración Operacional Rápida) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div>
-          <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Tipo de Servicio</label>
-          <select 
-            formControlName="tipo_servicio_id" 
-            class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition cursor-pointer"
+    <form [formGroup]="form" class="space-y-2">
+      <!-- Selector 3 vías de Tipo de Servicio -->
+      <div class="grid grid-cols-3 gap-1 bg-[#101016] p-1 rounded-xl border border-white/12">
+        @for (s of serviceTypes(); track s.id) {
+          <button
+            type="button"
+            (click)="selectServiceType(s.id)"
+            class="min-h-[40px] px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none"
+            [class]="+(selectedServiceTypeId() ?? 0) === s.id
+              ? 'bg-[#FFB300] text-[#09090B]'
+              : 'text-zinc-300 hover:bg-white/6 hover:text-white'"
           >
-            @for (s of serviceTypes(); track s.id) {
-              <option [value]="s.id" class="bg-zinc-900 text-zinc-300">{{ s.nombre }}</option>
-            }
-          </select>
-        </div>
-
-        <div>
-          <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Nota General</label>
-          <input 
-            type="text" 
-            formControlName="nota_general" 
-            placeholder="Indicaciones de la orden..." 
-            class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
-          />
-        </div>
+            <lucide-icon [name]="serviceTypeIcon(s.nombre)" class="w-3.5 h-3.5 shrink-0" />
+            <span class="truncate leading-tight">{{ s.nombre }}</span>
+          </button>
+        }
       </div>
 
+      <!-- Fila única de contexto según servicio -->
       @if (+(selectedServiceTypeId() ?? 0) === 1) {
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <div class="sm:col-span-2">
-            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Mesa (Opcional)</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <div class="col-span-2">
             @if (tablesGroupedByZone().length > 0) {
               <select
+                id="cart-mesa-select"
+                aria-label="Mesa"
                 [value]="selectedMesaId() ?? ''"
                 (change)="onMesaSelectionChange($any($event.target).value)"
-                class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition cursor-pointer"
+                class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-2.5 text-base sm:text-xs text-zinc-100 outline-none focus:border-[#FFB300] cursor-pointer"
               >
                 <option value="" class="bg-zinc-900 text-zinc-400">Sin mesa asignada</option>
                 @for (group of tablesGroupedByZone(); track group.zonaNombre) {
@@ -215,85 +400,91 @@
               </select>
             } @else {
               <input
+                id="cart-mesa-select"
                 type="text"
+                aria-label="Mesa"
                 formControlName="numero_mesa"
-                placeholder="Ej. M1, T1..."
-                class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+                placeholder="Mesa (Ej. M1)..."
+                class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-2.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#FFB300]"
               />
             }
           </div>
 
           <div>
-            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Comensales</label>
             <input
+              id="cart-guests"
               type="number"
+              inputmode="numeric"
               min="1"
               max="50"
+              aria-label="Comensales"
               formControlName="numero_comensales"
-              placeholder="Ej. 4"
-              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 tabular-nums outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
+              placeholder="Pers."
+              class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-2.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 ops-tabular outline-none focus:border-[#FFB300]"
             />
           </div>
         </div>
       } @else if (+(selectedServiceTypeId() ?? 0) === 3) {
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div>
-            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Dirección de Entrega</label>
-            <input
-              type="text"
-              formControlName="direccion_entrega"
-              placeholder="Calle, número, colonia..."
-              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
-            />
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Referencias</label>
-            <input
-              type="text"
-              formControlName="referencias"
-              placeholder="Portón, color de fachada..."
-              class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition"
-            />
-          </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input
+            id="cart-address"
+            type="text"
+            aria-label="Dirección de entrega"
+            formControlName="direccion_entrega"
+            placeholder="Dirección de entrega"
+            class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-2.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#FFB300]"
+          />
+          <input
+            id="cart-references"
+            type="text"
+            aria-label="Referencias de entrega"
+            formControlName="referencias"
+            placeholder="Referencias"
+            class="w-full min-h-[42px] bg-[#101016] border border-white/15 rounded-xl px-2.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#FFB300]"
+          />
         </div>
       }
-
-      <!-- PROPINA: Desactivada temporalmente en carrito (se gestiona al cobrar en detalle) -->
-      <!--
-      <div>
-        <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1 block">Propina ($)</label>
-        <input 
-          type="number" 
-          min="0" 
-          step="0.5" 
-          [value]="propina()" 
-          (input)="updateTip($event)" 
-          placeholder="0.00" 
-          class="w-full h-9 bg-[#1C1C20] border border-white/10 rounded-lg px-2 text-xs text-zinc-200 font-bold tabular-nums outline-none focus:border-[#FFB300]/50 focus:ring-1 focus:ring-[#FFB300]/20 transition" 
-        />
-      </div>
-      -->
     </form>
 
+    <!-- Chips resumen si hay cliente o nota cargados con paneles cerrados -->
+    @if (activePanel() === null && (selectedClientName() || (notaGeneralValue() || '').trim())) {
+      <div class="flex flex-wrap items-center gap-1.5">
+        @if (selectedClientName(); as cname) {
+          <button
+            type="button"
+            (click)="togglePanel('client')"
+            class="px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/25 text-[11px] font-medium text-amber-200 truncate max-w-[180px] cursor-pointer"
+          >
+            Cliente: {{ cname }}
+          </button>
+        }
+        @if ((notaGeneralValue() || '').trim()) {
+          <button
+            type="button"
+            (click)="togglePanel('note')"
+            class="px-2 py-0.5 rounded-md bg-white/8 border border-white/12 text-[11px] font-medium text-zinc-300 truncate max-w-[200px] cursor-pointer"
+          >
+            Nota: {{ notaGeneralValue() }}
+          </button>
+        }
+      </div>
+    }
+
     <!-- Totales -->
-    <div class="pt-2 border-t border-white/10 space-y-1.5">
+    <div class="space-y-1">
       @if (propina() > 0) {
-        <div class="flex items-center justify-between text-xs text-zinc-400">
-          <span>Subtotal</span>
-          <span class="font-bold text-zinc-300 tabular-nums">${{ subtotal() | number:'1.2-2' }}</span>
-        </div>
-        <div class="flex items-center justify-between text-xs text-zinc-400">
-          <span>Propina</span>
-          <span class="font-bold text-emerald-400 tabular-nums">+${{ propina() | number:'1.2-2' }}</span>
+        <div class="flex items-center justify-between text-[11px] text-zinc-400 px-1">
+          <span>Subtotal · Propina (+${{ propina() | number:'1.2-2' }})</span>
+          <span class="font-semibold text-zinc-200 ops-tabular">${{ subtotal() | number:'1.2-2' }}</span>
         </div>
       }
-      
-      <div class="flex items-center justify-between bg-[#1C1C20] border border-white/10 rounded-xl px-3.5 py-2.5 shadow-sm">
+
+      <div class="flex items-center justify-between bg-[#101016] border border-[#FFB300]/30 shadow-[0_4px_18px_-6px_rgba(255,179,0,0.22)] rounded-xl px-3 py-2">
         <div>
-          <span class="text-xs font-black text-white uppercase tracking-wider block">Total Orden</span>
-          <span class="text-[10px] text-zinc-500 font-medium">{{ cartTotalUnits() }} {{ cartTotalUnits() === 1 ? 'unidad' : 'unidades' }}</span>
+          <span class="text-xs font-bold text-zinc-100 uppercase tracking-wider block leading-tight">Total</span>
+          <span class="text-[11px] text-zinc-400 ops-tabular leading-tight">{{ cartTotalUnits() }} {{ cartTotalUnits() === 1 ? 'ud' : 'uds' }}</span>
         </div>
-        <span class="text-2xl sm:text-3xl font-black text-[#FFB300] tracking-tight tabular-nums">
+        <span class="text-2xl font-extrabold text-[#FFB300] tracking-tight ops-tabular">
           ${{ total() | number:'1.2-2' }}
         </span>
       </div>
@@ -303,10 +494,10 @@
       <div
         role="alert"
         aria-live="assertive"
-        class="rounded-xl px-3 py-2.5 border text-xs flex items-start justify-between gap-2"
+        class="rounded-xl px-3 py-2 border text-xs flex items-start justify-between gap-2"
         [class]="feedback.type === 'error'
-          ? 'bg-red-500/10 border-red-500/30 text-red-200'
-          : 'bg-amber-500/10 border-amber-500/30 text-amber-200'"
+          ? 'bg-red-500/12 border-red-500/30 text-red-200'
+          : 'bg-amber-500/12 border-amber-500/30 text-amber-200'"
       >
         <div class="flex items-start gap-2 min-w-0">
           <lucide-icon
@@ -322,36 +513,37 @@
           class="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
           title="Cerrar aviso"
         >
-          <lucide-icon name="x" class="w-3.5 h-3.5" />
+          <lucide-icon name="x" class="w-4 h-4" />
         </button>
       </div>
     }
 
     <!-- Botones de Acción POS -->
-    <div class="space-y-2">
+    <div class="space-y-1.5">
       <button
-        class="w-full h-13 rounded-xl bg-[#FFB300] text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-widest shadow-lg shadow-[#FFB300]/10 hover:brightness-110 active:scale-[0.98] disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+        type="button"
+        class="ops-btn-primary w-full min-h-[46px] text-xs sm:text-sm uppercase tracking-wider"
         [disabled]="creating() || cart().length === 0 || form.invalid"
         (click)="submit()"
       >
         @if (creating()) {
-          <lucide-icon name="loader-2" class="w-4 h-4 animate-spin text-zinc-950" />
-          <span>PROCESANDO...</span>
+          <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />
+          <span>Procesando...</span>
         } @else {
-          <lucide-icon [name]="isEditingOrder() ? 'save' : 'check-circle'" class="w-4 h-4 text-zinc-950" />
-          <span>{{ isEditingOrder() ? 'ACTUALIZAR ORDEN #' + editingOrderId() : 'CONFIRMAR ORDEN' }}</span>
+          <lucide-icon [name]="isEditingOrder() ? 'save' : 'check-circle'" class="w-4 h-4" />
+          <span>{{ isEditingOrder() ? 'Actualizar orden #' + editingOrderId() : 'Confirmar orden' }}</span>
         }
       </button>
 
       @if (!isEditingOrder()) {
         <button
           type="button"
-          class="w-full h-11 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-black text-xs uppercase tracking-widest active:scale-[0.98] disabled:opacity-40 transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+          class="w-full min-h-[42px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs uppercase tracking-wider active:scale-[0.98] disabled:opacity-40 transition-colors flex items-center justify-center gap-2 cursor-pointer select-none"
           [disabled]="creating() || cart().length === 0 || form.invalid"
           (click)="submitAndCharge()"
         >
           <lucide-icon name="credit-card" class="w-4 h-4" />
-          <span>CREAR Y COBRAR EN CAJA</span>
+          <span>Crear y cobrar en caja</span>
         </button>
       }
     </div>

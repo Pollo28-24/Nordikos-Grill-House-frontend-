@@ -14,7 +14,19 @@ export class ProductCard {
   readonly cartQuantity = input<number>(0);
 
   readonly select = output<MouseEvent>();
+  readonly decrement = output<MouseEvent>();
   readonly customize = output<MouseEvent>();
+
+  hasDiscount(p: any): boolean {
+    if (p?.variants && p.variants.length > 0 && (p.price_type === 'variants' || !p.precio || p.precio === 0)) {
+      return p.variants.some((v: any) => Number(v.descuento || 0) > 0);
+    }
+    return Number(p?.descuento || 0) > 0;
+  }
+
+  hasVariants(p: any): boolean {
+    return Array.isArray(p?.variants) && p.variants.length > 0;
+  }
 
   getProductPrice(p: any): string {
     const hasVariants = p.variants && p.variants.length > 0;

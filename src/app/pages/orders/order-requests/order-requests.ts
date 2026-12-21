@@ -10,6 +10,7 @@ import { Navbar } from '@shared/components/navbar/navbar';
 import { CurrencyMxnPipe } from '@shared/pipes/currency-mxn.pipe';
 import { OrderRequestLocation, PaymentMethod } from '@core/models/order.model';
 import { parseLocationMetadata, parseOrderMetadata, getGoogleMapsUrl, getDeliveryWhatsAppShareUrl } from '@core/utils/order-location.utils';
+import { formatServiceDisplayName } from '@core/utils/text-format.utils';
 
 @Component({
   selector: 'app-order-requests-page',
@@ -135,6 +136,23 @@ export class OrderRequestsPage implements OnInit, OnDestroy {
       return meta.paymentMethod;
     }
     return 'Por definir';
+  }
+
+  getServiceLabel(name?: string | null): string {
+    return formatServiceDisplayName(name);
+  }
+
+  isTransferRequest(req: OrderRequest): boolean {
+    return /transferencia|spei/i.test(this.getPaymentMethodLabel(req));
+  }
+
+  async confirmTransferPayment(req: OrderRequest): Promise<void> {
+    const res = await this.requestsService.confirmRequestPayment(req.id);
+    if (res.success) {
+      this.toastService.show(`Pago confirmado para ${req.request_code}`, 'success');
+    } else {
+      this.toastService.show(res.error || 'No se pudo confirmar el pago', 'error');
+    }
   }
 
   // Acceptance modal trigger (manual override)

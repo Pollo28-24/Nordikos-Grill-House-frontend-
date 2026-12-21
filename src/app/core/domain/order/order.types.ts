@@ -49,6 +49,13 @@ export interface OrderItemSnapshot {
   readonly nota?: string | null;
   readonly estado: 'activo' | 'cancelado';
   readonly motivo_ajuste?: string | null;
+  readonly motivo_cancelacion?: string | null;
+  readonly ronda?: number | null;
+  readonly estado_cocina?: string | null;
+  readonly iniciado_en?: string | null;
+  readonly listo_en?: string | null;
+  readonly servido_en?: string | null;
+  readonly cancelado_en?: string | null;
   readonly modificadores: readonly OrderItemModifierSnapshot[];
   readonly syncStatus?: SyncStatus;
 }
@@ -60,16 +67,41 @@ export interface OrderSnapshot {
   readonly cliente_id: number | null;
   readonly cliente_nombre?: string;
   readonly cliente_telefono?: string;
+  readonly cliente_email?: string | null;
+  readonly cliente_direccion?: string | null;
+  readonly clientes?: {
+    id?: number;
+    nombre?: string | null;
+    telefono?: string | null;
+    email?: string | null;
+    direccion?: string | null;
+  } | null;
   readonly metodo_pago_id: number;
   readonly metodo_pago_nombre?: string;
+  readonly metodos_pago?: { nombre?: string | null } | null;
   readonly tipo_servicio_id: number;
   readonly tipo_servicio_codigo: ServiceTypeCode;
   readonly tipo_servicio_nombre?: string;
+  readonly tipos_servicio?: { nombre?: string | null } | null;
   readonly mesa_id?: number | null;
   readonly numero_mesa?: string | null;
   readonly numero_comensales?: number | null;
   readonly direccion_entrega?: string | null;
+  readonly referencias?: string | null;
+  readonly latitude?: number | null;
+  readonly longitude?: number | null;
+  readonly accuracy?: number | null;
+  readonly zona_entrega_id?: number | null;
+  readonly repartidor_id?: string | null;
+  readonly estado_entrega?: string | null;
+  readonly hora_asignacion_reparto?: string | null;
+  readonly hora_salida_reparto?: string | null;
+  readonly hora_entrega_real?: string | null;
+  readonly motivo_fallo_entrega?: string | null;
+  readonly instrucciones_entrega?: string | null;
   readonly turno_id: number | null;
+  readonly turno_nombre?: string | null;
+  readonly turnos?: { nombre?: string | null } | null;
   readonly estado_pedido: OrderStatus;
   readonly estado_pago: PaymentStatus;
   readonly items: readonly OrderItemSnapshot[];
@@ -130,6 +162,7 @@ export interface ChangeServiceTypeCommand extends BaseOrderCommand {
   readonly numero_mesa?: string | null;
   readonly numero_comensales?: number | null;
   readonly direccion_entrega?: string | null;
+  readonly referencias?: string | null;
 }
 
 export interface ChangeOrderStatusCommand extends BaseOrderCommand {

@@ -269,6 +269,63 @@ export class TablesService {
     }
   }
 
+  async mergeTables(
+    principalTableId: number,
+    secondaryTableId: number
+  ): Promise<{ success: boolean; alreadyMerged?: boolean; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: se requiere conexión para unir mesas.',
+      };
+    }
+
+    this.updatingTableId.set(secondaryTableId);
+    try {
+      const { data, error } = await this.api.mergeTables(principalTableId, secondaryTableId);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      await this.loadBoard();
+      return { success: true, alreadyMerged: Boolean(data?.already_merged) };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudieron unir las mesas.';
+      return { success: false, error: msg };
+    } finally {
+      this.updatingTableId.set(null);
+    }
+  }
+
+  async separateTable(
+    tableId: number
+  ): Promise<{ success: boolean; separadas?: number; modo?: 'secundaria' | 'principal'; error?: string }> {
+    if (isPlatformBrowser(this.platformId) && isBrowserOffline()) {
+      return {
+        success: false,
+        error: 'Sin conexión a internet: se requiere conexión para separar mesas.',
+      };
+    }
+
+    this.updatingTableId.set(tableId);
+    try {
+      const { data, error } = await this.api.separateTable(tableId);
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      await this.loadBoard();
+      return {
+        success: true,
+        separadas: data?.separadas,
+        modo: data?.modo,
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo separar la mesa.';
+      return { success: false, error: msg };
+    } finally {
+      this.updatingTableId.set(null);
+    }
+  }
+
   async saveTableAdmin(
     accion: 'crear' | 'actualizar',
     mesaId: number | null,

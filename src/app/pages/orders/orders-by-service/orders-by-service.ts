@@ -35,7 +35,7 @@ import { TicketPrintComponent } from '@features/tickets/components/ticket-print.
 import { TicketService } from '@features/tickets/services/ticket.service';
 import { TickService } from '@core/services/tick.service';
 
-import { OrderKpiBar } from './components/order-kpi-bar/order-kpi-bar';
+import { OrderKpiBar, OrderQuickKpiFilter } from './components/order-kpi-bar/order-kpi-bar';
 import { ServiceTabs } from './components/service-tabs/service-tabs';
 import { OrderCard } from './components/order-card/order-card';
 import { OrderStatusFilterValue, PaymentStatusFilterValue } from './components/order-status-filter/order-status-filter';
@@ -94,6 +94,7 @@ export class OrdersByService implements OnInit, OnDestroy {
 
   statusFilter = signal<OrderStatusFilterValue[]>(getSavedFilter<OrderStatusFilterValue[]>('statusFilter', ['all']));
   paymentStatusFilter = signal<PaymentStatusFilterValue[]>(getSavedFilter<PaymentStatusFilterValue[]>('paymentStatusFilter', ['all']));
+  searchQuery = signal<string>('');
   showFilters = signal<boolean>(getSavedFilter<boolean>('showFilters', false));
   showActionsMenu = signal(false);
 
@@ -170,9 +171,46 @@ export class OrdersByService implements OnInit, OnDestroy {
   hasActiveFilters = computed(() => {
     const sf = this.statusFilter();
     const pf = this.paymentStatusFilter();
-    return this.dateFilterType() !== 'today' || 
-           (sf.length > 0 && !sf.includes('all')) || 
+    return this.dateFilterType() !== 'today' ||
+           this.searchQuery().trim().length > 0 ||
+           (sf.length > 0 && !sf.includes('all')) ||
            (pf.length > 0 && !pf.includes('all'));
+  });
+
+  activeQuickFilter = computed<OrderQuickKpiFilter>(() => {
+    const sf = this.statusFilter();
+    const pf = this.paymentStatusFilter();
+    const statusAll = sf.length === 0 || sf.includes('all');
+    const payAll = pf.length === 0 || pf.includes('all');
+
+    if (payAll && sf.includes('pendiente') && sf.includes('confirmado')) {
+      return 'pending';
+    }
+    if (statusAll && pf.includes('pendiente')) {
+      return 'unpaid';
+    }
+    if (payAll && sf.length === 1 && sf[0] === 'entregado') {
+      return 'delivered';
+    }
+    return 'all';
+  });
+
+  serviceTypeCounts = computed<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const o of this.orders()) {
+      const key = String(o.tipo_servicio_id ?? '');
+      if (key) counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  periodLabel = computed<string>(() => {
+    switch (this.dateFilterType()) {
+      case 'week': return 'Últimos 7 días';
+      case 'month': return 'Últimos 30 días';
+      case 'custom': return 'Fechas personalizadas';
+      default: return 'Hoy';
+    }
   });
 
   activeFiltersCount = computed(() => {
@@ -253,6 +291,25 @@ export class OrdersByService implements OnInit, OnDestroy {
     this.setDateFilter('today');
     this.statusFilter.set(['all']);
     this.paymentStatusFilter.set(['all']);
+    this.searchQuery.set('');
+  }
+
+  selectQuickFilter(target: 'pending' | 'unpaid' | 'delivered') {
+    if (this.activeQuickFilter() === target) {
+      this.statusFilter.set(['all']);
+      this.paymentStatusFilter.set(['all']);
+      return;
+    }
+    if (target === 'pending') {
+      this.statusFilter.set(['pendiente', 'confirmado']);
+      this.paymentStatusFilter.set(['all']);
+    } else if (target === 'unpaid') {
+      this.statusFilter.set(['all']);
+      this.paymentStatusFilter.set(['pendiente', 'parcial']);
+    } else if (target === 'delivered') {
+      this.statusFilter.set(['entregado']);
+      this.paymentStatusFilter.set(['all']);
+    }
   }
 
   executeBulkDeliver() {
@@ -274,17 +331,28 @@ export class OrdersByService implements OnInit, OnDestroy {
 
   filtered = computed(() => {
     let list = this.serviceTypeFilteredOrders();
-    
+
     const sf = this.statusFilter();
     if (sf.length > 0 && !sf.includes('all')) {
       list = list.filter(o => sf.includes(o.estado_pedido as any));
     }
-    
+
     const pf = this.paymentStatusFilter();
     if (pf.length > 0 && !pf.includes('all')) {
       list = list.filter(o => pf.includes(o.estado_pago as any));
     }
-    
+
+    const q = this.searchQuery().trim().toLowerCase().replace(/^#/, '');
+    if (q) {
+      list = list.filter(o => {
+        const folio = String(o.numero_orden ?? '').toLowerCase();
+        const id = String(o.id ?? '').toLowerCase();
+        const mesa = String(o.numero_mesa ?? '').toLowerCase();
+        const nota = String(o.nota_general ?? '').toLowerCase();
+        return folio.includes(q) || id.includes(q) || mesa.includes(q) || nota.includes(q);
+      });
+    }
+
     return list;
   });
 

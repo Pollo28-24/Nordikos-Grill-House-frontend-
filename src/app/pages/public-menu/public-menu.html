@@ -1,300 +1,432 @@
-<div class="min-h-screen bg-[#E2D7B7] text-gray-900 font-sans pb-32">
-
-  <app-public-header [cartCount]="cartService.totalItems()" [searchQuery]="searchQuery()" [cartBumping]="cartBumping()" (onSearchChange)="searchQuery.set($event)" (onCartClick)="toggleCart()"></app-public-header>
-
-  <!-- HERO -->
-  <div class="max-w-7xl mx-auto px-5 mt-6">
-    <div class="relative w-full rounded-3xl overflow-hidden shadow-xl bg-zinc-900">
-      <img src="assets/header/headernordicos.webp" class="w-full h-auto block opacity-90">
-      <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent">
-      </div>
-    </div>
-  </div>
-
-  <!-- BANNER MESA QR -->
-  @if (qrSession.resolving()) {
-    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-loading">
-      <div class="bg-[#F8F5EE] border border-orange-300 rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-gray-700 shadow-xs">
-        <lucide-icon name="loader" class="w-4 h-4 text-orange-500 animate-spin shrink-0"></lucide-icon>
-        <span>Verificando tu mesa desde el código QR...</span>
-      </div>
-    </section>
-  } @else if (qrSession.activeTable(); as qrMesa) {
-    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-banner">
-      <div class="bg-orange-50 border border-orange-300 rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-xs">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
-            <lucide-icon name="qr-code" class="w-5 h-5"></lucide-icon>
-          </div>
-          <div class="min-w-0">
-            <p class="text-sm font-extrabold text-gray-900 truncate">
-              Pidiendo desde Mesa {{ qrMesa.numero }}{{ qrMesa.zona_nombre ? ' — ' + qrMesa.zona_nombre : '' }}
-            </p>
-            <p class="text-xs text-gray-600">
-              Tu pedido llegará directo a tu mesa sin tener que capturar datos de envío.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          (click)="qrSession.clearSession()"
-          data-testid="public-menu-qr-exit-btn"
-          class="px-3.5 py-2 rounded-xl bg-white border border-orange-300 hover:bg-orange-100 text-xs font-bold text-orange-800 transition cursor-pointer shrink-0"
-        >
-          Cambiar a Para llevar / Delivery
-        </button>
-      </div>
-    </section>
-  } @else if (qrSession.errorMessage(); as qrErr) {
-    <section class="max-w-7xl mx-auto px-5 mt-4" data-testid="public-menu-qr-error">
-      <div class="bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 shadow-xs">
-        <div class="flex items-start gap-2.5 text-xs text-amber-900">
-          <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></lucide-icon>
-          <span>{{ qrErr }}</span>
-        </div>
-        <button
-          type="button"
-          (click)="qrSession.clearError()"
-          class="text-xs font-bold text-amber-800 hover:underline shrink-0 cursor-pointer"
-        >
-          Entendido
-        </button>
-      </div>
-    </section>
+<div
+  class="min-h-screen font-sans pb-28 relative overflow-x-clip"
+  [class]="bgEnabled ? 'bg-[#14100c] text-[#f7f0e6]' : 'bg-[#E2D7B7] text-gray-900'"
+>
+  @if (bgEnabled) {
+    <app-menu-background />
   }
 
-  <!-- APARTADO DE CUENTA DE CLIENTE / ACCESO RÁPIDO (SIN FRENAR EL PEDIDO INVITADO) -->
-  <section class="max-w-7xl mx-auto px-5 mt-4">
-    @if (authService.isCustomer()) {
-      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
-            <lucide-icon name="user-check" class="w-5 h-5"></lucide-icon>
-          </div>
-          <div class="min-w-0">
-            <p class="text-sm font-extrabold text-gray-900 truncate">
-              ¡Hola, {{ customerDisplayName() }}!
-            </p>
-            <p class="text-xs text-gray-600">
-              Tu cuenta está conectada: dirección prellenada e historial sincronizado entre dispositivos.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
+  <div class="relative z-10">
+    <!-- BARRA DELGADA MODO POS (solo staff autenticado) -->
+    @if (authService.isActiveStaff()) {
+      <div class="bg-[#231912] border-b border-[#ffb300]/35 px-4 py-1.5 text-xs">
+        <div class="max-w-[1280px] mx-auto flex items-center justify-between gap-3">
+          <span class="text-[#f7f0e6] font-medium flex items-center gap-1.5 truncate">
+            <lucide-icon name="shield-check" class="w-4 h-4 text-[#ffb300] shrink-0" [strokeWidth]="2"></lucide-icon>
+            <span class="truncate">Modo POS · {{ authService.role() }}</span>
+          </span>
           <a
-            routerLink="/mi-cuenta"
-            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition"
+            routerLink="/home"
+            class="text-[#ffb300] font-bold hover:underline shrink-0 min-h-[32px] inline-flex items-center gap-1"
           >
-            <lucide-icon name="user" class="w-3.5 h-3.5 text-orange-400"></lucide-icon>
-            <span>Mi Cuenta y Pedidos</span>
-          </a>
-          @if (hasDisplayedOrders()) {
-            <button
-              type="button"
-              (click)="openOrdersModal()"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D5C7A0] hover:bg-orange-50 text-gray-800 text-xs font-bold transition cursor-pointer"
-            >
-              <lucide-icon name="receipt" class="w-3.5 h-3.5 text-orange-600"></lucide-icon>
-              <span>Mis Pedidos ({{ displayedOrdersCount() }})</span>
-            </button>
-          }
-        </div>
-      </div>
-    } @else if (authService.isActiveStaff()) {
-      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shadow-xs">
-        <div class="flex items-center gap-2.5 text-xs text-gray-700">
-          <lucide-icon name="settings" class="w-4 h-4 text-orange-600 shrink-0"></lucide-icon>
-          <span>Sesión operativa activa (<strong class="text-gray-900">{{ authService.role() }}</strong>).</span>
-        </div>
-        <a
-          routerLink="/home"
-          class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition shrink-0"
-        >
-          <span>Volver al Panel POS</span>
-        </a>
-      </div>
-    } @else {
-      <div class="bg-[#F8F5EE] border border-[#D5C7A0] rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/25 text-orange-600 flex items-center justify-center shrink-0">
-            <lucide-icon name="user-plus" class="w-5 h-5"></lucide-icon>
-          </div>
-          <div>
-            <p class="text-sm font-extrabold text-gray-900">
-              ¿Ya tienes cuenta o quieres guardar tus pedidos?
-            </p>
-            <p class="text-xs text-gray-600">
-              Puedes pedir directo sin cuenta, o entrar para autocompletar tu dirección, seguir tu orden en vivo y reordenar.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <a
-            routerLink="/auth/log-in"
-            [queryParams]="{ returnUrl: '/menu' }"
-            class="flex-1 sm:flex-none text-center inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold shadow-xs transition"
-          >
-            <lucide-icon name="user" class="w-3.5 h-3.5 text-orange-400"></lucide-icon>
-            <span>Iniciar sesión</span>
-          </a>
-          <a
-            routerLink="/auth/sign-up"
-            [queryParams]="{ returnUrl: '/menu' }"
-            class="flex-1 sm:flex-none text-center inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition"
-          >
-            <lucide-icon name="user-plus" class="w-3.5 h-3.5"></lucide-icon>
-            <span>Crear cuenta</span>
+            <span>Volver al panel</span>
+            <lucide-icon name="arrow-right" class="w-3.5 h-3.5" [strokeWidth]="2"></lucide-icon>
           </a>
         </div>
       </div>
     }
-  </section>
 
-  <div class="max-w-7xl mx-auto px-5 mt-5">
-    <app-category-nav [categories]="categories()" [selectedCategoryId]="selectedCategoryId()"
-      (onSelect)="selectCategory($event)"></app-category-nav>
+    <app-public-header
+      [cartCount]="cartService.totalItems()"
+      [searchQuery]="searchQuery()"
+      [cartBumping]="cartBumping()"
+      [dark]="bgEnabled"
+      (onSearchChange)="searchQuery.set($event)"
+      (onCartClick)="toggleCart()"
+    ></app-public-header>
+
+    <!-- BANNER SIN CONEXIÓN -->
+    @if (!storeConfig.isOnline()) {
+      <div
+        role="alert"
+        aria-live="assertive"
+        class="bg-red-950/90 border-b border-red-400/40 px-4 py-2.5 text-xs text-red-100"
+      >
+        <div class="max-w-[1280px] mx-auto flex items-center justify-between gap-3">
+          <span class="flex items-center gap-2 font-semibold">
+            <lucide-icon name="wifi-off" class="w-4 h-4 text-red-300 shrink-0" [strokeWidth]="2"></lucide-icon>
+            <span>Sin conexión. Tu carrito se conserva.</span>
+          </span>
+          <button
+            type="button"
+            (click)="retryLoad()"
+            class="menu-btn-secondary px-3 !min-h-[36px] text-xs shrink-0"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- BANNER NEGOCIO CERRADO / PEDIDOS PAUSADOS -->
+    @if (orderingBlockedReason(); as blockedReason) {
+      <div
+        role="status"
+        aria-live="polite"
+        class="bg-[#2c1f12]/95 border-b border-amber-400/40 px-4 py-2.5 text-xs text-amber-100"
+      >
+        <div class="max-w-[1280px] mx-auto flex items-center gap-2 font-semibold">
+          <lucide-icon name="clock" class="w-4 h-4 text-[#ffb300] shrink-0" [strokeWidth]="2"></lucide-icon>
+          <span>{{ blockedReason }}</span>
+        </div>
+      </div>
+    }
+
+    <!-- HERO + INFORMACIÓN REAL EN TEXTO -->
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-4 sm:mt-5">
+      <div
+        class="relative w-full rounded-2xl overflow-hidden border"
+        [class]="bgEnabled ? 'bg-[#1c1612] border-[#ffe8cc]/16 shadow-[0_12px_32px_rgba(0,0,0,0.42)]' : 'bg-zinc-900 border-transparent'"
+      >
+        <div class="relative aspect-[16/5] sm:aspect-[21/6] w-full overflow-hidden">
+          <img
+            src="assets/header/header-2.jpg"
+            width="960"
+            height="540"
+            fetchpriority="high"
+            [alt]="brandFullName"
+            class="w-full h-full object-cover object-center opacity-95"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#14100c] via-[#14100c]/25 to-transparent"></div>
+        </div>
+
+        <!-- Datos del local compactos (>=40% menos altura) -->
+        <div
+          class="px-3.5 sm:px-5 py-2.5 flex flex-col gap-1.5 border-t"
+          [class]="bgEnabled ? 'bg-[#1c1612] border-[#ffe8cc]/12' : 'bg-white border-[#E2D7B7]/80'"
+        >
+          <!-- Fila 1: Estado (formato 12h MX exacto) + ETA + chip de domicilio -->
+          <div class="flex items-center gap-2 flex-wrap">
+            @if (storeConfig.hasConfiguredSchedule()) {
+              <span
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                [ngClass]="storeConfig.isStoreOpen() && storeConfig.isWebOrderingEnabled()
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-400/35'"
+              >
+                <span
+                  class="w-1.5 h-1.5 rounded-full shrink-0"
+                  [ngClass]="storeConfig.isStoreOpen() && storeConfig.isWebOrderingEnabled() ? 'bg-emerald-400' : 'bg-amber-400'"
+                ></span>
+                <span>{{ storeConfig.isWebOrderingEnabled() ? storeConfig.scheduleChipLabel() : 'Pedidos en línea pausados' }}</span>
+              </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+                [ngClass]="storeConfig.isWebOrderingEnabled()
+                  ? 'bg-[#241c16] text-[#f7f0e6] border-[#ffe8cc]/22'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-400/35'"
+              >
+                {{ storeConfig.isWebOrderingEnabled() ? 'Pedidos en línea activos' : 'Pedidos en línea pausados' }}
+              </span>
+            }
+
+            <span class="text-[11px] text-[#d1c4b4] font-medium inline-flex items-center gap-1 tabular-nums">
+              <lucide-icon name="clock" class="w-3.5 h-3.5 text-[#ffb300]" [strokeWidth]="2"></lucide-icon>
+              <span>{{ storeConfig.deliveryEtaLabel() }}</span>
+            </span>
+
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#241c16] border border-[#ffb300]/35 text-[#ffb300] text-[11px] font-bold tabular-nums">
+              <lucide-icon name="bike" class="w-3.5 h-3.5" [strokeWidth]="2"></lucide-icon>
+              <span>{{ storeConfig.deliveryChipLabel() }}</span>
+            </span>
+          </div>
+
+          <!-- Fila 2: Dirección en 1 línea + Cómo llegar + botón icono teléfono -->
+          <div class="flex items-center justify-between gap-2 min-w-0">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <lucide-icon name="map-pin" class="w-3.5 h-3.5 text-[#ffb300] shrink-0" [strokeWidth]="2"></lucide-icon>
+              <span class="text-xs text-[#d1c4b4] truncate">{{ storeConfig.storeAddress() }}</span>
+              <a
+                [href]="directionsUrl"
+                target="_blank"
+                rel="noopener"
+                class="text-xs font-semibold text-[#ffb300] hover:underline shrink-0 whitespace-nowrap"
+              >
+                Cómo llegar
+              </a>
+            </div>
+            <a
+              [href]="phoneHref"
+              [attr.aria-label]="'Llamar al ' + storeConfig.phoneDisplay()"
+              [title]="'Llamar al ' + storeConfig.phoneDisplay()"
+              class="w-10 h-10 -my-1 -mr-1 rounded-xl bg-[#241c16] border border-[#ffe8cc]/20 hover:border-[#ffb300]/55 text-[#ffb300] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+            >
+              <lucide-icon name="phone" class="w-4 h-4" [strokeWidth]="2"></lucide-icon>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANNER MESA QR -->
+    @if (qrSession.resolving()) {
+      <section class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-4" data-testid="public-menu-qr-loading">
+        <div class="bg-[#1c1612] border border-[#ffb300]/35 rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-[#f7f0e6]">
+          <lucide-icon name="loader" class="w-4 h-4 text-[#ffb300] animate-spin shrink-0"></lucide-icon>
+          <span>Verificando tu mesa desde el código QR</span>
+        </div>
+      </section>
+    } @else if (qrSession.activeTable(); as qrMesa) {
+      <section class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-4" data-testid="public-menu-qr-banner">
+        <div class="bg-[#231912] border border-[#ffb300]/45 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#ff7a14] to-[#ffb300] text-[#14100c] flex items-center justify-center shrink-0">
+              <lucide-icon name="qr-code" class="w-5 h-5" [strokeWidth]="2"></lucide-icon>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-[#f7f0e6] truncate">
+                Pidiendo desde Mesa {{ qrMesa.numero }}@if (qrMesa.unida_a_mesa_id && qrMesa.mesa_principal_numero) { · Unida a Mesa {{ qrMesa.mesa_principal_numero }} }{{ qrMesa.zona_nombre ? ' — ' + qrMesa.zona_nombre : '' }}
+              </p>
+              <p class="text-xs text-[#d1c4b4]">
+                Tu pedido llegará directo a tu mesa.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="qrSession.clearSession()"
+            data-testid="public-menu-qr-exit-btn"
+            class="menu-btn-secondary px-3.5 text-xs shrink-0"
+          >
+            Cambiar a Para llevar / A domicilio
+          </button>
+        </div>
+      </section>
+    } @else if (qrSession.errorMessage(); as qrErr) {
+      <section class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-4" data-testid="public-menu-qr-error">
+        <div class="bg-[#2c1f12] border border-amber-400/45 rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5 text-xs text-amber-100">
+            <lucide-icon name="alert-triangle" class="w-4 h-4 text-[#ffb300] shrink-0 mt-0.5"></lucide-icon>
+            <span>{{ qrErr }}</span>
+          </div>
+          <button
+            type="button"
+            (click)="qrSession.clearError()"
+            class="menu-btn-tertiary !min-h-[36px] px-2.5 text-xs text-[#ffb300] shrink-0"
+          >
+            Entendido
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- BANNER CLIENTE (NO se muestra para staff operativo, ya tiene barra superior delgada) -->
+    @if (authService.isCustomer()) {
+      <section class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-3">
+        <div class="bg-[#1c1612] border border-[#ffe8cc]/16 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <lucide-icon name="user-check" class="w-5 h-5 text-emerald-300 shrink-0" [strokeWidth]="2"></lucide-icon>
+            <p class="text-xs sm:text-sm text-[#f7f0e6] truncate">
+              Hola, <strong>{{ customerDisplayName() }}</strong> · Tus datos e historial están sincronizados.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a routerLink="/mi-cuenta" class="menu-btn-primary px-3.5 text-xs">
+              Mi cuenta
+            </a>
+            @if (hasDisplayedOrders()) {
+              <button type="button" (click)="openOrdersModal()" class="menu-btn-secondary px-3.5 text-xs tabular-nums">
+                Mis pedidos ({{ displayedOrdersCount() }})
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- CHIPS DE CATEGORÍAS STICKY CON FADE Y SCROLL-SPY (pegado exacto al header de 60px + borde inferior continuo, sin rendija) -->
+    <div
+      class="sticky top-[60px] z-30 mt-3 border-b transition-colors"
+      [class]="bgEnabled ? 'bg-[#14100c]/95 backdrop-blur-xl border-[#ffe8cc]/12' : 'bg-[#F8F5EE]/95 backdrop-blur-xl border-[#E2D7B7]/60'"
+    >
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <app-category-nav
+          [categories]="categories()"
+          [selectedCategoryId]="selectedCategoryId()"
+          [spyCategoryId]="spyCategoryId()"
+          [dark]="bgEnabled"
+          (onSelect)="selectCategory($event)"
+        ></app-category-nav>
+      </div>
+    </div>
+
+    <!-- CONTENT GRID FULL-WIDTH (escritorio usa píldora flotante + icono header para abrir el drawer espacioso) -->
+    <main class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-6">
+      <div class="min-w-0">
+          @if (loading()) {
+            <div class="grid gap-3.5 sm:gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+              @for (i of [1,2,3,4,5,6,7,8]; track i) {
+                <div class="bg-[#1c1612] rounded-2xl border border-[#ffe8cc]/12 overflow-hidden animate-pulse">
+                  <div class="aspect-[4/3] bg-[#241c16]"></div>
+                  <div class="p-3.5 space-y-2.5">
+                    <div class="h-4 bg-[#2e241c] rounded w-3/4"></div>
+                    <div class="h-3 bg-[#241c16] rounded w-full"></div>
+                    <div class="h-10 bg-[#2e241c] rounded-xl w-full mt-2"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else if (productsService.error() || categoriesService.error()) {
+            <div class="text-center py-14 px-5 bg-[#241414] rounded-2xl border border-red-500/35">
+              <lucide-icon name="alert-circle" class="h-10 w-10 text-red-300 mx-auto mb-3"></lucide-icon>
+              <h3 class="text-lg font-bold text-red-100">No pudimos cargar el menú</h3>
+              <p class="text-red-200 text-sm mt-2 max-w-sm mx-auto">
+                {{ productsService.error() || categoriesService.error() }}
+              </p>
+              <button
+                type="button"
+                (click)="retryLoad()"
+                class="menu-btn-primary px-6 mt-5 text-sm"
+              >
+                Reintentar
+              </button>
+            </div>
+          } @else {
+            @if (filteredProducts().length === 0) {
+              <div class="text-center py-14 px-5 bg-[#1c1612] rounded-2xl border border-[#ffe8cc]/16 space-y-3">
+                <lucide-icon name="search-x" class="h-10 w-10 text-[#a99b8b] mx-auto"></lucide-icon>
+                <p class="text-base font-bold text-[#f7f0e6]">No encontramos platillos con ese filtro</p>
+                <p class="text-xs sm:text-sm text-[#d1c4b4]">Prueba otra búsqueda o vuelve a ver todo el menú.</p>
+                <button
+                  type="button"
+                  (click)="searchQuery.set(''); selectCategory(null)"
+                  class="menu-btn-primary px-5 mt-2 text-xs"
+                >
+                  Ver todo el menú
+                </button>
+              </div>
+            } @else {
+              @if (selectedCategoryId() === null) {
+                @for (category of categories(); track category.id) {
+                  @let categoryProducts = getProductsByCategory(category.id);
+                  @if (categoryProducts.length > 0) {
+                    <section
+                      [attr.data-category-section]="category.id"
+                      class="mt-8 first:mt-0 mb-10 scroll-mt-44"
+                    >
+                      <div class="flex items-center gap-2.5 mb-4">
+                        <div class="w-9 h-9 rounded-xl bg-[#ff7a14]/18 border border-[#ffb300]/35 text-[#ffb300] flex items-center justify-center shrink-0">
+                          <lucide-icon [name]="getCategoryIcon(category.nombre)" class="w-5 h-5" [strokeWidth]="2"></lucide-icon>
+                        </div>
+                        <h2 class="font-serif text-xl sm:text-2xl font-bold text-[#f7f0e6] tracking-tight truncate">
+                          {{ category.nombre }}
+                        </h2>
+                        <span class="px-2 py-0.5 rounded-full bg-[#241c16] border border-[#ffe8cc]/18 text-xs font-semibold text-[#d1c4b4] tabular-nums shrink-0">
+                          {{ categoryProducts.length }}
+                        </span>
+                      </div>
+
+                      <div class="grid gap-3.5 sm:gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 items-stretch">
+                        @for (product of categoryProducts; track product.id) {
+                          <app-product-card
+                            [product]="product"
+                            [cartQuantity]="getProductQuantity(product.id)"
+                            [isAdded]="addedProducts()[product.id]"
+                            [dark]="bgEnabled"
+                            (onAdd)="addFromCard($event)"
+                            (onIncrement)="incrementFromCard($event)"
+                            (onDecrement)="decrementFromCard($event)"
+                            (onViewDetails)="openProductDetail($event)"
+                          ></app-product-card>
+                        }
+                      </div>
+                    </section>
+                  }
+                }
+              } @else {
+                <div class="grid gap-3.5 sm:gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 items-stretch">
+                  @for (product of filteredProducts(); track product.id) {
+                    <app-product-card
+                      [product]="product"
+                      [cartQuantity]="getProductQuantity(product.id)"
+                      [isAdded]="addedProducts()[product.id]"
+                      [dark]="bgEnabled"
+                      (onAdd)="addFromCard($event)"
+                      (onIncrement)="incrementFromCard($event)"
+                      (onDecrement)="decrementFromCard($event)"
+                      (onViewDetails)="openProductDetail($event)"
+                    ></app-product-card>
+                  }
+                </div>
+              }
+            }
+          }
+      </div>
+    </main>
   </div>
 
-  <!-- CONTENT -->
-  <main class="max-w-7xl mx-auto px-5 mt-10">
+  <!-- PRODUCT DETAIL MODAL -->
+  @if (selectedProductForDetail(); as product) {
+    <app-product-detail-modal
+      [product]="product"
+      [isAdded]="addedProducts()[product.id]"
+      (onClose)="closeProductDetail()"
+      (onAddToCart)="addFromModal($event)"
+    ></app-product-detail-modal>
+  }
 
-    @if (loading()) {
-    <!-- SKELETON LOADER -->
-    <div class="grid gap-4 sm:gap-5 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-      @for (i of [1,2,3,4,5,6,7,8,9,10,11,12]; track i) {
-      <div class="bg-[#F8F5EE] rounded-2xl border border-[#E2D7B7]/50 shadow-sm overflow-hidden animate-pulse">
-        <div class="aspect-square bg-gray-100"></div>
-        <div class="p-3 space-y-2">
-          <div class="h-4 bg-gray-100 rounded w-3/4 mx-auto"></div>
-          <div class="h-3 bg-gray-100 rounded w-full"></div>
-          <div class="h-3 bg-gray-100 rounded w-1/2 mx-auto"></div>
+  <!-- BARRA / PÍLDORA FLOTANTE CARRITO (todos los tamaños: barra en móvil, píldora abajo-derecha en escritorio) -->
+  @if (cartService.totalItems() > 0) {
+    <div class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-4 lg:px-6 flex justify-center lg:justify-end pointer-events-none">
+      <button
+        type="button"
+        (click)="toggleCart()"
+        class="w-full max-w-md lg:w-auto lg:min-w-[290px] bg-[#1c1612]/98 backdrop-blur-xl text-[#f7f0e6] min-h-[54px] rounded-2xl shadow-[0_14px_36px_rgba(0,0,0,0.68)] flex items-center justify-between gap-4 px-4 active:scale-[0.98] transition-transform duration-150 pointer-events-auto border-2 border-[#ffb300]/65 cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+        [class.animate-bump]="cartBumping()"
+      >
+        <div class="flex items-center gap-3">
+          <div class="bg-gradient-to-br from-[#ff7a14] to-[#ffb300] text-[#14100c] text-xs font-black h-7 min-w-7 px-2 flex items-center justify-center rounded-full tabular-nums">
+            {{ cartService.totalItems() }}
+          </div>
+          <span class="font-bold text-sm">Revisar carrito</span>
         </div>
-      </div>
-      }
-    </div>
-    }
-    @else if (productsService.error() || categoriesService.error()) {
-    <div class="text-center py-20 bg-red-50 rounded-3xl border border-red-100">
-      <lucide-icon name="alert-circle" class="h-12 w-12 text-red-500 mx-auto mb-4"></lucide-icon>
-      <h3 class="text-lg font-bold text-red-900">Error al cargar el menú</h3>
-      <p class="text-red-600 text-sm mt-2 max-w-xs mx-auto">
-        {{ productsService.error() || categoriesService.error() }}
-      </p>
-      <button (click)="productsService.reload(); categoriesService.reload()"
-        class="mt-6 px-6 py-2 bg-red-600 text-white rounded-xl font-bold active:scale-95 transition">
-        Reintentar
+        <span class="font-extrabold text-[#ffb300] text-base tabular-nums">
+          {{ cartService.totalAmount() | currencyMxn }}
+        </span>
       </button>
     </div>
-    }
-    @else {
-
-    @if (filteredProducts().length === 0) {
-    <div class="text-center py-20">
-      <p class="text-gray-500">No encontramos resultados</p>
-    </div>
-    }
-    @else {
-
-    <!-- 🔥 MODO TODOS -->
-    @if (selectedCategoryId() === null) {
-
-    @for (category of categories(); track category.id) {
-
-    @let categoryProducts = getProductsByCategory(category.id);
-    @if (categoryProducts.length > 0) {
-
-    <div class="mb-12">
-      <!-- CATEGORY TITLE -->
-      <h2 class="text-lg sm:text-xl font-semibold text-gray-800 mb-6 tracking-tight border-l-4 border-orange-500 pl-3">
-        {{ category.nombre }}
-      </h2>
-
-      <!-- GRID RESPONSIVO -->
-      <div class="grid gap-4 sm:gap-5 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-        @for (product of categoryProducts; track product.id) {
-        <app-product-card [product]="product" [cartQuantity]="getProductQuantity(product.id)"
-          [isAdded]="addedProducts()[product.id]" (onAdd)="addFromCard($event)"
-          (onViewDetails)="openProductDetail($event)"></app-product-card>
-        }
-      </div>
-    </div>
-
-    }
-    }
-
-    }
-    @else {
-
-    <!-- 🔥 FILTRO NORMAL -->
-    <div class="grid gap-4 sm:gap-5 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-      @for (product of filteredProducts(); track product.id) {
-      <app-product-card [product]="product" [cartQuantity]="getProductQuantity(product.id)"
-        [isAdded]="addedProducts()[product.id]" (onAdd)="addFromCard($event)"
-        (onViewDetails)="openProductDetail($event)"></app-product-card>
-      }
-    </div>
-
-    }
-    }
-    }
-
-  </main>
-
-  <!-- PRODUCT DETAIL MODAL (VARIANTS) -->
-  @if (selectedProductForDetail(); as product) {
-  <app-product-detail-modal [product]="product" [isAdded]="addedProducts()[product.id]" (onClose)="closeProductDetail()"
-    (onAddToCart)="addFromModal($event)"></app-product-detail-modal>
   }
 
-  <!-- FLOATING CART BUTTON (BOTTOM MOBILE) CON SAFE AREA INSET -->
-  @if (cartService.totalItems() > 0) {
-  <div class="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-4 sm:px-5 flex justify-center pointer-events-none">
-    <button (click)="toggleCart()"
-      class="w-full max-w-md bg-zinc-900 text-white h-14 rounded-2xl shadow-2xl flex items-center justify-between px-5 sm:px-6 active:scale-95 transition transform duration-200 pointer-events-auto border border-white/10 cursor-pointer touch-manipulation"
-      [class.animate-bump]="cartBumping()">
-      <div class="flex items-center gap-3">
-        <div class="bg-orange-500 text-white text-xs font-bold h-6 min-w-6 px-1.5 flex items-center justify-center rounded-full">
-          {{ cartService.totalItems() }}
-        </div>
-        <span class="font-semibold">Ver Carrito</span>
-      </div>
-      <span class="font-bold text-orange-400">{{ cartService.totalAmount() | currencyMxn }}</span>
-    </button>
-  </div>
-  }
-
-  <!-- FLOATING BOTÓN MIS PEDIDOS ENVIADOS (SI EL CARRITO ESTÁ VACÍO Y HAY PEDIDOS PREVIOS) -->
+  <!-- BOTÓN FLOTANTE MIS PEDIDOS (todos los tamaños si carrito vacío y hay pedidos) -->
   @if (cartService.totalItems() === 0 && hasDisplayedOrders()) {
-  <div class="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-4 sm:px-5 flex justify-center pointer-events-none">
-    <button (click)="openOrdersModal()"
-      class="bg-zinc-900/95 backdrop-blur-md text-white h-12 rounded-full shadow-2xl flex items-center gap-2.5 px-5 active:scale-95 transition transform duration-200 pointer-events-auto border border-white/10 cursor-pointer touch-manipulation">
-      <lucide-icon name="receipt" class="w-4 h-4 text-orange-400"></lucide-icon>
-      <span class="text-xs font-bold">Mis Pedidos Enviados</span>
-      <span class="bg-orange-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
-        {{ displayedOrdersCount() }}
-      </span>
-    </button>
-  </div>
+    <div class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-4 lg:px-6 flex justify-center lg:justify-end pointer-events-none">
+      <button
+        type="button"
+        (click)="openOrdersModal()"
+        class="bg-[#1c1612]/98 backdrop-blur-xl text-[#f7f0e6] min-h-[48px] rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.58)] flex items-center gap-2.5 px-5 active:scale-[0.98] transition-transform duration-150 pointer-events-auto border border-[#ffb300]/50 cursor-pointer touch-manipulation"
+      >
+        <lucide-icon name="receipt" class="w-4 h-4 text-[#ffb300]" [strokeWidth]="2"></lucide-icon>
+        <span class="text-xs font-bold">Mis pedidos</span>
+        <span class="bg-[#ff7a14] text-[#14100c] text-[10px] font-black px-2 py-0.5 rounded-full tabular-nums">
+          {{ displayedOrdersCount() }}
+        </span>
+      </button>
+    </div>
   }
 
-  <!-- CART DRAWER -->
+  <!-- CART DRAWER (todos los anchos) -->
   @if (isCartOpen()) {
-  <app-public-cart
-    [items]="cartService.items()"
-    [total]="cartService.totalAmount()"
-    (close)="toggleCart()"
-    (quantityChange)="cartService.updateQuantity($event.id, $event.delta)"
-    (remove)="cartService.removeFromCart($event)"
-    (clear)="cartService.clearCart()"
-    (checkout)="openCheckout()"
-    (notaChange)="cartService.updateNota($event.id, $event.nota)"
-    (viewOrders)="openOrdersModal()"
-  ></app-public-cart>
+    <app-public-cart
+      mode="drawer"
+      [items]="cartService.items()"
+      [total]="cartService.totalAmount()"
+      [suggestions]="cartSuggestions()"
+      [deliveryNotice]="storeConfig.cartDeliveryShortMessage()"
+      [checkoutDisabled]="!storeConfig.isOnline() || !!orderingBlockedReason()"
+      [checkoutDisabledReason]="!storeConfig.isOnline() ? 'Sin conexión. Tu carrito se conserva.' : orderingBlockedReason()"
+      (close)="toggleCart()"
+      (quantityChange)="handleCartQuantityChange($event)"
+      (remove)="handleRemoveCartItem($event)"
+      (clear)="cartService.clearCart()"
+      (checkout)="openCheckout()"
+      (notaChange)="cartService.updateNota($event.id, $event.nota)"
+      (viewOrders)="openOrdersModal()"
+      (addSuggestion)="addFromCard($event)"
+    ></app-public-cart>
   }
 
-  <!-- PUBLIC CHECKOUT MODAL (WIZARD & REACTIVE FORMS) -->
+  <!-- PUBLIC CHECKOUT MODAL -->
   <app-public-checkout
     [isOpen]="isCheckoutOpen()"
     [items]="cartService.items()"
@@ -302,14 +434,14 @@
     (close)="closeCheckout()"
     (orderSubmitted)="onOrderSubmitted($event)"
     (openOrdersHistory)="openOrdersModal()"
+    (editCart)="isCheckoutOpen.set(false); isCartOpen.set(true)"
   ></app-public-checkout>
 
-  <!-- MODAL DE HISTORIAL DE PEDIDOS DEL CLIENTE -->
+  <!-- MODAL HISTORIAL DE PEDIDOS -->
   @if (isOrdersModalOpen()) {
     <app-public-orders-modal
       [isOpen]="true"
       (close)="closeOrdersModal()"
     ></app-public-orders-modal>
   }
-
 </div>

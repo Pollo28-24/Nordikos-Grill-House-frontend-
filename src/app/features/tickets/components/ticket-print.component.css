@@ -100,13 +100,13 @@
 
 .ticket-actions {
   display: flex;
-  gap: 20px;
-  background: rgba(0, 0, 0, 0.85);
-  padding: 12px 24px;
+  gap: 16px;
+  background: rgba(19, 19, 22, 0.92);
+  padding: 10px 20px;
   border-radius: 99px;
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.55);
 }
 
 .action-btn {
@@ -312,10 +312,10 @@
 .loading-state {
   display: flex;
   flex-direction: column;
-  items-center: center;
+  align-items: center;
   justify-content: center;
   gap: 12px;
-  color: #666;
+  color: #a1a1aa;
   padding: 40px;
   text-align: center;
 }
@@ -421,21 +421,6 @@
   text-align: center;
 }
 
-.print-btn {
-  padding: 10px 20px;
-  background: #FFB300;
-  color: #121212;
-  border: none;
-  border-radius: 8px;
-  font-weight: bold;
-  cursor: pointer;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-}
-
-.print-btn:hover {
-  background: #FFC107;
-}
-
 .loading {
   text-align: center;
   padding: 20px;
@@ -444,12 +429,12 @@
 
 /* Estilos para el panel de Bluetooth en previsualización */
 .bluetooth-panel {
-  background: rgba(18, 18, 18, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(19, 19, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
   border-radius: 12px;
   padding: 14px;
-  color: white;
+  color: #f4f4f5;
   margin-top: 5px;
 }
 

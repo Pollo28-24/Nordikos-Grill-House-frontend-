@@ -322,6 +322,13 @@ export class ProductFormModal {
     }
   }
 
+  toggleVariantDisponible(variantControl: AbstractControl) {
+    const ctrl = variantControl.get('disponible');
+    if (ctrl) {
+      ctrl.patchValue(!(ctrl.value ?? true));
+    }
+  }
+
   async onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {

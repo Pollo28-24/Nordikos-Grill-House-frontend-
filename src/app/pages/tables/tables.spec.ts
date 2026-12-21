@@ -41,6 +41,8 @@ import {
   QrCode,
   Download,
   Copy,
+  Link,
+  Split,
 } from 'lucide-angular';
 import { TablesPage } from './tables';
 import { TablesService } from '@core/services/tables.service';
@@ -228,6 +230,8 @@ describe('TablesPage y OccupiedTableModal', () => {
       loadOperationalConfig: jasmine.createSpy('loadOperationalConfig').and.resolveTo({ success: true }),
       rotateQrToken: jasmine.createSpy('rotateQrToken').and.resolveTo({ success: true }),
       updateOperationalConfig: jasmine.createSpy('updateOperationalConfig').and.resolveTo({ success: true }),
+      mergeTables: jasmine.createSpy('mergeTables').and.resolveTo({ success: true, alreadyMerged: false }),
+      separateTable: jasmine.createSpy('separateTable').and.resolveTo({ success: true, modo: 'secundaria', separadas: 1 }),
     };
 
     authServiceMock = {
@@ -286,6 +290,8 @@ describe('TablesPage y OccupiedTableModal', () => {
           QrCode,
           Download,
           Copy,
+          Link,
+          Split,
         }),
       ],
       providers: [
@@ -614,5 +620,55 @@ describe('TablesPage y OccupiedTableModal', () => {
         numeroMesa: 'T1',
       })
     );
+  });
+
+  it('permite unir una mesa disponible a una principal y separar una mesa unida', async () => {
+    const fixture = TestBed.createComponent(TablesPage);
+    fixture.detectChanges();
+
+    const mergeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="table-merge-btn-1"]'
+    );
+    expect(mergeBtn).not.toBeNull();
+    mergeBtn!.click();
+    fixture.detectChanges();
+
+    const modal: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="table-merge-modal"]'
+    );
+    expect(modal).not.toBeNull();
+
+    const candidateBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="table-merge-candidate-2"]'
+    );
+    expect(candidateBtn).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="table-merge-candidate-3"]')).toBeNull();
+
+    candidateBtn!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.mergeTables).toHaveBeenCalledWith(1, 2);
+
+    tablesSig.set([
+      sampleTables[0],
+      { ...sampleTables[1], unida_a_mesa_id: 1, estado: 'ocupada' },
+      sampleTables[2],
+    ]);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="table-merged-to-badge-2"]')?.textContent
+    ).toContain('Unida a M1');
+
+    const sepBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="table-separate-btn-2"]'
+    );
+    expect(sepBtn).not.toBeNull();
+    sepBtn!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(tablesServiceMock.separateTable).toHaveBeenCalledWith(2);
   });
 });

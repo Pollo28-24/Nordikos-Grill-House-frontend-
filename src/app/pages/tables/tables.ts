@@ -52,35 +52,28 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
   template: `
     <app-navbar />
 
-    <div class="min-h-screen bg-[#121212] text-[#F5F5F5] pb-16">
-      <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
+    <div class="min-h-[100dvh] bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] pb-12">
+      <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         <!-- Encabezado y KPIs -->
         <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="min-w-0">
-            <div class="flex items-center gap-2.5">
-              <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                <lucide-icon name="armchair" class="w-5 h-5 text-[#FFB300]" />
-              </div>
-              <div class="min-w-0">
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                  Salón y Mesas
-                </h1>
-                <p class="text-xs sm:text-sm text-zinc-400">
-                  Control operativo de zonas, cuentas activas y estados en tiempo real.
-                </p>
-              </div>
-            </div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
+              Salón y mesas
+            </h1>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-1">
+              Control operativo de zonas, cuentas activas y estados en tiempo real.
+            </p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-bold tabular-nums">
+            <span class="px-3 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-xs font-semibold ops-tabular">
               {{ summary().disponible }} Disponibles
             </span>
-            <span class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[#FFB300] text-xs font-bold tabular-nums">
+            <span class="px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-[#FFB300] text-xs font-semibold ops-tabular">
               {{ summary().ocupada }} Ocupadas
             </span>
             @if (summary().pagada_falta_entregar > 0) {
-              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-extrabold tabular-nums">
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/18 border border-emerald-400/35 text-emerald-200 text-xs font-bold ops-tabular">
                 {{ summary().pagada_falta_entregar }} Pagada · Falta entregar
               </span>
             }
@@ -90,7 +83,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                 type="button"
                 (click)="openCreateTableModal()"
                 [disabled]="!isOnline()"
-                class="h-10 px-3.5 rounded-xl bg-[#FFB300] hover:bg-[#FFA000] text-zinc-950 text-xs font-black flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                class="ops-btn-primary px-3.5 text-xs"
                 data-testid="tables-new-mesa-btn"
               >
                 <lucide-icon name="plus" class="w-4 h-4" />
@@ -101,7 +94,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                 type="button"
                 (click)="openZonesModal()"
                 [disabled]="!isOnline()"
-                class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                class="ops-btn-secondary px-3.5 text-xs"
                 data-testid="tables-manage-zones-btn"
               >
                 <lucide-icon name="layers" class="w-4 h-4 text-[#FFB300]" />
@@ -112,7 +105,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                 type="button"
                 (click)="openQrModal()"
                 [disabled]="!isOnline()"
-                class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                class="ops-btn-secondary px-3.5 text-xs"
                 data-testid="tables-qr-admin-btn"
               >
                 <lucide-icon name="qr-code" class="w-4 h-4 text-[#FFB300]" />
@@ -124,7 +117,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               type="button"
               (click)="refreshBoard()"
               [disabled]="loading() || refreshing()"
-              class="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-bold flex items-center gap-2 cursor-pointer transition active:scale-95 disabled:opacity-50"
+              class="ops-btn-secondary px-3.5 text-xs"
             >
               <lucide-icon
                 name="refresh-cw"
@@ -137,7 +130,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
         </section>
 
         @if (!isOnline() || isOfflineSession() || offlineNotice()) {
-          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs sm:text-sm text-amber-200 font-medium">
+          <div class="p-3.5 rounded-xl bg-amber-500/12 border border-amber-500/30 flex items-start gap-2.5 text-xs sm:text-sm text-amber-200 font-medium">
             <lucide-icon name="wifi-off" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <span>
               {{ offlineNotice() || 'Sin conexión: estás viendo la última copia local del salón. Podés seguir tomando órdenes offline y se sincronizarán al recuperar internet.' }}
@@ -146,18 +139,18 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
         }
 
         <!-- Filtros por Zona y Estado -->
-        <section class="bg-[#1A1A1A] border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <section class="ops-surface rounded-2xl p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mr-1">
               Zonas:
             </span>
             <button
               type="button"
               (click)="selectZone(null)"
-              class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"
+              class="px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer ops-tabular"
               [class]="selectedZoneId() === null
-                ? 'bg-[#FFB300] border-[#FFB300] text-zinc-950 font-black'
-                : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.07]'"
+                ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]'
+                : 'bg-[#1B1B20] border-white/10 text-zinc-300 hover:text-white'"
             >
               Todas ({{ summary().total }})
             </button>
@@ -165,10 +158,10 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               <button
                 type="button"
                 (click)="selectZone(z.id)"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"
+                class="px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer"
                 [class]="selectedZoneId() === z.id
-                  ? 'bg-[#FFB300] border-[#FFB300] text-zinc-950 font-black'
-                  : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.07]'"
+                  ? 'bg-[#FFB300] border-[#FFB300] text-[#09090B]'
+                  : 'bg-[#1B1B20] border-white/10 text-zinc-300 hover:text-white'"
               >
                 {{ z.nombre }}{{ z.activa ? '' : ' (Inactiva)' }}
               </button>
@@ -178,10 +171,10 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               <button
                 type="button"
                 (click)="toggleShowInactiveTables()"
-                class="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5"
+                class="ml-auto px-3 min-h-[40px] rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5"
                 [class]="showInactiveTables()
-                  ? 'bg-zinc-200 border-zinc-200 text-zinc-950'
-                  : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'"
+                  ? 'bg-zinc-100 border-zinc-100 text-[#09090B]'
+                  : 'bg-[#1B1B20] border-white/10 text-zinc-300 hover:text-white'"
                 data-testid="tables-toggle-inactive-btn"
               >
                 <span>{{ showInactiveTables() ? 'Ocultando inactivas: No' : 'Ver inactivas' }}</span>
@@ -189,17 +182,17 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
             }
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+          <div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/8">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mr-1">
               Estado:
             </span>
             <button
               type="button"
               (click)="selectStatus('all')"
-              class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer"
+              class="px-3 min-h-[36px] rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
               [class]="selectedStatusFilter() === 'all'
-                ? 'bg-zinc-200 border-zinc-200 text-zinc-950'
-                : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'"
+                ? 'bg-zinc-100 border-zinc-100 text-[#09090B]'
+                : 'bg-[#1B1B20] border-white/10 text-zinc-300 hover:text-white'"
             >
               Todos
             </button>
@@ -207,10 +200,10 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
               <button
                 type="button"
                 (click)="selectStatus(st)"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer"
+                class="px-3 min-h-[36px] rounded-lg text-xs font-semibold border transition-colors cursor-pointer"
                 [class]="selectedStatusFilter() === st
-                  ? 'bg-zinc-200 border-zinc-200 text-zinc-950'
-                  : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'"
+                  ? 'bg-zinc-100 border-zinc-100 text-[#09090B]'
+                  : 'bg-[#1B1B20] border-white/10 text-zinc-300 hover:text-white'"
               >
                 {{ labelEstado(st) }}
               </button>
@@ -220,7 +213,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
 
         <!-- Error / Loading / Empty -->
         @if (error()) {
-          <div class="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-3">
+          <div class="p-4 rounded-xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 text-sm text-red-200 font-medium">
               <lucide-icon name="alert-circle" class="w-5 h-5 text-red-400 shrink-0" />
               <span>{{ error() }}</span>
@@ -228,7 +221,7 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
             <button
               type="button"
               (click)="refreshBoard()"
-              class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-100 text-xs font-bold cursor-pointer"
+              class="ops-btn-danger px-3.5 text-xs shrink-0"
             >
               Reintentar
             </button>
@@ -241,8 +234,8 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
             <p class="text-sm text-zinc-400 font-medium">Cargando salón y mesas...</p>
           </div>
         } @else if (filteredTables().length === 0) {
-          <div class="py-16 text-center rounded-2xl bg-[#1A1A1A] border border-white/10 px-4">
-            <p class="text-base font-bold text-zinc-200">No hay mesas para el filtro actual</p>
+          <div class="py-16 text-center rounded-2xl ops-surface px-4">
+            <p class="text-base font-bold text-zinc-100">No hay mesas para el filtro actual</p>
             <p class="text-xs text-zinc-400 mt-1">
               Ajusta la zona o el filtro de estado para visualizar el resto del salón.
             </p>
@@ -253,56 +246,72 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
             @for (mesa of filteredTables(); track mesa.id) {
               <article
                 (click)="onSelectTable(mesa)"
-                class="group rounded-2xl border p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 shadow-md bg-gradient-to-b"
+                class="group rounded-xl border p-4 transition-colors cursor-pointer flex flex-col justify-between gap-4"
                 [ngClass]="tableCardClasses(mesa)"
               >
                 <div class="space-y-3">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-xl font-black tracking-tight text-white">
+                        <span class="text-xl font-bold tracking-tight text-zinc-100 ops-tabular">
                           {{ mesa.numero }}
                         </span>
-                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-300">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1B1B20] border border-white/10 text-zinc-300">
                           {{ mesa.zona_nombre || 'Salón' }}
                         </span>
+                        @if (mesa.unida_a_mesa_id) {
+                          <span
+                            class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-200"
+                            [attr.data-testid]="'table-merged-to-badge-' + mesa.id"
+                          >
+                            <lucide-icon name="link" class="w-3 h-3 shrink-0" />
+                            Unida a {{ principalTableNumber(mesa.unida_a_mesa_id) }}
+                          </span>
+                        } @else if (mergedChildren(mesa.id).length > 0) {
+                          <span
+                            class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-200"
+                            [attr.data-testid]="'table-merged-children-badge-' + mesa.id"
+                          >
+                            <lucide-icon name="link" class="w-3 h-3 shrink-0" />
+                            Unida con {{ mergedChildrenLabel(mesa.id) }}
+                          </span>
+                        }
                       </div>
-                      <p class="text-xs font-medium text-zinc-400 truncate mt-0.5">
+                      <p class="text-xs font-medium text-zinc-400 truncate mt-0.5 ops-tabular">
                         {{ mesa.nombre || 'Mesa ' + mesa.numero }} · Cap. {{ mesa.capacidad }}
                       </p>
                     </div>
 
                     <div class="flex flex-col items-end gap-1 shrink-0">
                       <span
-                        class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border shrink-0"
+                        class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border shrink-0"
                         [ngClass]="statusBadgeClasses(mesa.estado)"
                       >
                         {{ labelEstado(mesa.estado) }}
                       </span>
                       @if (!mesa.activa) {
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-zinc-700/60 border border-zinc-500/40 text-zinc-200">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-zinc-700/60 border border-zinc-500/40 text-zinc-200">
                           Inactiva
                         </span>
                       }
                     </div>
                   </div>
 
-                  <!-- Detalle operativo de cuentas -->
                   @if (mesa.cuentas_activas.length > 0) {
-                    <div class="rounded-xl bg-black/30 border border-white/10 p-3 space-y-2">
+                    <div class="rounded-xl bg-[#0B0B0D] border border-white/8 p-3 space-y-2">
                       <div class="flex items-center justify-between text-xs">
-                        <span class="font-bold text-zinc-300">
+                        <span class="font-semibold text-zinc-300 ops-tabular">
                           {{ mesa.cuentas_activas.length }}
                           {{ mesa.cuentas_activas.length === 1 ? 'cuenta abierta' : 'cuentas abiertas' }}
                         </span>
-                        <span class="font-black text-[#FFB300] tabular-nums">
+                        <span class="font-bold text-[#FFB300] ops-tabular">
                           \${{ mesa.total_acumulado | number:'1.2-2' }}
                         </span>
                       </div>
 
                       @if (mesa.tiene_pagada_sin_entregar) {
                         <div
-                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold uppercase tracking-wider w-full"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold uppercase tracking-wider w-full"
                           data-testid="table-badge-pagada-falta-entregar"
                         >
                           <lucide-icon name="check-circle-2" class="w-3.5 h-3.5 text-emerald-300 shrink-0" />
@@ -310,8 +319,12 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                         </div>
                       }
                     </div>
+                  } @else if (mesa.unida_a_mesa_id) {
+                    <div class="rounded-xl bg-sky-500/10 border border-sky-400/25 p-3 text-xs text-sky-100">
+                      Unida a la mesa principal <strong class="font-bold">{{ principalTableNumber(mesa.unida_a_mesa_id) }}</strong>. Toca para operar sobre la cuenta principal.
+                    </div>
                   } @else {
-                    <div class="rounded-xl bg-white/[0.02] border border-white/5 p-3 text-xs text-zinc-400">
+                    <div class="rounded-xl bg-[#0B0B0D] border border-white/8 p-3 text-xs text-zinc-400">
                       @switch (mesa.estado) {
                         @case ('disponible') {
                           Lista para asignar una nueva orden
@@ -333,40 +346,76 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                   }
                 </div>
 
-                <!-- Controles manuales rápidos -->
                 <div
-                  class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10"
+                  class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/8"
                   (click)="$event.stopPropagation()"
                 >
                   <div class="flex items-center gap-1.5 flex-wrap">
                     @if (mesa.activa) {
-                      @if (mesa.estado !== 'disponible' && mesa.cuentas_activas.length === 0) {
+                      @if (mesa.unida_a_mesa_id) {
                         <button
                           type="button"
                           [disabled]="updatingTableId() === mesa.id || !isOnline()"
-                          (click)="setTableState(mesa.id, 'disponible')"
-                          class="h-8 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
+                          (click)="onSeparateTable(mesa)"
+                          class="min-h-[36px] px-2.5 rounded-lg bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                          [attr.data-testid]="'table-separate-btn-' + mesa.id"
                         >
-                          Liberar
+                          <lucide-icon name="split" class="w-3.5 h-3.5 shrink-0" />
+                          <span>Separar mesa</span>
                         </button>
-                      }
-                      @if (mesa.estado === 'disponible') {
-                        <button
-                          type="button"
-                          [disabled]="updatingTableId() === mesa.id || !isOnline()"
-                          (click)="setTableState(mesa.id, 'reservada')"
-                          class="h-8 px-2.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 text-blue-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
-                        >
-                          Reservar
-                        </button>
-                        <button
-                          type="button"
-                          [disabled]="updatingTableId() === mesa.id || !isOnline()"
-                          (click)="setTableState(mesa.id, 'limpieza')"
-                          class="h-8 px-2.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-300 text-[11px] font-bold cursor-pointer transition disabled:opacity-50"
-                        >
-                          Limpieza
-                        </button>
+                      } @else {
+                        @if (mesa.estado !== 'disponible' && mesa.cuentas_activas.length === 0 && mergedChildren(mesa.id).length === 0) {
+                          <button
+                            type="button"
+                            [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                            (click)="setTableState(mesa.id, 'disponible')"
+                            class="min-h-[36px] px-2.5 rounded-lg bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            Liberar
+                          </button>
+                        }
+                        @if (mesa.estado === 'disponible' && mergedChildren(mesa.id).length === 0) {
+                          <button
+                            type="button"
+                            [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                            (click)="setTableState(mesa.id, 'reservada')"
+                            class="min-h-[36px] px-2.5 rounded-lg bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/25 text-sky-300 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            Reservar
+                          </button>
+                          <button
+                            type="button"
+                            [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                            (click)="setTableState(mesa.id, 'limpieza')"
+                            class="min-h-[36px] px-2.5 rounded-lg bg-purple-500/12 hover:bg-purple-500/20 border border-purple-500/25 text-purple-300 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            Limpieza
+                          </button>
+                        }
+                        @if (mesa.estado !== 'fuera_servicio') {
+                          <button
+                            type="button"
+                            [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                            (click)="openMergeModal(mesa)"
+                            class="min-h-[36px] px-2.5 rounded-lg bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/30 text-sky-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                            [attr.data-testid]="'table-merge-btn-' + mesa.id"
+                          >
+                            <lucide-icon name="link" class="w-3.5 h-3.5 shrink-0" />
+                            <span>Unir</span>
+                          </button>
+                        }
+                        @if (mergedChildren(mesa.id).length > 0) {
+                          <button
+                            type="button"
+                            [disabled]="updatingTableId() === mesa.id || !isOnline()"
+                            (click)="onSeparateTable(mesa)"
+                            class="min-h-[36px] px-2.5 rounded-lg bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                            [attr.data-testid]="'table-separate-btn-' + mesa.id"
+                          >
+                            <lucide-icon name="split" class="w-3.5 h-3.5 shrink-0" />
+                            <span>Separar ({{ mergedChildren(mesa.id).length }})</span>
+                          </button>
+                        }
                       }
                     }
 
@@ -375,18 +424,20 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
                         type="button"
                         [disabled]="!isOnline()"
                         (click)="openEditTableModal(mesa)"
-                        class="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition disabled:opacity-45"
+                        class="min-h-[36px] px-2.5 rounded-lg bg-[#1B1B20] hover:bg-[#222228] border border-white/10 text-zinc-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-45"
                         [attr.data-testid]="'table-edit-btn-' + mesa.id"
                       >
-                        <lucide-icon name="pencil" class="w-3 h-3 text-[#FFB300]" />
+                        <lucide-icon name="pencil" class="w-3.5 h-3.5 text-[#FFB300]" />
                         <span>Editar</span>
                       </button>
                     }
                   </div>
 
-                  <span class="text-[11px] font-extrabold text-[#FFB300] group-hover:translate-x-0.5 transition-transform whitespace-nowrap">
+                  <span class="text-xs font-bold text-[#FFB300] whitespace-nowrap">
                     @if (!mesa.activa) {
                       Inactiva
+                    } @else if (mesa.unida_a_mesa_id) {
+                      Ir a {{ principalTableNumber(mesa.unida_a_mesa_id) }} →
                     } @else if (mesa.estado === 'ocupada' || mesa.cuentas_activas.length > 0) {
                       Gestionar →
                     } @else {
@@ -403,12 +454,83 @@ const STATUS_LABELS: Record<MesaEstado, string> = {
 
     <app-occupied-table-modal
       [table]="selectedOccupiedTable()"
+      [mergedChildren]="selectedOccupiedTable() ? mergedChildren(selectedOccupiedTable()!.id) : []"
       (closeModal)="closeOccupiedModal()"
       (viewOrder)="onViewOrder($event)"
       (addProductsToOrder)="onAddProductsToOrder($event)"
       (requestBill)="onRequestBill($event)"
       (openSeparateAccount)="onOpenSeparateAccount($event)"
+      (separateMergedTables)="onSeparateTable($event)"
     />
+
+    @if (mergeModalPrincipalTable(); as principal) {
+      <div
+        class="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4"
+        (click)="closeMergeModal()"
+        data-testid="table-merge-modal"
+      >
+        <div
+          class="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl bg-[#131316] border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden"
+          role="dialog"
+          aria-modal="true"
+          [attr.aria-label]="'Unir mesa a ' + principal.numero"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-base font-bold text-zinc-100">
+                Unir mesa a {{ principal.numero }}
+              </h2>
+              <p class="text-xs text-zinc-400 mt-0.5">
+                Selecciona una mesa disponible sin órdenes activas para agruparla.
+              </p>
+            </div>
+            <button
+              type="button"
+              (click)="closeMergeModal()"
+              class="ops-btn-secondary w-11 px-0 shrink-0"
+              aria-label="Cerrar modal de unión de mesas"
+            >
+              <lucide-icon name="x" class="w-4 h-4" />
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-4 space-y-2">
+            @if (mergeCandidates().length === 0) {
+              <div class="rounded-xl bg-[#0B0B0D] border border-white/8 p-5 text-center space-y-1">
+                <p class="text-sm font-semibold text-zinc-200">No hay mesas elegibles para unir</p>
+                <p class="text-xs text-zinc-400">
+                  Las mesas secundarias deben estar activas, libres de órdenes y no estar unidas previamente.
+                </p>
+              </div>
+            } @else {
+              @for (candidate of mergeCandidates(); track candidate.id) {
+                <button
+                  type="button"
+                  [disabled]="updatingTableId() === candidate.id"
+                  (click)="onConfirmMerge(principal.id, candidate)"
+                  class="w-full min-h-[52px] px-4 py-3 rounded-xl bg-[#0B0B0D] hover:bg-[#1B1B20] border border-white/10 hover:border-sky-400/45 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer disabled:opacity-50"
+                  [attr.data-testid]="'table-merge-candidate-' + candidate.id"
+                >
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-zinc-100 ops-tabular">{{ candidate.numero }}</span>
+                      <span class="text-[11px] font-semibold text-zinc-400">{{ candidate.zona_nombre || 'Salón' }}</span>
+                    </div>
+                    <p class="text-xs text-zinc-400 ops-tabular">
+                      {{ candidate.nombre || 'Mesa ' + candidate.numero }} · Cap. {{ candidate.capacidad }} · {{ labelEstado(candidate.estado) }}
+                    </p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-bold shrink-0">
+                    Unir
+                  </span>
+                </button>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    }
 
     <app-table-admin-modal
       [open]="adminModalOpen()"
@@ -493,6 +615,39 @@ export class TablesPage implements OnInit, OnDestroy {
     const id = this.selectedOccupiedTableId();
     if (id === null) return null;
     return this.tablesService.tablesWithOrders().find((m) => m.id === id) ?? null;
+  });
+
+  readonly mergeModalPrincipalTableId = signal<number | null>(null);
+  readonly mergeModalPrincipalTable = computed<MesaConCuentas | null>(() => {
+    const id = this.mergeModalPrincipalTableId();
+    if (id === null) return null;
+    return this.tablesService.tablesWithOrders().find((m) => m.id === id) ?? null;
+  });
+
+  readonly mergedChildrenByPrincipal = computed(() => {
+    const map = new Map<number, MesaConCuentas[]>();
+    for (const mesa of this.tablesService.tablesWithOrders()) {
+      if (!mesa.unida_a_mesa_id) continue;
+      const list = map.get(mesa.unida_a_mesa_id) ?? [];
+      list.push(mesa);
+      map.set(mesa.unida_a_mesa_id, list);
+    }
+    return map;
+  });
+
+  readonly mergeCandidates = computed<MesaConCuentas[]>(() => {
+    const principal = this.mergeModalPrincipalTable();
+    if (!principal) return [];
+    const childrenMap = this.mergedChildrenByPrincipal();
+    return this.tablesService.tablesWithOrders().filter((m) => {
+      if (!m.activa) return false;
+      if (m.id === principal.id) return false;
+      if (m.unida_a_mesa_id !== null) return false;
+      if ((childrenMap.get(m.id)?.length ?? 0) > 0) return false;
+      if (m.estado === 'fuera_servicio') return false;
+      if (m.cuentas_activas.length > 0) return false;
+      return true;
+    });
   });
 
   ngOnInit(): void {
@@ -672,6 +827,20 @@ export class TablesPage implements OnInit, OnDestroy {
       return;
     }
 
+    if (mesa.unida_a_mesa_id) {
+      const principal = this.tablesService
+        .tablesWithOrders()
+        .find((m) => m.id === mesa.unida_a_mesa_id);
+      if (principal) {
+        this.toastService.show(
+          `Mesa ${mesa.numero} está unida a ${principal.numero}. Operando sobre ${principal.numero}.`,
+          'info'
+        );
+        this.onSelectTable(principal);
+        return;
+      }
+    }
+
     if (mesa.estado === 'ocupada' || mesa.cuentas_activas.length > 0) {
       this.selectedOccupiedTableId.set(mesa.id);
       return;
@@ -716,6 +885,66 @@ export class TablesPage implements OnInit, OnDestroy {
     });
   }
 
+  mergedChildren(principalId: number): MesaConCuentas[] {
+    return this.mergedChildrenByPrincipal().get(principalId) ?? [];
+  }
+
+  mergedChildrenLabel(principalId: number): string {
+    return this.mergedChildren(principalId)
+      .map((m) => m.numero)
+      .join(', ');
+  }
+
+  principalTableNumber(principalId: number): string {
+    const found = this.tablesService.tablesWithOrders().find((m) => m.id === principalId);
+    return found?.numero ?? `#${principalId}`;
+  }
+
+  openMergeModal(mesa: MesaConCuentas): void {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para unir mesas.', 'warning');
+      return;
+    }
+    this.mergeModalPrincipalTableId.set(mesa.id);
+  }
+
+  closeMergeModal(): void {
+    this.mergeModalPrincipalTableId.set(null);
+  }
+
+  async onConfirmMerge(principalId: number, candidate: MesaConCuentas): Promise<void> {
+    const principalNum = this.principalTableNumber(principalId);
+    const res = await this.tablesService.mergeTables(principalId, candidate.id);
+    if (res.success) {
+      this.toastService.show(
+        res.alreadyMerged
+          ? `${candidate.numero} ya estaba unida a ${principalNum}.`
+          : `Mesa ${candidate.numero} unida a ${principalNum}.`,
+        'success'
+      );
+      this.closeMergeModal();
+    } else {
+      this.toastService.show(res.error || 'No se pudieron unir las mesas.', 'error');
+    }
+  }
+
+  async onSeparateTable(mesa: MesaConCuentas): Promise<void> {
+    if (!this.isOnline()) {
+      this.toastService.show('Necesitas conexión a internet para separar mesas.', 'warning');
+      return;
+    }
+    const res = await this.tablesService.separateTable(mesa.id);
+    if (res.success) {
+      const msg =
+        res.modo === 'principal'
+          ? `Se separaron ${res.separadas ?? 0} mesa(s) de ${mesa.numero}.`
+          : `Mesa ${mesa.numero} separada correctamente.`;
+      this.toastService.show(msg, 'success');
+    } else {
+      this.toastService.show(res.error || 'No se pudo separar la mesa.', 'error');
+    }
+  }
+
   async setTableState(mesaId: number, estado: MesaEstado): Promise<void> {
     const res = await this.tablesService.changeManualState(mesaId, estado);
     if (res.success) {
@@ -727,21 +956,21 @@ export class TablesPage implements OnInit, OnDestroy {
 
   tableCardClasses(mesa: MesaConCuentas): string {
     if (!mesa.activa) {
-      return 'from-[#18181B] to-[#121215] border-zinc-700/50 opacity-60 hover:opacity-80';
+      return 'bg-[#131316] border-white/8 opacity-60 hover:opacity-80';
     }
     switch (mesa.estado) {
       case 'ocupada':
-        return 'from-[#221D15] to-[#181512] border-amber-500/40 hover:border-amber-400/70';
+        return 'bg-[#131316] border-amber-500/35 hover:border-amber-400/70';
       case 'disponible':
-        return 'from-[#161D19] to-[#121614] border-emerald-500/25 hover:border-emerald-400/60';
+        return 'bg-[#131316] border-emerald-500/25 hover:border-emerald-400/60';
       case 'reservada':
-        return 'from-[#161A24] to-[#12141B] border-blue-500/30 hover:border-blue-400/60';
+        return 'bg-[#131316] border-sky-500/25 hover:border-sky-400/60';
       case 'limpieza':
-        return 'from-[#1D1724] to-[#15121B] border-purple-500/30 hover:border-purple-400/60';
+        return 'bg-[#131316] border-purple-500/25 hover:border-purple-400/60';
       case 'fuera_servicio':
-        return 'from-[#1C1616] to-[#141111] border-red-900/40 opacity-65';
+        return 'bg-[#131316] border-red-500/25 opacity-60';
       default:
-        return 'from-[#1C1C1E] to-[#161618] border-white/10';
+        return 'bg-[#131316] border-white/10';
     }
   }
 

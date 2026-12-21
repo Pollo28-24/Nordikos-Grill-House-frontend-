@@ -36,26 +36,25 @@ export interface SaveZoneAdminEvent {
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm"
+        class="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75"
         (click)="onBackdropClick()"
       >
         <div
-          class="w-full max-w-xl bg-[#18181B] border border-white/15 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+          role="dialog"
+          aria-modal="true"
+          class="w-full max-w-xl bg-[#131316] border border-white/14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden max-h-[92dvh] flex flex-col"
           (click)="$event.stopPropagation()"
         >
           <!-- Header -->
-          <div class="px-5 py-4 border-b border-white/10 bg-black/30 flex items-center justify-between gap-3 shrink-0">
+          <div class="px-5 py-4 border-b border-white/8 bg-[#131316] flex items-center justify-between gap-3 shrink-0">
             <div class="min-w-0">
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#FFB300]">
-                Configuración de Salón
-              </span>
-              <h2 class="text-lg sm:text-xl font-black text-white truncate">
+              <h2 class="text-lg font-bold text-zinc-100 truncate">
                 @if (activeTab() === 'zones') {
-                  Administrar Zonas y Áreas
+                  Administrar zonas y áreas
                 } @else if (editingTable(); as mesa) {
                   Editar {{ mesa.numero }} ({{ mesa.nombre || 'Mesa' }})
                 } @else {
-                  Nueva Mesa
+                  Nueva mesa
                 }
               </h2>
             </div>
@@ -65,7 +64,7 @@ export interface SaveZoneAdminEvent {
               (click)="closeModal.emit()"
               [disabled]="saving()"
               aria-label="Cerrar configuración"
-              class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition shrink-0 disabled:opacity-40"
+              class="ops-btn-secondary w-11 px-0 shrink-0"
             >
               <lucide-icon name="x" class="w-4 h-4" />
             </button>
@@ -116,7 +115,7 @@ export interface SaveZoneAdminEvent {
                   <select
                     [value]="tableZoneId() ?? ''"
                     (change)="onSelectTableZone($any($event.target).value)"
-                    class="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-medium focus:border-[#FFB300] focus:outline-none"
+                    class="w-full min-h-[48px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-medium focus:border-[#FFB300] focus:outline-none"
                     data-testid="table-admin-zone-select"
                   >
                     @for (z of selectableZones(); track z.id) {
@@ -138,7 +137,7 @@ export interface SaveZoneAdminEvent {
                       [value]="tableNumero()"
                       (input)="tableNumero.set($any($event.target).value)"
                       placeholder="Ej. M1, T4, VIP-1"
-                      class="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-semibold focus:border-[#FFB300] focus:outline-none"
+                      class="w-full min-h-[48px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-semibold focus:border-[#FFB300] focus:outline-none"
                       data-testid="table-admin-numero-input"
                     />
                   </div>
@@ -149,11 +148,12 @@ export interface SaveZoneAdminEvent {
                     </label>
                     <input
                       type="number"
+                      inputmode="numeric"
                       min="1"
                       max="40"
                       [value]="tableCapacidad()"
                       (input)="tableCapacidad.set($any($event.target).value)"
-                      class="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-semibold tabular-nums focus:border-[#FFB300] focus:outline-none"
+                      class="w-full min-h-[48px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-semibold ops-tabular focus:border-[#FFB300] focus:outline-none"
                       data-testid="table-admin-capacidad-input"
                     />
                   </div>
@@ -169,7 +169,7 @@ export interface SaveZoneAdminEvent {
                     [value]="tableNombre()"
                     (input)="tableNombre.set($any($event.target).value)"
                     placeholder="Ej. Mesa 1, Terraza Esquina, Mesa Ventana"
-                    class="w-full h-11 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-medium focus:border-[#FFB300] focus:outline-none"
+                    class="w-full min-h-[48px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-medium focus:border-[#FFB300] focus:outline-none"
                     data-testid="table-admin-nombre-input"
                   />
                   <p class="text-[11px] text-zinc-500 mt-1">
@@ -256,7 +256,7 @@ export interface SaveZoneAdminEvent {
                       [value]="zoneNombre()"
                       (input)="zoneNombre.set($any($event.target).value)"
                       placeholder="Ej. Salón Principal, Terraza, VIP"
-                      class="w-full h-10 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-semibold focus:border-[#FFB300] focus:outline-none"
+                      class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-semibold focus:border-[#FFB300] focus:outline-none"
                       data-testid="zone-admin-nombre-input"
                     />
                   </div>
@@ -266,9 +266,10 @@ export interface SaveZoneAdminEvent {
                     </label>
                     <input
                       type="number"
+                      inputmode="numeric"
                       [value]="zoneOrden()"
                       (input)="zoneOrden.set($any($event.target).value)"
-                      class="w-full h-10 px-3 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-semibold tabular-nums focus:border-[#FFB300] focus:outline-none"
+                      class="w-full min-h-[44px] px-3 rounded-xl bg-[#0B0B0D] border border-white/14 text-zinc-100 text-base sm:text-sm font-semibold ops-tabular focus:border-[#FFB300] focus:outline-none"
                     />
                   </div>
                 </div>

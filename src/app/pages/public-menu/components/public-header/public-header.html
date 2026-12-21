@@ -1,85 +1,146 @@
-<header class="sticky top-0 z-40 bg-[#F8F5EE]/90 backdrop-blur-md border-b border-[#E2D7B7]/50">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex flex-col gap-3 sm:gap-4">
-    
-    <!-- TOP ROW: Logo, Search (Desktop), Cart -->
-    <div class="flex items-center justify-between gap-4">
-      
-      <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+<header
+  class="sticky top-0 z-40 backdrop-blur-xl border-b transition-colors"
+  [ngClass]="headerTheme()"
+>
+  <div class="max-w-[1280px] mx-auto px-3.5 sm:px-6 flex flex-col">
+    <!-- TOP ROW: Logo, Search (Desktop), Account & Cart (altura fija exacta 60px para alinear sticky category bar sin rendija) -->
+    <div class="h-[60px] flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
         <!-- Back to Landing -->
-        <a routerLink="/landing" class="p-2 -ml-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-full transition-all flex items-center justify-center shrink-0" title="Volver al inicio">
-          <lucide-icon name="home" class="h-5 w-5"></lucide-icon>
+        <a
+          routerLink="/landing"
+          class="w-11 h-11 lg:w-10 lg:h-10 -ml-1.5 rounded-xl transition-colors flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+          [ngClass]="iconLinkTheme()"
+          title="Volver al inicio"
+          aria-label="Volver al inicio"
+        >
+          <lucide-icon name="home" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
         </a>
 
         <!-- Go to System Home (solo staff operativo activo, nunca para rol cliente) -->
         @if (isActiveStaff) {
-          <a routerLink="/home" class="p-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-full transition-all flex items-center justify-center shrink-0" title="Ir al panel del restaurante">
-            <lucide-icon name="settings" class="h-5 w-5"></lucide-icon>
+          <a
+            routerLink="/home"
+            class="w-11 h-11 lg:w-10 lg:h-10 rounded-xl transition-colors flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+            [ngClass]="iconLinkTheme()"
+            title="Ir al panel del restaurante"
+            aria-label="Ir al panel del restaurante"
+          >
+            <lucide-icon name="settings" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
           </a>
         }
-        
+
         <!-- Logo -->
-        <a routerLink="/landing" class="flex items-center gap-2 shrink-0 cursor-pointer hover:opacity-80 transition-opacity">
-          <img src="assets/logo/logo 2 nordicos.jpg" alt="Nordicos Logo" class="h-9 sm:h-11 w-9 sm:w-11 object-cover rounded-full drop-shadow-sm border border-[#E2D7B7]/80">
-          <h1 class="text-base sm:text-lg font-black tracking-tight text-gray-900 hidden sm:block">Nordicos</h1>
+        <a
+          routerLink="/landing"
+          class="flex items-center gap-2 shrink-0 cursor-pointer hover:opacity-90 transition-opacity min-h-[40px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300] rounded-xl"
+          [attr.aria-label]="brandFullName"
+        >
+          <img
+            src="assets/logo/logo 2 nordicos.jpg"
+            [alt]="'Logo ' + brandFullName"
+            class="h-10 w-10 object-cover rounded-full border-2 shrink-0"
+            [ngClass]="logoTheme()"
+          />
+          <div class="leading-tight min-w-0">
+            <h1 class="font-serif text-base sm:text-xl font-bold tracking-tight truncate" [ngClass]="titleTheme()">
+              {{ brandName }}
+            </h1>
+            <p class="hidden sm:block text-[11px] font-medium tracking-wide" [ngClass]="subtitleTheme()">
+              Grill House
+            </p>
+          </div>
         </a>
       </div>
-      
+
       <!-- SEARCH (Desktop) -->
-      <div class="hidden md:block relative flex-1 max-w-xl mx-auto">
-        <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400">
-          <lucide-icon name="search" class="h-4 w-4"></lucide-icon>
+      <div class="hidden md:block relative flex-1 max-w-xl mx-auto min-w-0">
+        <span
+          class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"
+          [ngClass]="searchIconTheme()"
+        >
+          <lucide-icon name="search" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
         </span>
-        <input 
-          type="text" 
-          placeholder="¿Qué se te antoja hoy?"
+        <input
+          type="search"
+          placeholder="Buscar platillos o bebidas"
+          aria-label="Buscar en el menú"
           [value]="searchQuery()"
           (input)="handleSearch($event)"
-          class="w-full pl-11 pr-4 h-11 bg-white border border-[#E2D7B7]/60 rounded-full text-sm font-medium outline-none transition-all focus:ring-2 focus:ring-orange-500 shadow-sm placeholder-gray-400"
-        >
+          class="menu-input pl-11 pr-11 text-sm font-medium"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            (click)="clearSearch()"
+            class="absolute inset-y-0 right-1 my-auto w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+            [ngClass]="iconLinkTheme()"
+            aria-label="Limpiar búsqueda"
+          >
+            <lucide-icon name="x" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+          </button>
+        }
       </div>
 
-      <!-- ACCOUNT & CART TOGGLE -->
-      <div class="flex items-center gap-2">
+      <!-- ACCOUNT, SEARCH TOGGLE (Mobile) & CART TOGGLE -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          (click)="toggleMobileSearch()"
+          class="md:hidden w-11 h-11 rounded-xl border transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] shrink-0 flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+          [ngClass]="(mobileSearchOpen() || searchQuery()) ? 'bg-[#2e241c] border-[#ffb300]/55 text-[#ffb300]' : cartTheme()"
+          [attr.aria-expanded]="mobileSearchOpen()"
+          aria-label="Buscar en el menú"
+        >
+          <lucide-icon [name]="mobileSearchOpen() ? 'x' : 'search'" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+        </button>
         @if (isCustomer) {
           <a
             routerLink="/mi-cuenta"
-            class="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 text-white rounded-full text-xs font-bold shadow-sm hover:bg-zinc-800 transition-all active:scale-95 shrink-0"
+            class="menu-btn-primary px-3 sm:px-3.5 text-xs shrink-0"
             title="Ir a Mi Cuenta"
+            aria-label="Ir a Mi Cuenta"
           >
-            <lucide-icon name="user-check" class="h-4 w-4 text-orange-400"></lucide-icon>
-            <span>Mi Cuenta</span>
+            <lucide-icon name="user-check" class="h-5 w-5 shrink-0" [strokeWidth]="2"></lucide-icon>
+            <span class="hidden sm:inline">Mi Cuenta</span>
           </a>
         } @else if (!isAuthenticated) {
           <a
             routerLink="/auth/sign-up"
             [queryParams]="{ returnUrl: '/menu' }"
-            class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#E2D7B7]/80 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-full text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
+            class="hidden md:inline-flex menu-btn-secondary px-3.5 text-xs shrink-0"
             title="Crear cuenta nueva"
           >
-            <lucide-icon name="user-plus" class="h-4 w-4"></lucide-icon>
+            <lucide-icon name="user-plus" class="h-5 w-5 shrink-0" [strokeWidth]="2"></lucide-icon>
             <span>Crear cuenta</span>
           </a>
 
           <a
             routerLink="/auth/log-in"
             [queryParams]="{ returnUrl: '/menu' }"
-            class="inline-flex items-center gap-1.5 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
+            class="menu-btn-primary px-3 sm:px-3.5 text-xs shrink-0"
             title="Iniciar sesión"
           >
-            <lucide-icon name="user" class="h-4 w-4 text-orange-400"></lucide-icon>
+            <lucide-icon name="user" class="h-5 w-5 shrink-0" [strokeWidth]="2"></lucide-icon>
             <span class="sm:hidden">Entrar</span>
             <span class="hidden sm:inline">Iniciar sesión</span>
           </a>
         }
 
-        <button 
+        <button
+          type="button"
           (click)="onCartClick.emit()"
-          class="relative p-2.5 bg-white border border-[#E2D7B7]/80 rounded-full shadow-sm hover:shadow-md hover:bg-gray-50 transition-all active:scale-95 shrink-0 text-gray-700"
+          class="relative w-11 h-11 lg:w-10 lg:h-10 border rounded-xl transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] shrink-0 flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+          [ngClass]="cartTheme()"
           [class.animate-bump]="cartBumping()"
+          aria-label="Abrir carrito"
         >
-          <lucide-icon name="shopping-cart" class="h-5 w-5"></lucide-icon>
+          <lucide-icon name="shopping-cart" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
           @if (cartCount() > 0) {
-            <span class="absolute -top-1 -right-1 bg-orange-500 text-white text-[10px] font-black h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-[#F8F5EE]">
+            <span
+              class="absolute -top-1.5 -right-1.5 bg-[#ff7a14] text-[#14100c] text-[10px] font-black h-5 min-w-[20px] px-1 flex items-center justify-center rounded-full border-2 tabular-nums"
+              [ngClass]="badgeBorderTheme()"
+            >
               {{ cartCount() }}
             </span>
           }
@@ -87,18 +148,35 @@
       </div>
     </div>
 
-    <!-- SEARCH (Mobile) -->
-    <div class="relative md:hidden w-full">
-      <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400">
-        <lucide-icon name="search" class="h-4 w-4"></lucide-icon>
-      </span>
-      <input 
-        type="text" 
-        placeholder="¿Qué se te antoja hoy?"
-        [value]="searchQuery()"
-        (input)="handleSearch($event)"
-        class="w-full pl-11 pr-4 h-11 bg-white border border-[#E2D7B7]/60 rounded-full text-sm font-medium outline-none transition-all focus:ring-2 focus:ring-orange-500 shadow-sm placeholder-gray-400"
-      >
-    </div>
+    <!-- SEARCH (Mobile collapsible: keeps sticky header compact) -->
+    @if (mobileSearchOpen() || searchQuery()) {
+      <div class="relative md:hidden w-full pb-2.5">
+        <span
+          class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none"
+          [ngClass]="searchIconTheme()"
+        >
+          <lucide-icon name="search" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+        </span>
+        <input
+          type="search"
+          placeholder="Buscar en el menú"
+          aria-label="Buscar en el menú"
+          [value]="searchQuery()"
+          (input)="handleSearch($event)"
+          class="menu-input pl-11 pr-11 text-base font-medium"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            (click)="clearSearch()"
+            class="absolute inset-y-0 right-0 my-auto w-11 h-11 rounded-xl flex items-center justify-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb300]"
+            [ngClass]="iconLinkTheme()"
+            aria-label="Limpiar búsqueda"
+          >
+            <lucide-icon name="x" class="h-5 w-5" [strokeWidth]="2"></lucide-icon>
+          </button>
+        }
+      </div>
+    }
   </div>
 </header>

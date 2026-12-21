@@ -544,6 +544,7 @@ export class OrdersService {
       numero_mesa?: string | null;
       numero_comensales?: number | null;
       direccion_entrega?: string | null;
+      referencias?: string | null;
       newServiceName?: string;
     }
   ): Promise<CommandResult<{ newServiceType: string }>> {
@@ -568,6 +569,7 @@ export class OrdersService {
       numero_mesa: options?.numero_mesa,
       numero_comensales: options?.numero_comensales,
       direccion_entrega: options?.direccion_entrega,
+      referencias: options?.referencias,
     };
 
     const { aggregate: nextAggregate, result } = aggregate.execute<{ newServiceType: string }>(
@@ -591,6 +593,7 @@ export class OrdersService {
       {
         mesaId: nextAggregate.mesa_id ?? null,
         numeroComensales: nextAggregate.numero_comensales ?? null,
+        referencias: options?.referencias,
       }
     );
 
@@ -606,6 +609,37 @@ export class OrdersService {
         version: previousAggregate.version,
         error: repoResult.error,
       };
+    }
+  }
+
+  async updateOrderNote(orderId: number, notaGeneral: string | null): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { error } = await this.api.updateOrderNote(orderId, notaGeneral);
+      if (error) throw error;
+      await this.loadOrderAggregate(orderId);
+      return { success: true };
+    } catch (err: any) {
+      this.logger.error('Error actualizando nota de orden', err, 'OrdersService');
+      return { success: false, error: err?.message || 'No se pudo actualizar la nota de la orden.' };
+    }
+  }
+
+  async updateOrderClient(
+    orderId: number,
+    clientId: number,
+    payload: { nombre: string; telefono?: string | null; email?: string | null; direccion?: string | null }
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      if (!payload.nombre.trim()) {
+        return { success: false, error: 'El nombre del cliente es obligatorio.' };
+      }
+      const { error } = await this.api.updateClientInfo(clientId, payload);
+      if (error) throw error;
+      await this.loadOrderAggregate(orderId);
+      return { success: true };
+    } catch (err: any) {
+      this.logger.error('Error actualizando datos de cliente', err, 'OrdersService');
+      return { success: false, error: err?.message || 'No se pudo actualizar el cliente.' };
     }
   }
 

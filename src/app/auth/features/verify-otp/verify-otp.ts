@@ -33,24 +33,18 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="min-h-screen flex items-center justify-center
-             bg-linear-to-br from-zinc-950 via-zinc-900 to-black
-             text-zinc-100 px-4 py-8"
+      class="min-h-[100dvh] flex items-center justify-center bg-[var(--color-ops-bg)] text-[var(--color-ops-text)] px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
     >
       <form
         [formGroup]="form"
         (ngSubmit)="submit()"
-        class="w-full max-w-md
-               bg-[#121212]/90 backdrop-blur-xl
-               border border-white/10
-               p-6 sm:p-8 rounded-3xl
-               shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-5"
+        class="w-full max-w-md bg-[var(--color-ops-surface)] border border-white/14 p-6 sm:p-8 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.6)] space-y-5"
       >
         <div class="text-center space-y-2">
-          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center">
-            <lucide-icon name="shield-check" class="w-7 h-7"></lucide-icon>
+          <div class="w-12 h-12 rounded-xl bg-amber-500/12 border border-amber-500/25 text-[#FFB300] mx-auto flex items-center justify-center">
+            <lucide-icon name="shield-check" class="w-6 h-6"></lucide-icon>
           </div>
-          <h1 class="text-2xl font-bold tracking-tight text-white">Verifica tu correo</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-100">Verifica tu correo</h1>
           <p class="text-sm text-zinc-400">
             Ingresa el código de 6 dígitos que enviamos a tu correo electrónico para activar tu cuenta de Nórdicos Grill House.
           </p>
@@ -58,18 +52,20 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
 
         <!-- Correo -->
         <div>
-          <label for="otp-email" class="block text-sm font-medium text-zinc-300 mb-1">
+          <label for="otp-email" class="block text-xs font-semibold text-zinc-300 mb-1.5">
             Correo electrónico
           </label>
-          <div class="flex items-center gap-3 bg-zinc-800/70 border border-zinc-700/70 focus-within:border-amber-500 px-4 py-3 rounded-2xl transition">
-            <lucide-icon name="mail" class="w-5 h-5 text-zinc-400 shrink-0"></lucide-icon>
+          <div class="ops-input-shell">
+            <lucide-icon name="mail" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
             <input
               id="otp-email"
               type="email"
               formControlName="email"
               autocomplete="email"
+              autocapitalize="none"
+              autocorrect="off"
               placeholder="tucorreo@ejemplo.com"
-              class="w-full bg-transparent outline-none text-sm text-zinc-100"
+              class="w-full bg-transparent outline-none text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500"
             />
           </div>
           @if (emailCtrl.touched && emailCtrl.invalid) {
@@ -79,11 +75,11 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
 
         <!-- Código de 6 dígitos -->
         <div>
-          <label for="otp-code" class="block text-sm font-medium text-zinc-300 mb-1">
+          <label for="otp-code" class="block text-xs font-semibold text-zinc-300 mb-1.5">
             Código de verificación (6 dígitos)
           </label>
-          <div class="flex items-center gap-3 bg-zinc-800/70 border border-zinc-700/70 focus-within:border-amber-500 px-4 py-3 rounded-2xl transition">
-            <lucide-icon name="key-round" class="w-5 h-5 text-zinc-400 shrink-0"></lucide-icon>
+          <div class="ops-input-shell">
+            <lucide-icon name="key-round" class="w-4 h-4 text-zinc-400 shrink-0"></lucide-icon>
             <input
               id="otp-code"
               type="text"
@@ -93,7 +89,7 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
               formControlName="code"
               (input)="normalizeCodeInput()"
               placeholder="000000"
-              class="w-full bg-transparent outline-none text-center text-xl font-mono tracking-[0.45em] text-white"
+              class="w-full bg-transparent outline-none text-center text-xl font-mono ops-tabular tracking-[0.45em] text-zinc-100 placeholder:text-zinc-600"
             />
           </div>
           @if (codeCtrl.touched && codeCtrl.invalid) {
@@ -102,7 +98,7 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
         </div>
 
         @if (errorMessage()) {
-          <div class="rounded-2xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-300">
+          <div class="rounded-xl bg-red-500/12 border border-red-500/30 px-4 py-3 text-xs text-red-300">
             {{ errorMessage() }}
           </div>
         }
@@ -110,10 +106,7 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
         <button
           type="submit"
           [disabled]="form.invalid || loading()"
-          class="w-full bg-amber-500 hover:bg-amber-400
-                 disabled:bg-zinc-700 disabled:text-zinc-400
-                 text-zinc-950 font-bold py-3 rounded-2xl
-                 transition cursor-pointer flex items-center justify-center gap-2"
+          class="ops-btn-primary w-full text-sm"
         >
           @if (loading()) {
             <lucide-icon name="loader-2" class="w-4 h-4 animate-spin"></lucide-icon>
@@ -125,7 +118,7 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
         </button>
 
         <!-- Reenvío con Turnstile -->
-        <div class="pt-3 border-t border-zinc-800/80 space-y-3">
+        <div class="pt-4 border-t border-white/8 space-y-3">
           <p class="text-xs text-zinc-400 text-center">
             ¿No recibiste el correo? Revisa spam o solicita un nuevo código.
           </p>
@@ -142,7 +135,7 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
             type="button"
             (click)="resendOtp()"
             [disabled]="resending() || cooldownSeconds() > 0 || emailCtrl.invalid"
-            class="w-full py-2.5 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-200 text-xs font-semibold transition cursor-pointer"
+            class="ops-btn-secondary w-full px-4 text-xs ops-tabular"
           >
             @if (resending()) {
               Reenviando código...
@@ -157,10 +150,10 @@ function sanitizeInternalReturnUrl(url: string | null | undefined, fallback: str
         </div>
 
         <div class="flex items-center justify-between text-xs text-zinc-400 pt-1">
-          <a routerLink="/auth/log-in" class="hover:text-amber-400 transition">
+          <a routerLink="/auth/log-in" class="min-h-[36px] inline-flex items-center hover:text-[#FFB300] transition-colors">
             Ir a Iniciar Sesión
           </a>
-          <a routerLink="/menu" class="hover:text-amber-400 transition">
+          <a routerLink="/menu" class="min-h-[36px] inline-flex items-center hover:text-[#FFB300] transition-colors">
             Volver al menú
           </a>
         </div>

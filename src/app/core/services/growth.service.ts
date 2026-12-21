@@ -30,6 +30,15 @@ export class GrowthService {
   // Store & Delivery Zones
   readonly storeCoordinates = signal<StoreCoordinates | null>(null);
   readonly deliveryZones = signal<DeliveryZone[]>([]);
+  readonly deliveryConfig = signal<import('@core/utils/delivery-fee.utils').PublicDeliveryConfig | null>(null);
+  readonly paymentConfig = signal<{
+    transferencia_activa: boolean;
+    transferencia_beneficiario: string | null;
+    transferencia_clabe: string | null;
+    transferencia_institucion: string | null;
+    transferencia_instrucciones: string | null;
+    updated_at?: string | null;
+  } | null>(null);
   readonly couriers = signal<CourierProfile[]>([]);
   readonly deliveryOrders = signal<DeliveryOrderRow[]>([]);
 
@@ -61,13 +70,15 @@ export class GrowthService {
     if (!isPlatformBrowser(this.platformId)) return;
     this.loading.set(true);
     try {
-      const [coordsRes, zonesRes, couponsRes, progRes, rewardsRes, reviewsRes] = await Promise.all([
+      const [coordsRes, zonesRes, couponsRes, progRes, rewardsRes, reviewsRes, deliveryCfgRes, paymentCfgRes] = await Promise.all([
         this.api.getStoreCoordinates(),
         this.api.listDeliveryZones(),
         this.api.listCoupons(),
         this.api.getLoyaltyProgram(),
         this.api.listLoyaltyRewards(),
         this.api.listReviews(true),
+        this.api.getPublicDeliveryConfig(),
+        this.api.getAdminPaymentConfig(),
       ]);
 
       const anyMissing = [
@@ -87,6 +98,12 @@ export class GrowthService {
       this.schemaPending.set(false);
       this.storeCoordinates.set(coordsRes.data);
       this.deliveryZones.set(zonesRes.data);
+      if (deliveryCfgRes?.data && !deliveryCfgRes?.error) {
+        this.deliveryConfig.set(deliveryCfgRes.data);
+      }
+      if (paymentCfgRes?.data?.status === 'success' && paymentCfgRes.data.config) {
+        this.paymentConfig.set(paymentCfgRes.data.config);
+      }
       this.coupons.set(couponsRes.data);
       this.loyaltyProgram.set(progRes.data);
       this.loyaltyRewards.set(rewardsRes.data);
@@ -94,6 +111,63 @@ export class GrowthService {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async saveDeliveryConfig(params: {
+    modo: 'por_zonas' | 'sin_limite_tarifa_fija';
+    tarifaFija?: number | null;
+    pedidoMinimoFijo?: number | null;
+    envioGratisDesdeFijo?: number | null;
+    notaEnvio?: string | null;
+    avisarDistanciaMayorKm?: number | null;
+    tiempoDomicilioMin?: number | null;
+    tiempoDomicilioMax?: number | null;
+    tiempoEstimadoLlevarMin?: number | null;
+  }): Promise<{ success: boolean; message?: string }> {
+    const res = await this.api.updateDeliveryConfig(params);
+    if (res.error) return { success: false, message: String(res.error.message || 'Error al guardar') };
+    if (res.data?.status !== 'success') {
+      return { success: false, message: res.data?.message || 'Error al validar la configuración.' };
+    }
+    const refreshed = await this.api.getPublicDeliveryConfig();
+    if (refreshed?.data && !refreshed?.error) {
+      this.deliveryConfig.set(refreshed.data);
+    }
+    return { success: true };
+  }
+
+  async savePaymentConfig(params: {
+    transferenciaActiva: boolean;
+    beneficiario: string | null;
+    clabe: string | null;
+    institucion: string | null;
+    instrucciones?: string | null;
+  }): Promise<{ success: boolean; message?: string }> {
+    const res = await this.api.updatePaymentConfig(params);
+    if (res.error) return { success: false, message: String(res.error.message || 'Error al guardar configuración de pago') };
+    if (res.data?.status !== 'success') {
+      return { success: false, message: res.data?.message || 'Error al validar los datos de transferencia.' };
+    }
+    if (res.data.config) {
+      this.paymentConfig.set(res.data.config);
+    }
+    return { success: true };
+  }
+
+  async saveSchedule(
+    horarios: Record<string, { abierto: boolean; apertura: string; cierre: string }>,
+    zonaHoraria = 'America/Mexico_City'
+  ): Promise<{ success: boolean; message?: string }> {
+    const res = await this.api.updateSchedule(horarios, zonaHoraria);
+    if (res.error) return { success: false, message: String(res.error.message || 'Error al guardar horario') };
+    if (res.data?.status !== 'success') {
+      return { success: false, message: res.data?.message || 'Error al validar el horario.' };
+    }
+    const refreshed = await this.api.getPublicDeliveryConfig();
+    if (refreshed?.data && !refreshed?.error) {
+      this.deliveryConfig.set(refreshed.data);
+    }
+    return { success: true };
   }
 
   async loadDeliveryBoard(includeCourierList: boolean): Promise<void> {

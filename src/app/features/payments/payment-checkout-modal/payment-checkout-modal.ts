@@ -50,29 +50,31 @@ interface SplitGuestDraft {
   template: `
     @if (isOpen()) {
       <div
-        class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+        class="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-checkout-title"
+        (click)="close()"
       >
         <div
-          class="w-full max-w-2xl bg-[#181818] border border-white/10 rounded-2xl shadow-2xl overflow-hidden text-white flex flex-col max-h-[92vh]"
+          (click)="$event.stopPropagation()"
+          class="w-full max-w-2xl bg-[#131316] border-t sm:border border-white/14 rounded-t-2xl sm:rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden text-zinc-100 flex flex-col max-h-[94dvh] sm:max-h-[90dvh]"
         >
           <!-- Header -->
-          <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <div class="px-4 sm:px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-3 min-w-0">
               <div
-                class="w-10 h-10 rounded-xl bg-[#FFB300]/15 border border-[#FFB300]/30 flex items-center justify-center shrink-0"
+                class="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center shrink-0"
               >
                 <lucide-icon name="credit-card" class="w-5 h-5 text-[#FFB300]" />
               </div>
               <div class="min-w-0">
-                <h2 id="payment-checkout-title" class="text-base sm:text-lg font-black text-white truncate">
+                <h2 id="payment-checkout-title" class="text-base sm:text-lg font-bold text-zinc-100 truncate">
                   Cobrar Orden #{{ orderNumber() || orderId() }}
                 </h2>
-                <p class="text-xs text-zinc-400">
+                <p class="text-xs text-zinc-400 ops-tabular">
                   Saldo pendiente:
-                  <strong class="text-[#FFB300] font-mono">
+                  <strong class="text-[#FFB300] font-bold">
                     \${{ saldoPendiente() | number: '1.2-2' }}
                   </strong>
                   @if (totalPagado() > 0) {
@@ -87,46 +89,46 @@ interface SplitGuestDraft {
               type="button"
               (click)="close()"
               [disabled]="submitting()"
-              class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
+              class="ops-btn-secondary w-11 px-0 shrink-0"
               aria-label="Cerrar modal de cobro"
             >
               <lucide-icon name="x" class="w-5 h-5" />
             </button>
           </div>
 
-          <div class="p-5 space-y-5 overflow-y-auto flex-1">
+          <div class="p-4 sm:p-5 space-y-5 overflow-y-auto flex-1">
             <!-- Resumen superior -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                <span class="text-zinc-500 block">Consumo</span>
-                <span class="text-sm font-black font-mono text-white">
+              <div class="bg-[#0B0B0D] border border-white/8 rounded-xl p-3">
+                <span class="text-zinc-400 block">Consumo</span>
+                <span class="text-sm font-bold ops-tabular text-zinc-100">
                   \${{ subtotal() | number: '1.2-2' }}
                 </span>
               </div>
-              <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                <span class="text-zinc-500 block">Descuentos</span>
-                <span class="text-sm font-black font-mono text-amber-300">
+              <div class="bg-[#0B0B0D] border border-white/8 rounded-xl p-3">
+                <span class="text-zinc-400 block">Descuentos</span>
+                <span class="text-sm font-bold ops-tabular text-amber-300">
                   -\${{ totalDescuentos() | number: '1.2-2' }}
                 </span>
               </div>
-              <div class="bg-[#121212] border border-white/10 rounded-xl p-3">
-                <span class="text-zinc-500 block">Pagado</span>
-                <span class="text-sm font-black font-mono text-emerald-400">
+              <div class="bg-[#0B0B0D] border border-white/8 rounded-xl p-3">
+                <span class="text-zinc-400 block">Pagado</span>
+                <span class="text-sm font-bold ops-tabular text-emerald-400">
                   \${{ totalPagado() | number: '1.2-2' }}
                 </span>
               </div>
-              <div class="bg-[#1C1C20] border border-[#FFB300]/30 rounded-xl p-3">
-                <span class="text-zinc-400 block">Por cobrar</span>
-                <span class="text-base font-black font-mono text-[#FFB300]">
+              <div class="bg-[#1B1B20] border border-amber-500/30 rounded-xl p-3">
+                <span class="text-zinc-300 block">Por cobrar</span>
+                <span class="text-base font-bold ops-tabular text-[#FFB300]">
                   \${{ saldoPendiente() | number: '1.2-2' }}
                 </span>
               </div>
             </div>
 
-            <!-- Estado obligatorio de Turno de Caja (Opción A) -->
+            <!-- Estado obligatorio de Turno de Caja -->
             @if (needsShiftToCharge()) {
               <div
-                class="rounded-xl p-4 bg-red-500/10 border border-red-500/30 text-xs text-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                class="rounded-xl p-4 bg-red-500/10 border border-red-500/25 text-xs text-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div class="flex items-start gap-2.5">
                   <lucide-icon name="alert-triangle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
@@ -150,20 +152,21 @@ interface SplitGuestDraft {
                 <button
                   type="button"
                   (click)="goToCashRegister()"
-                  class="h-10 px-4 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 text-zinc-950 font-black text-xs uppercase tracking-wider shrink-0 cursor-pointer"
+                  class="ops-btn-primary px-4 text-xs uppercase tracking-wider shrink-0"
                 >
                   Ir a Abrir Caja
                 </button>
               </div>
             } @else if (showShiftSelector()) {
-              <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5">
-                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+              <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5">
+                <label for="checkout-shift-select" class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
                   Caja operativa destino del cobro
                 </label>
                 <select
+                  id="checkout-shift-select"
                   [ngModel]="selectedShiftId()"
                   (ngModelChange)="selectedShiftId.set(+$event)"
-                  class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#FFB300]"
+                  class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                 >
                   @for (turno of openShifts(); track turno.id) {
                     <option [value]="turno.id">
@@ -175,39 +178,39 @@ interface SplitGuestDraft {
             }
 
             <!-- Tabs de modalidad de cobro -->
-            <div class="grid grid-cols-3 gap-2 p-1 bg-[#121212] border border-white/10 rounded-xl">
+            <div class="grid grid-cols-3 gap-1.5 p-1 bg-[#0B0B0D] border border-white/10 rounded-xl">
               <button
                 type="button"
                 (click)="setMode('single')"
-                class="h-10 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
+                class="min-h-[44px] px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer"
                 [class]="mode() === 'single'
-                  ? 'bg-[#FFB300] text-zinc-950 shadow'
-                  : 'text-zinc-400 hover:text-white'"
+                  ? 'bg-amber-500/15 border-amber-500/40 text-[#FFB300]'
+                  : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-100'"
               >
-                <lucide-icon name="banknote" class="w-4 h-4" />
-                <span>Pago Único</span>
+                <lucide-icon name="banknote" class="w-4 h-4 shrink-0" />
+                <span class="truncate">Pago Único</span>
               </button>
               <button
                 type="button"
                 (click)="setMode('mixed')"
-                class="h-10 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
+                class="min-h-[44px] px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer"
                 [class]="mode() === 'mixed'
-                  ? 'bg-[#FFB300] text-zinc-950 shadow'
-                  : 'text-zinc-400 hover:text-white'"
+                  ? 'bg-amber-500/15 border-amber-500/40 text-[#FFB300]'
+                  : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-100'"
               >
-                <lucide-icon name="layers" class="w-4 h-4" />
-                <span>Pago Mixto</span>
+                <lucide-icon name="layers" class="w-4 h-4 shrink-0" />
+                <span class="truncate">Pago Mixto</span>
               </button>
               <button
                 type="button"
                 (click)="setMode('split')"
-                class="h-10 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
+                class="min-h-[44px] px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer"
                 [class]="mode() === 'split'
-                  ? 'bg-[#FFB300] text-zinc-950 shadow'
-                  : 'text-zinc-400 hover:text-white'"
+                  ? 'bg-amber-500/15 border-amber-500/40 text-[#FFB300]'
+                  : 'bg-transparent border-transparent text-zinc-400 hover:text-zinc-100'"
               >
-                <lucide-icon name="split" class="w-4 h-4" />
-                <span>Dividir Cuenta</span>
+                <lucide-icon name="split" class="w-4 h-4 shrink-0" />
+                <span class="truncate">Dividir Cuenta</span>
               </button>
             </div>
 
@@ -215,21 +218,21 @@ interface SplitGuestDraft {
             @if (mode() === 'single') {
               <div class="space-y-4">
                 <div>
-                  <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
+                  <span class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
                     Método de pago
-                  </label>
+                  </span>
                   <div class="grid grid-cols-3 gap-2.5">
                     @for (method of paymentMethods(); track method.id) {
                       <button
                         type="button"
                         (click)="selectSingleMethod(method.id)"
-                        class="p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition cursor-pointer"
+                        class="min-h-[60px] p-3 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         [class]="singleMethodId() === method.id
-                          ? 'bg-[#FFB300]/15 border-[#FFB300] text-[#FFB300]'
-                          : 'bg-[#121212] border-white/10 text-zinc-300 hover:border-white/25'"
+                          ? 'bg-amber-500/15 border-[#FFB300] text-[#FFB300]'
+                          : 'bg-[#0B0B0D] border-white/10 text-zinc-300 hover:border-white/25'"
                       >
                         <lucide-icon [name]="methodIcon(method)" class="w-5 h-5" />
-                        <span>{{ method.nombre }}</span>
+                        <span class="truncate max-w-full">{{ method.nombre }}</span>
                       </button>
                     }
                   </div>
@@ -238,31 +241,33 @@ interface SplitGuestDraft {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <div class="flex items-center justify-between mb-1.5">
-                      <label class="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                      <label for="checkout-single-amount" class="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                         Monto a abonar
                       </label>
                       <button
                         type="button"
                         (click)="singleAmount.set(saldoPendiente())"
-                        class="text-[11px] text-[#FFB300] hover:underline cursor-pointer"
+                        class="min-h-[32px] px-2 text-xs font-semibold text-[#FFB300] hover:underline cursor-pointer"
                       >
                         Liquidar total
                       </button>
                     </div>
                     <input
+                      id="checkout-single-amount"
                       type="number"
+                      inputmode="decimal"
                       min="0.01"
                       step="0.01"
                       [max]="saldoPendiente()"
                       [ngModel]="singleAmount()"
                       (ngModelChange)="singleAmount.set(+$event || 0)"
-                      class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-black font-mono text-white focus:outline-none focus:border-[#FFB300]"
+                      class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-base font-bold ops-tabular text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                     />
                   </div>
 
                   <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                      <label class="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                    <div class="flex items-center justify-between mb-1.5 gap-2">
+                      <label for="checkout-single-tip" class="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                         Propina
                       </label>
                       <div class="flex items-center gap-1">
@@ -270,7 +275,7 @@ interface SplitGuestDraft {
                           <button
                             type="button"
                             (click)="applySingleTipPct(pct)"
-                            class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] font-bold text-zinc-300 cursor-pointer"
+                            class="min-h-[32px] px-2.5 rounded-lg bg-[#1B1B20] hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-300 ops-tabular cursor-pointer"
                           >
                             {{ pct }}%
                           </button>
@@ -278,25 +283,27 @@ interface SplitGuestDraft {
                       </div>
                     </div>
                     <input
+                      id="checkout-single-tip"
                       type="number"
+                      inputmode="decimal"
                       min="0"
                       step="1"
                       [ngModel]="singleTip()"
                       (ngModelChange)="singleTip.set(+$event || 0)"
-                      class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-black font-mono text-white focus:outline-none focus:border-[#FFB300]"
+                      class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-base font-bold ops-tabular text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                     />
                   </div>
                 </div>
 
                 @if (isCashMethod(singleMethodId())) {
-                  <div class="bg-[#121212] border border-white/10 rounded-xl p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                      <label class="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+                  <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <label for="checkout-single-received" class="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                         Efectivo entregado por el cliente
                       </label>
                       <span class="text-xs text-zinc-400">
                         Total a entregar:
-                        <strong class="text-white font-mono">
+                        <strong class="text-zinc-100 ops-tabular">
                           \${{ singleAmount() + singleTip() | number: '1.2-2' }}
                         </strong>
                       </span>
@@ -306,7 +313,7 @@ interface SplitGuestDraft {
                       <button
                         type="button"
                         (click)="singleReceived.set(round2(singleAmount() + singleTip()))"
-                        class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer"
+                        class="min-h-[44px] px-3.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-xs font-bold text-emerald-300 ops-tabular cursor-pointer"
                       >
                         Exacto (\${{ singleAmount() + singleTip() | number: '1.2-2' }})
                       </button>
@@ -314,7 +321,7 @@ interface SplitGuestDraft {
                         <button
                           type="button"
                           (click)="singleReceived.set(bill)"
-                          class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold font-mono text-zinc-200 cursor-pointer"
+                          class="min-h-[44px] px-3.5 rounded-xl bg-[#1B1B20] hover:bg-white/10 border border-white/10 text-xs font-bold ops-tabular text-zinc-200 cursor-pointer"
                         >
                           \${{ bill }}
                         </button>
@@ -323,22 +330,24 @@ interface SplitGuestDraft {
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                       <input
+                        id="checkout-single-received"
                         type="number"
+                        inputmode="decimal"
                         min="0"
                         step="1"
                         [ngModel]="singleReceived()"
                         (ngModelChange)="singleReceived.set($event === null || $event === '' ? null : +$event)"
                         placeholder="Monto recibido..."
-                        class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-black font-mono text-white focus:outline-none focus:border-[#FFB300]"
+                        class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3.5 text-base font-bold ops-tabular text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                       />
                       <div
-                        class="rounded-xl px-4 py-2.5 border flex items-center justify-between"
+                        class="rounded-xl px-4 min-h-[44px] border flex items-center justify-between"
                         [class]="singleChange() >= 0
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                          : 'bg-red-500/10 border-red-500/30 text-red-200'"
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                          : 'bg-red-500/10 border-red-500/25 text-red-200'"
                       >
                         <span class="text-xs font-bold uppercase tracking-wider">Cambio</span>
-                        <span class="text-lg font-black font-mono">
+                        <span class="text-lg font-bold ops-tabular">
                           \${{ singleChange() | number: '1.2-2' }}
                         </span>
                       </div>
@@ -346,16 +355,17 @@ interface SplitGuestDraft {
                   </div>
                 } @else {
                   <div>
-                    <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+                    <label for="checkout-single-ref" class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">
                       Referencia / Folio de voucher (opcional)
                     </label>
                     <input
+                      id="checkout-single-ref"
                       type="text"
                       maxlength="80"
                       [ngModel]="singleReference()"
                       (ngModelChange)="singleReference.set($event)"
                       placeholder="Últimos 4 dígitos o referencia SPEI"
-                      class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-[#FFB300]"
+                      class="w-full min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3.5 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                     />
                   </div>
                 }
@@ -365,86 +375,94 @@ interface SplitGuestDraft {
             <!-- MODO 2: PAGO MIXTO -->
             @if (mode() === 'mixed') {
               <div class="space-y-3">
-                <div class="flex items-center justify-between text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span class="text-zinc-400">
-                    Combina múltiples métodos para esta cuenta
+                    Combina múltiples métodos para liquidar la cuenta
                   </span>
                   <button
                     type="button"
                     (click)="addMixedLine()"
-                    class="px-3 py-1.5 rounded-lg bg-[#FFB300]/15 border border-[#FFB300]/30 text-[#FFB300] font-bold hover:bg-[#FFB300]/25 flex items-center gap-1 cursor-pointer"
+                    class="min-h-[40px] px-3.5 rounded-xl bg-amber-500/12 border border-amber-500/30 text-[#FFB300] font-bold hover:bg-amber-500/20 flex items-center gap-1.5 cursor-pointer"
                   >
-                    <lucide-icon name="plus" class="w-3.5 h-3.5" />
-                    Agregar método
+                    <lucide-icon name="plus" class="w-4 h-4" />
+                    <span>Agregar método</span>
                   </button>
                 </div>
 
                 @for (line of mixedLines(); track line.id; let idx = $index) {
-                  <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 space-y-3">
+                  <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-black text-zinc-400 uppercase">
+                      <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider">
                         Línea {{ idx + 1 }}
                       </span>
                       @if (mixedLines().length > 1) {
                         <button
                           type="button"
                           (click)="removeMixedLine(line.id)"
-                          class="text-xs text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer"
+                          class="min-h-[36px] px-2.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-1 cursor-pointer"
                         >
                           <lucide-icon name="trash-2" class="w-3.5 h-3.5" />
-                          Quitar
+                          <span>Quitar</span>
                         </button>
                       }
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <select
-                        [ngModel]="line.metodoPagoId"
-                        (ngModelChange)="updateMixedLine(line.id, { metodoPagoId: +$event })"
-                        class="bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#FFB300]"
-                      >
-                        @for (m of paymentMethods(); track m.id) {
-                          <option [value]="m.id">{{ m.nombre }}</option>
-                        }
-                      </select>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Método</label>
+                        <select
+                          [ngModel]="line.metodoPagoId"
+                          (ngModelChange)="updateMixedLine(line.id, { metodoPagoId: +$event })"
+                          class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-[#FFB300]"
+                        >
+                          @for (m of paymentMethods(); track m.id) {
+                            <option [value]="m.id">{{ m.nombre }}</option>
+                          }
+                        </select>
+                      </div>
 
                       <div>
+                        <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Monto (\$\$)</label>
                         <input
                           type="number"
+                          inputmode="decimal"
                           min="0.01"
                           step="0.01"
                           [ngModel]="line.monto"
                           (ngModelChange)="updateMixedLine(line.id, { monto: +$event || 0 })"
-                          placeholder="Monto"
-                          class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-sm font-bold font-mono text-white focus:outline-none focus:border-[#FFB300]"
+                          placeholder="0.00"
+                          class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm font-bold ops-tabular text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                         />
                       </div>
 
                       <div>
+                        <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Propina (\$\$)</label>
                         <input
                           type="number"
+                          inputmode="decimal"
                           min="0"
                           step="1"
                           [ngModel]="line.propina"
                           (ngModelChange)="updateMixedLine(line.id, { propina: +$event || 0 })"
-                          placeholder="Propina ($)"
-                          class="w-full bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-[#FFB300]"
+                          placeholder="0.00"
+                          class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm ops-tabular text-zinc-100 focus:outline-none focus:border-[#FFB300]"
                         />
                       </div>
                     </div>
 
                     @if (isCashMethod(line.metodoPagoId)) {
-                      <div class="grid grid-cols-2 gap-2.5 items-center text-xs">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center text-xs">
                         <input
                           type="number"
+                          inputmode="decimal"
                           min="0"
                           step="1"
                           [ngModel]="line.montoRecibido"
                           (ngModelChange)="updateMixedLine(line.id, { montoRecibido: $event === '' || $event === null ? null : +$event })"
                           placeholder="Efectivo recibido (opcional)"
-                          class="bg-[#1C1C20] border border-white/15 rounded-xl px-3 py-1.5 font-mono text-white"
+                          class="min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm ops-tabular text-zinc-100"
                         />
-                        <span class="text-right font-mono text-emerald-300">
+                        <span class="sm:text-right ops-tabular font-semibold text-emerald-300">
                           @if (line.montoRecibido !== null) {
                             Cambio: \${{ Math.max(0, line.montoRecibido - (line.monto + line.propina)) | number: '1.2-2' }}
                           } @else {
@@ -452,19 +470,30 @@ interface SplitGuestDraft {
                           }
                         </span>
                       </div>
+                    } @else {
+                      <div>
+                        <input
+                          type="text"
+                          maxlength="80"
+                          [ngModel]="line.referencia"
+                          (ngModelChange)="updateMixedLine(line.id, { referencia: $event })"
+                          placeholder="Referencia / folio voucher (opcional)"
+                          class="w-full min-h-[44px] bg-[#131316] border border-white/14 rounded-xl px-3 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-[#FFB300]"
+                        />
+                      </div>
                     }
                   </div>
                 }
 
-                <div class="flex items-center justify-between bg-[#1C1C20] border border-white/10 rounded-xl px-4 py-2.5 text-xs">
-                  <span class="text-zinc-400">
+                <div class="flex items-center justify-between bg-[#1B1B20] border border-white/10 rounded-xl px-4 py-3 text-xs">
+                  <span class="text-zinc-300">
                     Asignado en líneas:
-                    <strong class="text-white font-mono">
+                    <strong class="text-zinc-100 ops-tabular">
                       \${{ mixedAssignedTotal() | number: '1.2-2' }}
                     </strong>
                   </span>
                   <span
-                    class="font-black font-mono"
+                    class="font-bold ops-tabular"
                     [class]="mixedRemaining() === 0 ? 'text-emerald-400' : mixedRemaining() < 0 ? 'text-red-400' : 'text-[#FFB300]'"
                   >
                     Restante: \${{ mixedRemaining() | number: '1.2-2' }}
@@ -476,13 +505,13 @@ interface SplitGuestDraft {
             <!-- MODO 3: SPLIT BILL EQUITATIVO -->
             @if (mode() === 'split') {
               <div class="space-y-4">
-                <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                <div class="bg-[#0B0B0D] border border-white/10 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <span class="text-xs font-bold text-zinc-200 uppercase tracking-wider block">
                       Número de comensales a dividir
                     </span>
-                    <span class="text-[11px] text-zinc-500">
-                      Puedes cobrar 1 o varios comensales ahora y dejar la orden parcial para liquidar después.
+                    <span class="text-xs text-zinc-400">
+                      Puedes cobrar 1 o varios comensales ahora y dejar el saldo parcial.
                     </span>
                   </div>
                   <div class="flex items-center gap-1.5">
@@ -490,10 +519,10 @@ interface SplitGuestDraft {
                       <button
                         type="button"
                         (click)="setSplitCount(n)"
-                        class="w-9 h-9 rounded-lg font-black text-xs transition cursor-pointer"
+                        class="min-w-[44px] min-h-[44px] rounded-xl font-bold text-sm ops-tabular border transition-colors cursor-pointer"
                         [class]="splitCount() === n
-                          ? 'bg-[#FFB300] text-zinc-950'
-                          : 'bg-[#1C1C20] text-zinc-300 border border-white/10 hover:border-white/30'"
+                          ? 'bg-amber-500/15 border-[#FFB300] text-[#FFB300]'
+                          : 'bg-[#1B1B20] text-zinc-300 border-white/10 hover:border-white/25'"
                       >
                         {{ n }}
                       </button>
@@ -504,34 +533,34 @@ interface SplitGuestDraft {
                 <div class="space-y-2.5">
                   @for (guest of splitGuests(); track guest.numeroComensal) {
                     <div
-                      class="rounded-xl p-3 border transition"
+                      class="rounded-xl p-3.5 border transition-colors"
                       [class]="guest.selected
-                        ? 'bg-[#1C1C20] border-[#FFB300]/50'
-                        : 'bg-[#121212] border-white/10 opacity-75'"
+                        ? 'bg-[#1B1B20] border-amber-500/40'
+                        : 'bg-[#0B0B0D] border-white/10 opacity-75'"
                     >
                       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <label class="flex items-center gap-2 cursor-pointer">
+                        <label class="flex items-center gap-2.5 min-h-[36px] cursor-pointer">
                           <input
                             type="checkbox"
                             [ngModel]="guest.selected"
                             (ngModelChange)="toggleSplitGuest(guest.numeroComensal, $event)"
-                            class="w-4 h-4 accent-[#FFB300]"
+                            class="w-5 h-5 accent-[#FFB300]"
                           />
-                          <span class="text-sm font-black text-white">
+                          <span class="text-sm font-bold text-zinc-100">
                             Comensal {{ guest.numeroComensal }}
                           </span>
                         </label>
-                        <span class="text-sm font-black font-mono text-[#FFB300]">
+                        <span class="text-sm font-bold ops-tabular text-[#FFB300]">
                           \${{ guest.monto | number: '1.2-2' }}
                         </span>
                       </div>
 
                       @if (guest.selected) {
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                           <select
                             [ngModel]="guest.metodoPagoId"
                             (ngModelChange)="updateSplitGuest(guest.numeroComensal, { metodoPagoId: +$event })"
-                            class="bg-[#121212] border border-white/15 rounded-lg px-2.5 py-1.5 text-white"
+                            class="min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3 text-base sm:text-xs text-zinc-100"
                           >
                             @for (m of paymentMethods(); track m.id) {
                               <option [value]="m.id">{{ m.nombre }}</option>
@@ -539,25 +568,27 @@ interface SplitGuestDraft {
                           </select>
                           <input
                             type="number"
+                            inputmode="decimal"
                             min="0"
                             step="1"
                             [ngModel]="guest.propina"
                             (ngModelChange)="updateSplitGuest(guest.numeroComensal, { propina: +$event || 0 })"
                             placeholder="Propina ($)"
-                            class="bg-[#121212] border border-white/15 rounded-lg px-2.5 py-1.5 font-mono text-white"
+                            class="min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3 text-base sm:text-xs ops-tabular text-zinc-100"
                           />
                           @if (isCashMethod(guest.metodoPagoId)) {
                             <input
                               type="number"
+                              inputmode="decimal"
                               min="0"
                               step="1"
                               [ngModel]="guest.montoRecibido"
                               (ngModelChange)="updateSplitGuest(guest.numeroComensal, { montoRecibido: $event === '' || $event === null ? null : +$event })"
                               placeholder="Recibido ($)"
-                              class="bg-[#121212] border border-white/15 rounded-lg px-2.5 py-1.5 font-mono text-white"
+                              class="min-h-[44px] bg-[#0B0B0D] border border-white/14 rounded-xl px-3 text-base sm:text-xs ops-tabular text-zinc-100"
                             />
                           } @else {
-                            <div class="flex items-center justify-end text-zinc-500 font-mono">
+                            <div class="min-h-[44px] flex items-center justify-end text-zinc-400 px-2">
                               Pago electrónico
                             </div>
                           }
@@ -572,7 +603,7 @@ interface SplitGuestDraft {
             @if (errorText()) {
               <div
                 role="alert"
-                class="rounded-xl px-4 py-3 bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-start gap-2.5"
+                class="rounded-xl px-4 py-3 bg-red-500/10 border border-red-500/25 text-xs text-red-200 flex items-start gap-2.5"
               >
                 <lucide-icon name="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                 <span>{{ errorText() }}</span>
@@ -581,20 +612,20 @@ interface SplitGuestDraft {
           </div>
 
           <!-- Footer acciones -->
-          <div class="px-5 py-4 border-t border-white/10 bg-[#141416] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div class="px-4 sm:px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-white/8 bg-[#0B0B0D] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
             <div class="text-xs">
               <span class="text-zinc-400">Cobro actual (+ propina):</span>
-              <span class="ml-1.5 text-lg font-black font-mono text-[#FFB300]">
+              <span class="ml-1.5 text-lg font-bold ops-tabular text-[#FFB300]">
                 \${{ batchGrandTotal() | number: '1.2-2' }}
               </span>
             </div>
 
-            <div class="flex items-center justify-end gap-2.5">
+            <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
               <button
                 type="button"
                 (click)="close()"
                 [disabled]="submitting()"
-                class="h-11 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 cursor-pointer"
+                class="ops-btn-secondary px-4 text-xs"
               >
                 Cancelar
               </button>
@@ -602,7 +633,7 @@ interface SplitGuestDraft {
                 type="button"
                 (click)="submit()"
                 [disabled]="!canSubmit()"
-                class="h-11 px-6 rounded-xl bg-[#FFB300] hover:bg-[#FFB300]/90 disabled:bg-zinc-800 disabled:text-zinc-500 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                class="ops-btn-primary px-6 text-xs uppercase tracking-wider"
               >
                 @if (submitting()) {
                   <lucide-icon name="loader-2" class="w-4 h-4 animate-spin" />

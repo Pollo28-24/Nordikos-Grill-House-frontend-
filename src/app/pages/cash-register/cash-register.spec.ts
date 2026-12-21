@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import {
   LucideAngularModule,
   Wallet,
@@ -23,12 +23,18 @@ import {
   ShieldCheck,
   Eye,
   Delete,
+  Plus,
+  Minus,
 } from 'lucide-angular';
 import { CashRegisterPage } from './cash-register';
 import { CashRegisterService } from '@core/services/cash-register.service';
 import { AuthService } from '@auth/data-access/auth.services';
 import { ToastService } from '@core/services/toast.service';
+import { Navbar } from '@shared/components/navbar/navbar';
 import type { TurnoCajaActual } from '@core/models/cash-register.model';
+
+@Component({ selector: 'app-navbar', standalone: true, template: '' })
+class MockNavbarComponent {}
 
 describe('CashRegisterPage UX', () => {
   const buildTestingModule = (activeShiftValue: TurnoCajaActual | null = null) => {
@@ -130,6 +136,8 @@ describe('CashRegisterPage UX', () => {
           ShieldCheck,
           Eye,
           Delete,
+          Plus,
+          Minus,
         }),
       ],
       providers: [
@@ -138,6 +146,9 @@ describe('CashRegisterPage UX', () => {
         { provide: AuthService, useValue: { profile: signal({ rol: 'cajero', usuario_id: 'u-1' }) } },
         { provide: ToastService, useValue: toastMock },
       ],
+    }).overrideComponent(CashRegisterPage, {
+      remove: { imports: [Navbar] },
+      add: { imports: [MockNavbarComponent] },
     });
 
     return { cashMock, toastMock };

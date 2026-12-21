@@ -159,6 +159,30 @@ const ORDER_CREATE_ERROR_MESSAGES: Record<string, string> = {
     'La mesa seleccionada se encuentra ocupada.',
   TABLE_HAS_ACTIVE_ORDERS:
     'La mesa aún tiene cuentas activas; ciérralas o cancélalas antes de cambiar su estado.',
+  SAME_TABLE:
+    'No puedes unir una mesa consigo misma.',
+  BRANCH_MISMATCH:
+    'Las mesas deben pertenecer a la misma sucursal.',
+  TABLE_INACTIVE:
+    'La mesa seleccionada está inactiva y no puede unirse.',
+  TABLE_OUT_OF_SERVICE:
+    'La mesa está fuera de servicio; habilítala antes de unirla.',
+  PRINCIPAL_IS_SECONDARY:
+    'La mesa principal ya está unida a otra mesa; opera desde su mesa principal.',
+  SECONDARY_ALREADY_MERGED:
+    'Esta mesa secundaria ya está unida a otra mesa.',
+  SECONDARY_HAS_CHILDREN:
+    'Esta mesa ya tiene otras mesas unidas; sepáralas primero.',
+  SECONDARY_TABLE_HAS_ACTIVE_ORDERS:
+    'La mesa secundaria tiene órdenes activas; ciérralas o pásalas antes de unirla.',
+  TABLE_IS_MERGED:
+    'Esta mesa está unida a otra mesa principal; sepárala primero para cambiar su estado.',
+  TABLE_HAS_MERGED_CHILDREN:
+    'Esta mesa tiene mesas secundarias unidas; sepáralas antes de cambiar su estado.',
+  INVALID_ENTITY:
+    'El tipo de elemento del catálogo no es válido para el cambio rápido.',
+  ITEM_NOT_FOUND:
+    'No se encontró el elemento del catálogo solicitado.',
   INVALID_TABLE_STATE:
     'El estado de mesa solicitado no es válido para cambio manual.',
   INVALID_GUEST_COUNT:

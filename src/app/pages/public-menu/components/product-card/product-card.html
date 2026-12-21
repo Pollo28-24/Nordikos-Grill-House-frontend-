@@ -1,88 +1,211 @@
-<div 
+<article
   (click)="handleCardClick()"
-  class="group bg-[#F8F5EE] rounded-2xl border border-[#E2D7B7]/50 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden relative flex flex-col cursor-pointer h-full active:scale-[0.99] select-none"
+  class="group rounded-2xl border overflow-hidden flex flex-col h-full relative"
+  [ngClass]="[
+    cardTheme(),
+    isUnavailable() ? 'cursor-not-allowed opacity-80' : 'cursor-pointer active:scale-[0.99]'
+  ]"
 >
-
-  <!-- DISPONIBILIDAD OVERLAY -->
-  @if (product().disponible === false) {
-    <div class="absolute inset-0 z-10 bg-[#F8F5EE]/60 backdrop-blur-[1px] flex items-center justify-center p-4">
-      <span class="bg-zinc-900/90 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest shadow-xl">
-        Agotado
-      </span>
-    </div>
-  }
-
-  @if ((product().descuento || 0) > 0) {
-    <div class="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-xl z-20">
-      -{{ product().descuento | currencyMxn }}
-    </div>
-  }
-
-  <!-- IMAGE -->
-  <div class="relative aspect-square bg-gray-100 overflow-hidden" [class.grayscale]="product().disponible === false">
-    @if (product().imagen_url) {
-      <img 
-        [src]="product().imagen_url" 
-        class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-      >
+  <!-- IMAGEN (aspect-ratio 4:3 fijo para evitar layout shifts) -->
+  <div
+    class="relative aspect-[4/3] w-full overflow-hidden shrink-0"
+    [class]="dark() ? 'bg-[#241c16]' : 'bg-[#ede5d6]'"
+    [class.grayscale]="isUnavailable()"
+  >
+    @if (hasImage()) {
+      @if (!imageLoaded()) {
+        <div class="absolute inset-0 bg-[#2a2019] animate-pulse" aria-hidden="true"></div>
+      }
+      <img
+        [src]="imageUrl()"
+        [alt]="displayName()"
+        loading="lazy"
+        (load)="imageLoaded.set(true)"
+        (error)="imageFailed.set(true)"
+        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        [class.opacity-0]="!imageLoaded()"
+        [class.opacity-100]="imageLoaded()"
+      />
     } @else {
-      <div class="w-full h-full flex items-center justify-center text-gray-300">
-        <lucide-icon name="image" class="h-10 w-10"></lucide-icon>
+      <div
+        class="w-full h-full flex flex-col items-center justify-center gap-1.5 px-2 text-center"
+        [class]="dark() ? 'text-[#a99b8b] bg-gradient-to-br from-[#2a2019] to-[#19130f]' : 'text-[#8c7b65] bg-[#ede5d6]'"
+      >
+        <lucide-icon name="utensils" class="w-8 h-8 opacity-80" [strokeWidth]="1.75"></lucide-icon>
+        <span class="text-[11px] font-medium opacity-85 line-clamp-1">Sin foto</span>
       </div>
     }
 
-    <!-- BADGE CANTIDAD -->
-    @if (cartQuantity() > 0) {
-      <div class="absolute top-2 left-2 min-w-6.5 h-6.5 px-1.5 bg-orange-600 text-white text-xs font-black flex items-center justify-center rounded-full shadow-md border-2 border-[#F8F5EE] tabular-nums animate-in zoom-in-50 duration-300 z-20 select-none">
+    <!-- Gradiente inferior sutil que funde la foto con la tarjeta -->
+    @if (dark()) {
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#1c1612] to-transparent"></div>
+    }
+
+    <!-- Overlay Agotado (.z-20 requerido por spec) -->
+    @if (isUnavailable()) {
+      <div class="z-20 absolute inset-0 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-2">
+        <span class="px-3 py-1.5 rounded-xl bg-[#1c1612]/95 border border-[#ffe8cc]/25 text-[#f7f0e6] text-[11px] font-bold uppercase tracking-wider shadow-lg">
+          Agotado
+        </span>
+      </div>
+    }
+
+    <!-- Badge de descuento -->
+    @if (!isUnavailable() && priceInfo().hasDiscount && priceInfo().discount > 0) {
+      <span class="z-10 absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-gradient-to-r from-[#ff7a14] to-[#ffb300] text-[#14100c] text-[10px] font-black tracking-wide tabular-nums shadow-sm">
+        -{{ priceInfo().discount | currencyMxn }}
+      </span>
+    }
+
+    <!-- Badge de cantidad en carrito para productos personalizables -->
+    @if (!isUnavailable() && cartQuantity() > 0 && hasCustomizations()) {
+      <span
+        class="z-10 absolute top-2 right-2 min-w-[26px] h-[26px] px-1.5 rounded-full bg-[#ffb300] text-[#14100c] text-xs font-black flex items-center justify-center border-2 border-[#1c1612] tabular-nums shadow-sm"
+        [attr.aria-label]="cartQuantity() + ' en el carrito'"
+      >
         {{ cartQuantity() }}
-      </div>
+      </span>
+    }
+  </div>
+
+  <!-- CUERPO FLEX: alinea precio y botón al fondo sin huecos vacíos -->
+  <div class="flex flex-col flex-1 p-3 sm:p-3.5 min-w-0">
+    <h3
+      class="text-[13px] sm:text-[15px] font-bold leading-snug line-clamp-2"
+      [class]="dark() ? 'text-[#f7f0e6]' : 'text-zinc-900'"
+    >
+      {{ displayName() }}
+    </h3>
+
+    @if (shortDescription()) {
+      <p
+        class="mt-1 text-xs leading-relaxed line-clamp-2"
+        [class]="dark() ? 'text-[#d1c4b4]' : 'text-zinc-600'"
+      >
+        {{ shortDescription() }}
+      </p>
     }
 
-    <div class="absolute bottom-2 right-2 bg-[#F8F5EE]/90 backdrop-blur px-2 py-1 rounded-lg shadow-sm flex items-center gap-1.5">
-      @if ((product().descuento || 0) > 0) {
-        <del class="text-[10px] text-gray-500 font-medium">{{ product().precio | currencyMxn }}</del>
-        <span class="text-xs font-bold text-orange-600">{{ (product().precio || 0) - (product().descuento || 0) | currencyMxn }}</span>
+    <!-- FOOTER: Precio + CTA alineado al fondo -->
+    <div
+      class="w-full mt-auto pt-2.5 border-t flex flex-col gap-2"
+      [class]="dark() ? 'border-[#ffe8cc]/14' : 'border-[#E2D7B7]/80'"
+    >
+      <div class="min-w-0 leading-tight flex items-baseline justify-between gap-2">
+        @if (isUnavailable()) {
+          <span
+            class="text-xs font-semibold uppercase tracking-wide"
+            [class]="dark() ? 'text-[#a99b8b]' : 'text-zinc-500'"
+          >
+            Sin stock
+          </span>
+        } @else if (priceInfo().finalPrice !== null) {
+          <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
+            @if (priceInfo().hasDiscount && priceInfo().basePrice > 0) {
+              <span
+                class="text-sm sm:text-base font-extrabold"
+                [class]="dark() ? 'text-emerald-300' : 'text-emerald-700'"
+              >
+                @if (priceInfo().isFrom) {
+                  <span class="text-[11px] font-semibold opacity-90">Desde </span>
+                }
+                {{ priceInfo().finalPrice! | currencyMxn }}
+              </span>
+              <del
+                class="text-xs font-medium"
+                [class]="dark() ? 'text-[#a99b8b]' : 'text-zinc-500'"
+              >
+                {{ priceInfo().basePrice | currencyMxn }}
+              </del>
+            } @else {
+              @if (priceInfo().isFrom) {
+                <span
+                  class="text-[11px] font-semibold"
+                  [class]="dark() ? 'text-[#d1c4b4]' : 'text-zinc-600'"
+                >
+                  Desde
+                </span>
+              }
+              <span
+                class="text-sm sm:text-base font-extrabold"
+                [class]="dark() ? 'text-[#ffb300]' : 'text-orange-700'"
+              >
+                {{ priceInfo().finalPrice! | currencyMxn }}
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- ACCIONES: mismo ancho, altura y radio en todas las cards -->
+      @if (isUnavailable()) {
+        <button
+          type="button"
+          disabled
+          class="w-full min-h-[44px] lg:min-h-[40px] rounded-xl text-xs font-bold border cursor-not-allowed"
+          [class]="dark() ? 'bg-[#14100c] border-[#ffe8cc]/14 text-[#a99b8b]' : 'bg-zinc-100 border-zinc-200 text-zinc-400'"
+        >
+          Agotado
+        </button>
+      } @else if (hasCustomizations()) {
+        <button
+          type="button"
+          (click)="handlePrimaryAction($event)"
+          [attr.aria-label]="buttonAriaLabel()"
+          class="w-full menu-btn-secondary text-xs !bg-transparent !border-[#ffb300]/50 !text-[#ffb300] hover:!bg-[#ffb300]/12 hover:!border-[#ffb300]"
+          [class]="isAdded() ? '!bg-emerald-500 !text-[#14100c] !border-emerald-400' : ''"
+        >
+          @if (isAdded()) {
+            <lucide-icon name="check" class="w-4 h-4 shrink-0" [strokeWidth]="2.25"></lucide-icon>
+          } @else {
+            <lucide-icon name="sliders-horizontal" class="w-4 h-4 shrink-0" [strokeWidth]="2"></lucide-icon>
+          }
+          <span>{{ buttonLabel() }}</span>
+        </button>
+      } @else if (cartQuantity() > 0) {
+        <div
+          (click)="$event.stopPropagation()"
+          class="w-full grid grid-cols-3 items-center rounded-xl bg-[#120e0b] border border-[#ffb300]/55 overflow-hidden min-h-[44px] lg:min-h-[40px]"
+          role="group"
+          [attr.aria-label]="'Cantidad de ' + displayName()"
+        >
+          <button
+            type="button"
+            (click)="handleDecrement($event)"
+            [attr.aria-label]="cartQuantity() === 1 ? 'Quitar ' + displayName() : 'Quitar uno de ' + displayName()"
+            class="h-full min-h-[44px] lg:min-h-[40px] flex items-center justify-center text-[#f7f0e6] hover:bg-white/10 active:scale-[0.94] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ffb300]"
+          >
+            <lucide-icon [name]="cartQuantity() === 1 ? 'trash-2' : 'minus'" class="w-4 h-4" [strokeWidth]="2"></lucide-icon>
+          </button>
+          <span class="text-center text-sm font-extrabold text-[#f7f0e6] tabular-nums select-none">
+            {{ cartQuantity() }}
+          </span>
+          <button
+            type="button"
+            (click)="handleIncrement($event)"
+            [disabled]="cartQuantity() >= 25"
+            [attr.aria-label]="'Agregar otro ' + displayName()"
+            class="h-full min-h-[44px] lg:min-h-[40px] flex items-center justify-center text-[#ffb300] hover:bg-[#ffb300]/15 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.94] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ffb300]"
+          >
+            <lucide-icon name="plus" class="w-4 h-4" [strokeWidth]="2.25"></lucide-icon>
+          </button>
+        </div>
       } @else {
-        <span class="text-xs font-bold text-orange-600">{{ product().precio | currencyMxn }}</span>
+        <button
+          type="button"
+          (click)="handlePrimaryAction($event)"
+          [attr.aria-label]="buttonAriaLabel()"
+          class="w-full menu-btn-primary text-xs"
+          [class]="isAdded() ? '!bg-emerald-500 !text-[#14100c] !bg-none' : ''"
+        >
+          @if (isAdded()) {
+            <lucide-icon name="check" class="w-4 h-4 shrink-0" [strokeWidth]="2.25"></lucide-icon>
+          } @else {
+            <lucide-icon name="plus" class="w-4 h-4 shrink-0" [strokeWidth]="2.25"></lucide-icon>
+          }
+          <span>{{ buttonLabel() }}</span>
+        </button>
       }
     </div>
   </div>
-
-  <!-- INFO -->
-  <div class="px-3 py-2 flex flex-col gap-1 text-center flex-grow">
-    <h3 class="text-sm font-semibold text-gray-900 line-clamp-1">
-      {{ product().nombre }}
-    </h3>
-
-    <p class="text-[11px] text-gray-500 line-clamp-2 font-light mb-2">
-      {{ product().descripcion || 'Sin descripción' }}
-    </p>
-
-    <!-- ADD TO CART / VIEW DETAILS BUTTONS -->
-    @if (product().disponible !== false) {
-      <div class="mt-auto flex gap-2 pt-2">
-        <button 
-          type="button"
-          (click)="openDetails($event)"
-          class="w-full py-2 text-white text-[11px] font-bold rounded-xl transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer select-none touch-manipulation"
-          [class.bg-green-600]="isAdded()"
-          [class.hover:bg-green-700]="isAdded()"
-          [class.bg-orange-500]="!isAdded()"
-          [class.hover:bg-orange-600]="!isAdded()"
-        >
-          @if (isAdded()) {
-            <lucide-icon name="check" class="h-3.5 w-3.5"></lucide-icon>
-            <span>¡Agregado!</span>
-          } @else if (hasCustomizations()) {
-            <span>Personalizar</span>
-            <lucide-icon name="chevron-right" class="h-3.5 w-3.5"></lucide-icon>
-          } @else {
-            <span>Ver Detalle</span>
-            <lucide-icon name="chevron-right" class="h-3.5 w-3.5"></lucide-icon>
-          }
-        </button>
-      </div>
-    }
-  </div>
-
-</div>
+</article>

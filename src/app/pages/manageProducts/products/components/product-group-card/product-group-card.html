@@ -1,12 +1,17 @@
-<section class="mb-6 bg-nord-card border border-nord-border/50 rounded-2xl overflow-hidden shadow-md">
-    <!-- HEADER -->
-  <div class="px-4 py-3 border-b border-black/30 flex items-center justify-between gap-2">
+<section class="ops-surface ops-section-accent rounded-2xl overflow-hidden">
+  <!-- HEADER -->
+  <div class="px-4 py-3.5 border-b border-white/12 flex items-center justify-between gap-2 bg-[#16161C]">
     <div class="flex-1 min-w-0">
-      <p class="text-[10px] uppercase tracking-wider text-nord-muted">Categoría</p>
-      
+      <div class="flex items-center gap-2">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Categoría</p>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-[#1B1B20] border border-white/10 font-bold text-zinc-200 ops-tabular">
+          {{ group().products.length }}
+        </span>
+      </div>
+
       @if (editingCategoryId() === group().categoryId) {
         <input
-          class="w-full bg-transparent border-b-2 border-nord-brand text-sm sm:text-base font-bold uppercase text-nord-text outline-none focus:border-nord-brand-hover transition py-0.5"
+          class="w-full mt-1 bg-[#0B0B0D] border-b-2 border-[#FFB300] text-base font-bold uppercase text-zinc-100 outline-none py-1 px-2 rounded-t-lg"
           [value]="editingCategoryName()"
           (input)="updateCategoryNameInput.emit($any($event.target).value)"
           (blur)="saveCategoryName.emit({ id: group().categoryId, originalName: group().categoryName })"
@@ -15,89 +20,106 @@
           autofocus
         />
       } @else {
-        <h3 
-          class="text-sm sm:text-base font-bold uppercase cursor-pointer hover:text-nord-brand transition select-none truncate"
-          (dblclick)="startEditingCategory.emit({ id: group().categoryId, name: group().categoryName })"
-          title="Doble click para editar nombre"
-        >
-          {{ displayName() }}
-        </h3>
+        <div class="flex items-center gap-1.5 min-w-0 mt-0.5">
+          <h3
+            class="text-sm sm:text-base font-bold uppercase text-zinc-100 cursor-pointer hover:text-[#FFB300] transition select-none truncate"
+            (dblclick)="startEditingCategory.emit({ id: group().categoryId, name: group().categoryName })"
+            title="Doble click para editar nombre"
+          >
+            {{ displayName() }}
+          </h3>
+          <button
+            type="button"
+            (click)="startEditingCategory.emit({ id: group().categoryId, name: group().categoryName })"
+            class="w-9 h-9 rounded-lg hover:bg-white/8 text-zinc-400 hover:text-[#FFB300] flex items-center justify-center shrink-0 cursor-pointer"
+            title="Renombrar categoría"
+            aria-label="Renombrar categoría"
+          >
+            <lucide-icon name="pencil" class="w-3.5 h-3.5"></lucide-icon>
+          </button>
+        </div>
       }
 
       @if (group().categoryDescription) {
-        <p class="text-xs sm:text-sm text-zinc-400 mt-1 normal-case font-normal line-clamp-1 sm:line-clamp-none">
+        <p class="text-xs text-zinc-400 mt-0.5 line-clamp-1 sm:line-clamp-none">
           {{ group().categoryDescription }}
         </p>
       }
     </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
-      <!-- Count -->
-      <span class="text-[10px] sm:text-xs px-2 py-1 rounded-full bg-nord-surface font-semibold">
-        {{ group().products.length }}
-      </span>
-
-      <!-- Add -->
+    <div class="flex items-center gap-1.5 shrink-0">
       <button
-        class="p-2 sm:p-1.5 rounded-full hover:bg-nord-brand/10 transition"
+        type="button"
+        class="w-11 h-11 rounded-xl bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/25 flex items-center justify-center transition cursor-pointer"
         (click)="addProduct.emit(group().categoryId)"
-        title="Agregar producto"
+        title="Agregar producto a categoría"
+        aria-label="Agregar producto"
       >
-        <lucide-icon name="plus" class="w-4 h-4 text-nord-brand"></lucide-icon>
+        <lucide-icon name="plus" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
       </button>
 
-      <!-- Reorder -->
       <button
-        class="p-2 sm:p-1.5 rounded-full transition"
-        [class.bg-nord-brand/20]="isOrdering()"
-        [class.hover:bg-nord-brand/10]="!isOrdering()"
+        type="button"
+        class="w-11 h-11 rounded-xl border flex items-center justify-center transition cursor-pointer"
+        [class.bg-[#FFB300]/15]="isOrdering()"
+        [class.border-[#FFB300]/45]="isOrdering()"
+        [class.bg-[#1B1B20]]="!isOrdering()"
+        [class.border-white/10]="!isOrdering()"
         (click)="toggleOrdering()"
         title="Reordenar productos"
+        aria-label="Reordenar productos"
       >
-        <lucide-icon name="list-ordered" class="w-4 h-4 text-nord-brand"></lucide-icon>
+        <lucide-icon name="list-ordered" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
       </button>
 
-      <!-- Toggle -->
       <button
-        class="p-2 sm:p-1.5 rounded-full hover:bg-nord-brand/10 transition"
+        type="button"
+        class="w-11 h-11 rounded-xl bg-[#1B1B20] hover:bg-white/10 border border-white/10 flex items-center justify-center transition cursor-pointer"
         (click)="toggleVisibility.emit(group().categoryId)"
-        title="Ocultar/Mostrar"
+        title="Ocultar o mostrar lista"
+        aria-label="Ocultar o mostrar productos"
       >
         <lucide-icon
           [name]="group().isVisible ? 'chevron-up' : 'chevron-down'"
-          class="w-4 h-4 text-nord-brand"
+          class="w-4 h-4 text-zinc-200"
         ></lucide-icon>
       </button>
     </div>
   </div>
 
+  @if (group().isVisible && isOrdering()) {
+    <div class="px-4 py-2 bg-amber-500/10 border-b border-amber-500/25 text-xs text-amber-200 flex items-center justify-between gap-2">
+      <span>Modo reordenamiento activo: arrastra desde el ícono izquierdo.</span>
+      <button type="button" (click)="toggleOrdering()" class="font-bold text-[#FFB300] hover:underline cursor-pointer">
+        Listo
+      </button>
+    </div>
+  }
+
   <!-- PRODUCTS -->
   @if (group().isVisible) {
-    <div cdkDropList (cdkDropListDropped)="onDrop($event)" [cdkDropListDisabled]="!isOrdering()" class="min-h-5">
+    <div cdkDropList (cdkDropListDropped)="onDrop($event)" [cdkDropListDisabled]="!isOrdering()" class="min-h-5 p-2.5 sm:p-3 space-y-2 bg-[#0E0E12]">
       @if (localProducts().length === 0) {
-        <div class="text-center py-8 text-nord-muted">
-          No hay productos disponibles
+        <div class="text-center py-8 text-xs text-zinc-400">
+          No hay productos en esta categoría.
         </div>
       }
 
       @for (product of localProducts(); track product.id; let i = $index) {
-        <div cdkDrag class="px-4 py-3 flex items-center justify-between border-b border-black/20 last:border-none hover:bg-nord-card-hover transition-colors relative">
-          
-          <!-- Grip for ordering (only visible when isOrdering) -->
-          @if (isOrdering()) {
-            <div cdkDragHandle class="absolute left-1 cursor-grab active:cursor-grabbing text-nord-brand p-1">
-              <lucide-icon name="grip-vertical" class="w-4 h-4"></lucide-icon>
-            </div>
-          }
-
+        <div cdkDrag class="rounded-xl bg-[#1A1A21] border border-white/12 p-2.5 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3 hover:border-white/24 transition-colors relative">
           <!-- Info -->
-          <div class="flex items-center gap-3 min-w-0" [class.ml-6]="isOrdering()">
-            <!-- Order Number -->
-            <div class="hidden sm:flex shrink-0 w-6 h-6 items-center justify-center rounded-md bg-nord-surface border border-white/5 text-[10px] font-bold text-nord-brand/60">
+          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            @if (isOrdering()) {
+              <div cdkDragHandle class="w-10 h-11 rounded-xl bg-[#111116] border border-white/12 flex items-center justify-center cursor-grab active:cursor-grabbing text-[#FFB300] shrink-0">
+                <lucide-icon name="grip-vertical" class="w-4 h-4"></lucide-icon>
+              </div>
+            }
+
+            <div class="hidden sm:flex shrink-0 w-7 h-7 items-center justify-center rounded-lg bg-[#111116] border border-white/10 text-xs font-bold text-zinc-400 ops-tabular">
               {{ product.orden || (i + 1) }}
             </div>
 
-            <div class="w-10 h-10 rounded-xl bg-nord-surface overflow-hidden flex items-center justify-center shrink-0">
+            <div class="w-12 h-12 rounded-xl bg-[#111116] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
               @if (product.images?.length) {
                 <img
                   [src]="product.images![0].url"
@@ -111,69 +133,147 @@
                   [alt]="product.nombre"
                 />
               } @else {
-                <lucide-icon name="image" class="w-5 h-5 text-nord-muted"></lucide-icon>
+                <lucide-icon name="image" class="w-5 h-5 text-zinc-500"></lucide-icon>
               }
             </div>
 
-            <div class="truncate">
-              <p class="text-sm font-medium truncate text-nord-text">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm sm:text-[15px] font-bold truncate text-zinc-100 leading-tight">
                 {{ product.nombre }}
               </p>
-              <p class="text-xs text-nord-muted">
-                ID: {{ product.id }}
-              </p>
 
-              <div class="mt-2 flex flex-wrap gap-2">
-                @if (product.visible === false) {
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/20 uppercase tracking-tight">
-                    Oculto en menú
-                  </span>
+              <!-- Mobile: precio pegado inmediatamente debajo del nombre + meta compacta -->
+              <div class="flex sm:hidden flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 ops-tabular">
+                @if (getDisplayPrice(product); as priceInfo) {
+                  @if (priceInfo.hasDiscount) {
+                    <del class="text-xs font-medium text-zinc-500">
+                      {{ priceInfo.minPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                    </del>
+                    <span class="text-sm font-extrabold text-emerald-400">
+                      {{ priceInfo.finalPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                    </span>
+                  } @else {
+                    <span class="text-sm font-extrabold text-[#FFB300]">
+                      @if (priceInfo.isRange) {
+                        <span class="text-[11px] font-semibold text-zinc-400">Desde </span>
+                      }
+                      {{ priceInfo.finalPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                    </span>
+                  }
                 }
-                @if (product.disponible === false) {
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 uppercase tracking-tight">
-                    Agotado
-                  </span>
+                <span class="text-[11px] text-zinc-400">
+                  #{{ product.id }}@if (product.sku) { · {{ product.sku }} }@if (product.tiempo_preparacion_min) { · {{ product.tiempo_preparacion_min }}m }
+                </span>
+              </div>
+
+              <!-- Desktop: metadata completa -->
+              <div class="hidden sm:flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-zinc-400 mt-0.5 ops-tabular">
+                <span>ID #{{ product.id }}</span>
+                @if (product.sku) {
+                  <span class="font-mono text-zinc-300">SKU: {{ product.sku }}</span>
+                }
+                @if (product.tiempo_preparacion_min) {
+                  <span>{{ product.tiempo_preparacion_min }} min prep.</span>
                 }
               </div>
+
+              @if ((product.price_type === 'variants' && product.variants?.length) || product.visible_menu_web === false || product.visible === false || product.visible_pos === false || product.disponible === false) {
+                <div class="mt-1 flex flex-wrap gap-1">
+                  @if (product.price_type === 'variants' && product.variants?.length) {
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/12 text-sky-300 border border-sky-500/25 ops-tabular">
+                      {{ product.variants!.length }} variantes
+                    </span>
+                  }
+                  @if (product.visible_menu_web === false || product.visible === false) {
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/12 text-rose-300 border border-rose-500/25">
+                      Oculto en web
+                    </span>
+                  }
+                  @if (product.visible_pos === false) {
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/12 text-purple-300 border border-purple-500/25">
+                      Oculto en POS
+                    </span>
+                  }
+                  @if (product.disponible === false) {
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/12 text-amber-300 border border-amber-500/25">
+                      Agotado
+                    </span>
+                  }
+                </div>
+              }
             </div>
           </div>
 
-          <!-- Actions -->
-          <div class="flex items-center gap-4">
-            <div class="flex flex-col items-end mr-2">
-              @if (product.descuento && product.descuento > 0) {
-                <span class="text-[10px] font-medium text-zinc-500 line-through">
-                  {{ product.precio | currency:'MXN':'symbol-narrow':'1.2-2' }}
-                </span>
-                <span class="text-sm font-bold text-emerald-500">
-                  {{ ((product.precio || 0) - (product.descuento || 0)) | currency:'MXN':'symbol-narrow':'1.2-2' }}
-                </span>
-              } @else {
-                <span class="text-sm font-semibold text-nord-brand">
-                  {{ product.precio | currency:'MXN':'symbol-narrow':'1.2-2' }}
-                </span>
+          <!-- Desktop Price + Actions -->
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div class="hidden sm:flex flex-col items-end mr-1.5">
+              @if (getDisplayPrice(product); as priceInfo) {
+                @if (priceInfo.hasDiscount) {
+                  <span class="text-xs font-medium text-zinc-500 line-through ops-tabular">
+                    {{ priceInfo.minPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                  </span>
+                  <span class="text-sm sm:text-base font-bold text-emerald-400 ops-tabular">
+                    {{ priceInfo.finalPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                  </span>
+                } @else {
+                  <span class="text-sm sm:text-base font-bold text-[#FFB300] ops-tabular">
+                    @if (priceInfo.isRange) {
+                      <span class="text-xs font-semibold text-zinc-400">Desde </span>
+                    }
+                    {{ priceInfo.finalPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
+                  </span>
+                }
               }
             </div>
 
             <button
-              class="p-1.5 rounded-full hover:bg-nord-brand/10 transition"
-              (click)="editProduct.emit(product.id)"
-              title="Editar"
+              type="button"
+              [disabled]="togglingProductId() === product.id"
+              class="min-h-[44px] px-2.5 sm:px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50"
+              [class.bg-emerald-500/12]="product.disponible !== false"
+              [class.border-emerald-500/30]="product.disponible !== false"
+              [class.text-emerald-300]="product.disponible !== false"
+              [class.hover:bg-emerald-500/20]="product.disponible !== false"
+              [class.bg-amber-500/15]="product.disponible === false"
+              [class.border-amber-500/40]="product.disponible === false"
+              [class.text-amber-200]="product.disponible === false"
+              [class.hover:bg-amber-500/25]="product.disponible === false"
+              (click)="toggleAvailability.emit(product)"
+              [title]="product.disponible !== false ? 'Marcar agotado (86)' : 'Reactivar disponibilidad'"
+              [attr.aria-label]="product.disponible !== false ? 'Marcar agotado' : 'Reactivar disponibilidad'"
+              [attr.data-testid]="'product-86-btn-' + product.id"
             >
-              <lucide-icon name="pencil" class="w-4 h-4 text-nord-brand"></lucide-icon>
+              <span
+                class="w-2 h-2 rounded-full shrink-0"
+                [class.bg-emerald-400]="product.disponible !== false"
+                [class.bg-amber-400]="product.disponible === false"
+              ></span>
+              <span class="hidden sm:inline">{{ product.disponible !== false ? 'Disp.' : '86 · Agotado' }}</span>
+              <span class="sm:hidden">{{ product.disponible !== false ? 'Disp.' : '86' }}</span>
             </button>
 
             <button
-              class="p-1.5 rounded-full hover:bg-nord-brand/10 transition"
-              (click)="deleteProduct.emit(product)"
-              title="Eliminar"
+              type="button"
+              class="w-11 h-11 rounded-xl bg-[#24242E] hover:bg-amber-500/15 border border-white/12 hover:border-amber-500/35 flex items-center justify-center transition cursor-pointer"
+              (click)="editProduct.emit(product.id)"
+              title="Editar producto"
+              aria-label="Editar producto"
             >
-              <lucide-icon name="trash-2" class="w-4 h-4 text-nord-brand"></lucide-icon>
+              <lucide-icon name="pencil" class="w-4 h-4 text-[#FFB300]"></lucide-icon>
+            </button>
+
+            <button
+              type="button"
+              class="w-11 h-11 rounded-xl bg-red-500/12 hover:bg-red-500/20 border border-red-500/25 flex items-center justify-center transition cursor-pointer"
+              (click)="deleteProduct.emit(product)"
+              title="Eliminar producto"
+              aria-label="Eliminar producto"
+            >
+              <lucide-icon name="trash-2" class="w-4 h-4 text-red-400"></lucide-icon>
             </button>
           </div>
 
-          <!-- Placeholder -->
-          <div *cdkDragPlaceholder class="bg-nord-brand/5 border-2 border-dashed border-nord-brand/20 rounded-xl h-[64px] mb-2"></div>
+          <div *cdkDragPlaceholder class="bg-amber-500/5 border-2 border-dashed border-amber-500/25 rounded-xl h-[72px]"></div>
         </div>
       }
     </div>

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { EMPTY } from 'rxjs';
 import {
   LucideAngularModule,
   ShoppingBag,
@@ -15,6 +16,17 @@ import {
   AlertTriangle,
   X,
   CreditCard,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  Utensils,
+  Bike,
+  LayoutGrid,
+  Armchair,
+  User,
+  FileText,
+  Percent,
+  Check,
 } from 'lucide-angular';
 
 import { OrdersService } from './orders.service';
@@ -356,7 +368,11 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
         addItemsToOrder: jasmine.createSpy('addItemsToOrder').and.resolveTo(),
       };
       toastSpy = jasmine.createSpyObj<ToastService>('ToastService', ['show']);
-      routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+      routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate', 'createUrlTree', 'serializeUrl'], {
+        events: EMPTY,
+      });
+      (routerSpy.createUrlTree as jasmine.Spy).and.returnValue({} as any);
+      (routerSpy.serializeUrl as jasmine.Spy).and.returnValue('/orders/new/browse');
 
       await TestBed.configureTestingModule({
         imports: [
@@ -374,6 +390,17 @@ describe('Cola offline POS, traduccion de errores RPC y NewOrderCart', () => {
             AlertTriangle,
             X,
             CreditCard,
+            SlidersHorizontal,
+            ChevronDown,
+            ChevronUp,
+            Utensils,
+            Bike,
+            LayoutGrid,
+            Armchair,
+            User,
+            FileText,
+            Percent,
+            Check,
           }),
         ],
         providers: [
